@@ -1,0 +1,40 @@
+# ZEROVANT platform upgrade
+
+This is the handoff record for the upgrade on the dedicated development branch. The published main branch and its local dashboard remain the baseline until an explicit release.
+
+## Baseline
+
+- Starting commit `45bdabb`. Windows Python 3.11.9 passed 320 tests in 33.30s. Ruff reported `All checks passed!`.
+- The existing engine already parses workflow YAML, implements 30 rules and 10 chain types, scores risk, suggests fixes, renders graphs, stores scan history and supports local and GitHub ingestion. Preserve those paths, tests and data formats.
+- The existing API trusts the operator. One database, a process-wide GitHub PAT and a server-wide webhook allowlist cannot provide multi-user repository authorization.
+- The source tree has no repository-wide license file. Third-party vendor notices do not grant a license for ZEROVANT itself. Confirm the owner-approved license and authority to apply it before public release.
+
+## Phases
+
+| Phase | State | Scope and release evidence |
+| --- | --- | --- |
+| 1. Identities and isolated workspaces | Verified on the development branch | Separate opt-in hosted mode, operator-provisioned accounts, revocable sessions, exact-origin protection, public-only GitHub reads and a separate scan database per account. See [hosted mode](docs/hosted_mode.md). |
+| 2. Monitoring and remediation tracking | Pending | Add bounded repository monitoring, immutable scan references, durable processing and finding lifecycle alongside the existing suggestions. Verify restart and concurrent processing behavior. |
+| 3. GitHub authorization and event delivery | Pending | Bind read-only repository access and webhook deliveries to an explicitly authorised account or installation. Verify permissions, replay protection and access revocation before exposing private repository data. |
+| 4. Operations and zero-cost deployment | Pending | Verify quota, TLS, credential handling, backups and restore, deployment rollback and production smoke checks on the chosen free service. Publish an operator runbook and validate the public endpoint before announcing it. |
+
+## Decisions
+
+- The existing `local` mode keeps its database, CLI, local files where explicitly configured, PAT and signed webhook. It remains on loopback by default.
+- `hosted` is an explicit mode. It requires an HTTPS origin and a separate private SQLite directory. Each account owns one workspace. Operator provisioning avoids dependence on an email provider or public sign-up.
+- Hosted mode begins with public repository ingestion and pasted YAML. It blocks the local filesystem, process-wide GitHub credentials and the legacy shared webhook. Host authentication and existing data safety checks apply independently.
+- Findings and remediation remain static suggestions. Scans never run repository code or require a paid inference service.
+- The owner's maximum authorised cost is zero. No paid plans, optional overages, payment details, paid CI execution or domain purchases.
+
+## Phase 1 verification
+
+- `python -m pytest -q --tb=short` reported `333 passed in 44.80s` on Windows, including the existing Chromium tests. `python -m ruff check` reported `All checks passed!`.
+- An HTTPS Chromium smoke test reached sign-in, submitted pasted YAML (`201`), opened findings and signed out with no browser console errors.
+- The workflow self-audit completed at `0.0/100`. The hosted regression tests cover account lifecycle, exact origin and HTTPS, legacy integration denial, and cross-account scan, repository, history and comparison isolation.
+
+## Deployment blockers
+
+- [PythonAnywhere Free](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/) is a candidate for a small pilot. Its current free tier has a worker and disk limits, restricted internet access, and monthly app expiry. New free accounts lack provider scheduled tasks. Test outbound GitHub requests, persistence and actual resource use before relying on it. [Scheduled tasks](https://help.pythonanywhere.com/pages/ScheduledTasks/) · [Free account internet access](https://help.pythonanywhere.com/pages/403ForbiddenError/)
+- A public pilot needs a verified free-only account, TLS ingress, bounded scan retention, and a backup and restore test. No host account has been created or billed.
+- A live GitHub App integration will need owner registration and a narrowly scoped installation. The operator must inject secrets through the hosting environment or equivalent private mechanism.
+- Public release needs an owner-approved open-source license.

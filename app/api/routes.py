@@ -2,13 +2,14 @@
 
 import hashlib
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
 from app.api.limiter import limiter
 from app.api.schemas import ValidationError, validate_scan_request
 from app.correlation.chains import CHAIN_DEFINITIONS
 from app.ingest.github_client import (
     GitHubAuthError,
+    GitHubClient,
     GitHubClientError,
     GitHubResourceNotFoundError,
     GitHubSSRFError,
@@ -36,6 +37,11 @@ api_bp = Blueprint("api", __name__)
 
 def get_repository() -> ScanRepository:
     """Retrieve or initialize the ScanRepository instance tied to current_app."""
+    if current_app.config["ZEROVANT_MODE"] == "hosted":
+        if "scan_repository" not in g:
+            path = current_app.extensions["hosted_accounts"].workspace_path(g.account_id)
+            g.scan_repository = ScanRepository(path)
+        return g.scan_repository
     if "repository" not in current_app.extensions:
         db_path = current_app.config.get("DATABASE_PATH")
         current_app.extensions["repository"] = ScanRepository(db_path)
@@ -195,6 +201,11 @@ def trigger_scan():
             }), 422
 
     repo_mgr = get_repository()
+    github_client = (
+        GitHubClient(token="")
+        if current_app.config["ZEROVANT_MODE"] == "hosted" and validated["source_type"] == "github_repo"
+        else None
+    )
     try:
         scan_id = run_scan(
             source=validated["source"],
@@ -202,6 +213,7 @@ def trigger_scan():
             repo_url=validated.get("repo_url"),
             ref=validated.get("ref"),
             repository=repo_mgr,
+            github_client=github_client,
         )
         return jsonify({
             "scan_id": scan_id,

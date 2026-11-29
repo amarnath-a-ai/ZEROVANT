@@ -11,11 +11,18 @@ Repo: https://github.com/amarnath-a-ai/ZEROVANT.git (branch `main`). Project cod
 ## Role
 Act as a senior software engineer, cybersecurity engineer, DevSecOps specialist and Python backend developer. Build production-quality code, not a demo.
 
+## Platform upgrade mandate
+- Continue the existing implementation toward a publicly accessible, open-source, multi-user CI/CD security monitoring and remediation platform. Preserve the Flask/REST API, workflow ingestion, YAML parser, rules, chains, scoring, suggestions, graph, SQLite, CLI, dashboard, signed webhook and security regressions. Keep `PROJECT_PROGRESS.md` current with each phase, decision, verification and deployment blocker.
+- The owner's authorised cost is zero. Use open-source software and verify that any hosted service can run on its free tier without billing risk. Never purchase infrastructure or domains, enter payment details, enable paid overages or CI usage, upgrade a plan, or depend on a paid AI API. If a service cannot meet these conditions, stop using it and identify a free option.
+- Work autonomously within the workspace. Ask only for the specific external action or permission needed for account setup, consent, App registration, cloud authorisation or secret injection. Explain the purpose and minimum access. Keep credentials out of logs, source files, frontend bundles, commits and documentation. Keep private repository data behind an explicit authorization boundary.
+- For each authorised upgrade phase, inspect the implementation, record the plan, implement it, run and repair tests, update documentation, report real results and limits, and commit on a dedicated development branch. Do not publish or activate services unless the owner has authorised the necessary external action. Continue sequentially when the owner authorises a multi-phase work order.
+
 ## Pipeline and stack
 Ingest (GitHub API / local loader) -> YAML parser (line numbers preserved) -> workflow model -> rule engine (30 rules) -> findings -> chain correlation (10 chains) -> deterministic scoring -> explainability (templates, optional LLM) -> SQLite -> Flask REST API -> dashboard.
 Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/vanilla JS, Chart.js, Cytoscape.js. Optional Anthropic API with a template fallback. No new frameworks unless genuinely necessary.
 
 ## Current state (update this section at the end of each phase)
+- Platform upgrade phase 1 added opt-in hosted sign-in, revocable sessions and isolated account workspaces. The local dashboard and CLI remain available. See `PROJECT_PROGRESS.md` for release blockers.
 - Phases 0–10 approved and committed. Phase 11 implemented the public workflow study and opt-in advisory enrichment. Final verification passed 303 tests and Ruff.
 - Rules: 30 (10 core + 20 extension). Chains: 10 (5 core + 5 extra), all data-driven.
 - Phase 12 polished the Obsidian Liquid Glass dashboard with an adaptive light/dark theme, emerald, acid-lime and amber accents, glass chrome, and solid data panels. Dashboard results come from stored scans and the existing API.
@@ -51,7 +58,7 @@ Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/
 - Fix suggestions are suggestions only. Placeholders must look like `<FULL_40_CHAR_COMMIT_SHA>`, never a fake-looking real SHA.
 
 ## Working rules (every phase)
-1. Work on ONE phase only. Never start the next phase. Never skip one.
+1. Work on one phase at a time. Complete its tests, documentation, and commit before beginning any later authorised phase.
 2. Before changing anything: read README.md, docs/, CHANGELOG.md, then run the full test suite and report the real result.
 3. Write tests alongside code. Never weaken a test or edit ground truth just to pass. If the engine and the ground truth disagree, decide by hand which is wrong and explain.
 4. After each implementation step run pytest and `ruff check`, and show REAL output. Never hide failures or skips.
@@ -61,7 +68,7 @@ Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/
 8. Report measured numbers only (coverage via pytest-cov, benchmarks via the script). State precision as well as recall, and label comparison caveats honestly.
 
 ## Git
-Before each commit and push run these safety checks: working tree contains only intended changes; no `.env`, `.db`, keys or tokens tracked (also scan the diff for secret patterns); tests pass; ruff clean. Then commit with the message the phase specifies and `git push origin main`. Never force push. If a push fails on authentication, stop and tell me; do not retry in a loop.
+Before each commit and push, verify the intended working tree, confirm tests and Ruff pass, and check that no `.env`, `.db`, keys or tokens are tracked. Scan the diff for secret patterns. Commit on the branch authorised for the work. Platform upgrade commits belong on a dedicated development branch. Push only to the destination the owner explicitly authorises, fast-forward only. If authentication fails, stop and report it.
 Keep phase prompt files outside this repository.
 
 ## End-of-phase report (mandatory)
@@ -72,4 +79,4 @@ Keep phase prompt files outside this repository.
 5. Actual test results (real output)
 6. Remaining limitations (honest)
 7. Git commit message
-Then STOP and wait for the message "Proceed to Phase N."
+Stop after a single-phase work order. For an explicitly authorised multi-phase work order, report each verified phase and continue until the requested scope is complete or a concrete blocker requires input.

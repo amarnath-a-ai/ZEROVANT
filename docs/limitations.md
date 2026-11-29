@@ -25,5 +25,5 @@ OSV results depend on the provider's indexed packages and version or commit mapp
 
 ## Deployment
 
-The dashboard is intended for a trusted operator. It has no multi-tenant authorization layer and can display private repository metadata when configured with a PAT. Webhook processing is synchronous and rejects replays once a body has been claimed, including redelivery after a failed scan. Configure a reverse proxy or egress policy if deploying beyond loopback. See [the security review](security_review.md).
+Local mode is intended for a trusted operator and can display private repository metadata when configured with a PAT. Its webhook is synchronous and rejects replays once a body has been claimed, including redelivery after a failed scan. Opt-in hosted mode isolates scan storage by account and disables legacy webhook and PAT access. See [hosted mode](hosted_mode.md), [release progress](../PROJECT_PROGRESS.md) and [the security review](security_review.md).
 

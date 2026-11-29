@@ -1,0 +1,17 @@
+.account-page {
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+}
+
+.account-panel {
+  width: min(100%, 27rem);
+  padding: clamp(1.25rem, 5vw, 2rem);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-solid);
+  border-radius: 1.2rem;
+}
+
+.account-panel p { margin-top: .6rem; }
+.account-panel form { display: grid; gap: .65rem; margin-top: 1.25rem; }
+.account-panel form .btn { justify-self: start; margin-top: .5rem; }

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Hosted platform foundation
+
+- Added opt-in HTTPS hosted mode with operator-provisioned accounts, revocable sessions and separate SQLite workspaces. Hosted access uses public GitHub scans or pasted YAML.
+- Retained the local CLI and dashboard while preventing hosted accounts from accessing local paths, the legacy shared webhook, or the server's GitHub PAT.
+
 ### UI follow-up
 
 - Added the ZEROVANT project guide in Markdown and PDF with demo screenshots, tested Windows commands, a GitHub integration matrix and measured results.

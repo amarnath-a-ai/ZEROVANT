@@ -25,6 +25,11 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
     resolved_config = config_name or os.environ.get("FLASK_ENV", "production")
     app_config = config_by_name.get(resolved_config, config_by_name["production"])
     app.config.from_object(app_config)
+    app.config.update(
+        ZEROVANT_MODE=os.environ.get("ZEROVANT_MODE", "local"),
+        PUBLIC_ORIGIN=os.environ.get("ZEROVANT_PUBLIC_ORIGIN", ""),
+        HOSTED_DATA_DIR=os.environ.get("ZEROVANT_DATA_DIR", ""),
+    )
     if test_config:
         app.config.update(test_config)
 
@@ -34,6 +39,13 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
     from app.rules import default_registry
 
     app.register_blueprint(api_bp, url_prefix="/api")
+    mode = app.config["ZEROVANT_MODE"]
+    if mode == "hosted":
+        from app.web.hosted import register_hosted
+
+        register_hosted(app)
+    elif mode != "local":
+        raise RuntimeError("ZEROVANT_MODE must be local or hosted.")
 
     @app.before_request
     def log_request_info():
@@ -123,7 +135,8 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
                 "api_documentation": "/api/health",
             }), 200
         return render_template(
-            "index.html", rule_count=len(default_registry.list_rules()), chain_count=len(CHAIN_DEFINITIONS)
+            "index.html", rule_count=len(default_registry.list_rules()), chain_count=len(CHAIN_DEFINITIONS),
+            hosted_mode=mode == "hosted",
         )
 
     @app.route("/health")

@@ -20,7 +20,7 @@
 ## Residual risk
 
 - Outbound policy relies on fixed DNS names, HTTPS certificate validation and no redirects. It does not pin DNS answers. A compromised local trust store, proxy or DNS resolver is outside that policy. Use platform egress controls for a network deployment.
-- The dashboard and local integration APIs are for a trusted operator. Private repository access should be protected outside the application. Explicitly authorize reverse proxy Host handling when exposing the webhook.
+- The local dashboard and its integration APIs are for a trusted operator. Protect private repository access outside local mode. Hosted mode adds account isolation and disables local-path, legacy webhook and PAT access. See [hosted mode](hosted_mode.md) for its trust boundary and remaining deployment work.
 - Webhook scans require an exact, case-insensitive `owner/name` entry in the server's `ZEROVANT_ALLOWED_REPOS` list. A missing, empty or malformed list refuses scan deliveries before receipt storage or GitHub access. Signed pings still work.
 - Replay protection provides at-most-once processing for an exact signed body, even across restarts with the same database. A scan failure after claiming the body also blocks identical redelivery. A saturated table stops accepting new scan events. Rate limiting and concurrency limits are per process.
 - Request timeouts bound connect/read waits. The streaming deadline is checked as data arrives. An infrastructure deadline is still appropriate for externally hosted webhook requests.

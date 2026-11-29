@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · ZEROVANT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/hosted.css') }}">
+</head>
+<body class="account-page">
+  <main class="account-panel">
+    <h1>Sign in to ZEROVANT</h1>
+    <p>Use the account your operator created for you.</p>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    <form action="{{ url_for('hosted.login') }}" method="post">
+      <label class="input-label" for="username">Username</label>
+      <input class="input-field" id="username" name="username" autocomplete="username" maxlength="64" required>
+      <label class="input-label" for="password">Password</label>
+      <input class="input-field" id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+      <button class="btn btn-primary" type="submit">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>

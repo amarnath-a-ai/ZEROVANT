@@ -24,6 +24,7 @@ def run_scan(
     repository: ScanRepository | None = None,
     use_llm: bool = False,
     anthropic_api_key: str | None = None,
+    github_client: GitHubClient | None = None,
 ) -> str:
     """Execute complete end-to-end audit scan and persist results to the database.
 
@@ -42,6 +43,7 @@ def run_scan(
         repository: Optional initialized ScanRepository instance.
         use_llm: Whether to enrich explanations with LLM if key is configured.
         anthropic_api_key: Optional Anthropic API key.
+        github_client: Optional read-only client with caller-selected credentials.
 
     Returns:
         The stored scan_id.
@@ -69,7 +71,7 @@ def run_scan(
         target_url = repo_url or (
             target_name if target_name.startswith("http") else f"https://github.com/{target_name}"
         )
-        client = GitHubClient()
+        client = github_client if github_client is not None else GitHubClient()
         workflow_tuples = client.fetch_workflows(target_url, ref=ref)
         for fp, content in workflow_tuples:
             results = load_workflows(content, file_path=fp)

@@ -236,7 +236,7 @@ class GitHubClient:
         max_file_size: int = DEFAULT_MAX_FILE_SIZE,
         session: requests.Session | None = None,
     ):
-        self._token = token or os.environ.get("GITHUB_TOKEN", "")
+        self._token = os.environ.get("GITHUB_TOKEN", "") if token is None else token
         self.base_url = base_url.rstrip("/")
         if self.base_url != "https://api.github.com":
             raise GitHubSSRFError("Forbidden GitHub API host.")

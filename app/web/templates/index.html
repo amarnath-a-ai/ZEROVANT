@@ -97,6 +97,11 @@
           </button>
           <span class="topbar-time" id="last-scan-time">No stored scans</span>
           <a class="btn btn-primary topbar-scan" href="#scanner"><i data-lucide="plus" data-size="16"></i> New Scan</a>
+          {% if hosted_mode %}
+          <form method="post" action="{{ url_for('hosted.logout') }}">
+            <button type="submit" class="btn btn-outline">Sign out</button>
+          </form>
+          {% endif %}
         </div>
       </header>
 
@@ -158,13 +163,15 @@
         <!-- SCREEN 02 — SCAN REPOSITORY                                       -->
         <!-- ================================================================= -->
         <section id="screen-scanner" class="app-screen hidden">
-          <div class="page-header"><div><h2 class="page-title">Scan Repository</h2><p class="page-desc">Inspect GitHub Actions workflows from a repository, YAML, or a local directory.</p></div></div>
+          <div class="page-header"><div><h2 class="page-title">Scan Repository</h2><p class="page-desc">{% if hosted_mode %}Inspect GitHub Actions workflows from a public repository or pasted YAML.{% else %}Inspect GitHub Actions workflows from a repository, YAML, or a local directory.{% endif %}</p></div></div>
           <div class="glass scan-frame"><div class="solid scan-panel">
             <div class="panel-heading"><h3>Workflow source</h3><i data-lucide="radar" data-size="22"></i></div>
             <div class="segmented neo" id="scan-source-controls" role="group" aria-label="Workflow source">
               <button class="filter-tab active" type="button" data-source="repo_url" aria-pressed="true">GitHub URL</button>
               <button class="filter-tab" type="button" data-source="yaml" aria-pressed="false">Pasted YAML</button>
+              {% if not hosted_mode %}
               <button class="filter-tab" type="button" data-source="local_path" aria-pressed="false">Local directory</button>
+              {% endif %}
             </div>
             <form id="workflow-scan-form" method="post">
               <div class="scan-source" data-scan-field="repo_url">
@@ -176,11 +183,13 @@
                 <label class="input-label" for="scan-yaml">GitHub Actions YAML</label>
                 <textarea id="scan-yaml" name="yaml" class="input-field mono" rows="11" required disabled spellcheck="false"></textarea>
               </div>
+              {% if not hosted_mode %}
               <div class="scan-source hidden" data-scan-field="local_path">
                 <label class="input-label" for="scan-local-path">Directory path</label>
                 <input type="text" id="scan-local-path" name="local_path" class="input-field" required disabled>
                 <p class="field-help">Local scanning requires a server-configured scan root. Use a directory inside that root.</p>
               </div>
+              {% endif %}
               <button class="btn btn-primary scan-submit" type="submit"><i data-lucide="play" data-size="16"></i> Start Scan</button>
               <p id="workflow-scan-status" class="page-status hidden" role="status"></p>
             </form>
@@ -474,13 +483,17 @@
             </article>
             <article class="solid settings-panel">
               <div class="panel-heading"><h3>GitHub integration</h3><i data-lucide="github" data-size="20"></i></div>
+              {% if hosted_mode %}
+              <p>Hosted scans use public GitHub repository access.</p>
+              {% else %}
               <p>Set <code>GITHUB_TOKEN</code> in the server environment to configure GitHub access.</p>
               <p id="github-connection-status" class="page-status" role="status">Checking configuration…</p>
               <button id="btn-save-github-token" type="button" class="btn btn-outline">Test Connection</button>
+              {% endif %}
             </article>
             <article class="solid settings-panel">
               <div class="panel-heading"><h3>Explanation provider</h3><i data-lucide="sparkles" data-size="20"></i></div>
-              <p>Template explanations are available by default. For optional assisted explanations, set <code>ANTHROPIC_API_KEY</code> and request them from the CLI.</p>
+              <p>{% if hosted_mode %}Hosted scans use deterministic template explanations.{% else %}Template explanations are available by default. For optional assisted explanations, set <code>ANTHROPIC_API_KEY</code> and request them from the CLI.{% endif %}</p>
             </article>
           </div>
         </section>

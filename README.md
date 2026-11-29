@@ -42,7 +42,9 @@ python run.py
 
 Open [the local dashboard](http://127.0.0.1:5000). Select Scanner to paste a workflow or audit a GitHub repository. Choose Findings to see evidence and remediation, Attack Graph to explore correlated findings, and Comparison to compare two scans of the same target.
 
-The dashboard is a local, single-operator application. Keep it on loopback or behind a trusted access-control boundary. A read-scoped `GITHUB_TOKEN` can be supplied in the server environment to enable authenticated GitHub requests. The Settings page can test this credential. See the usage guide for configuration and webhook details.
+By default the dashboard is a local, single-operator application. Keep local mode on loopback or behind trusted access control. A read-scoped `GITHUB_TOKEN` in the server environment enables authenticated GitHub requests in local mode. The Settings page can test this credential. See the usage guide for configuration and webhook details.
+
+The opt-in hosted mode adds account sign-in and isolated workspaces for public GitHub scans and pasted YAML. See [hosted configuration](docs/hosted_mode.md) and [release progress](PROJECT_PROGRESS.md) before exposing it.
 
 ## Documentation
 
