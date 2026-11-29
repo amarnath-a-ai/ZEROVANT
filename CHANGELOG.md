@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Hosted platform foundation
 
+- Added workspace-scoped public repository monitoring with a bounded worker, crash recovery, commit-pinned scans and direct links to remediation comparisons.
 - Added opt-in HTTPS hosted mode with operator-provisioned accounts, revocable sessions and separate SQLite workspaces. Hosted access uses public GitHub scans or pasted YAML.
 - Retained the local CLI and dashboard while preventing hosted accounts from accessing local paths, the legacy shared webhook, or the server's GitHub PAT.
 

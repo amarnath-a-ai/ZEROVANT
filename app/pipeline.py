@@ -13,6 +13,10 @@ from app.scoring.scorer import compute_scores
 from app.storage.repository import ScanRepository, synthetic_repo_identity
 
 
+class IncompleteWorkflowScan(ValueError):
+    """A monitor cannot compare an empty or partly parsed source with a complete scan."""
+
+
 def run_scan(
     source: str | Path,
     source_type: str = "auto",
@@ -25,6 +29,8 @@ def run_scan(
     use_llm: bool = False,
     anthropic_api_key: str | None = None,
     github_client: GitHubClient | None = None,
+    require_complete_source: bool = False,
+    scan_id: str | None = None,
 ) -> str:
     """Execute complete end-to-end audit scan and persist results to the database.
 
@@ -44,6 +50,8 @@ def run_scan(
         use_llm: Whether to enrich explanations with LLM if key is configured.
         anthropic_api_key: Optional Anthropic API key.
         github_client: Optional read-only client with caller-selected credentials.
+        require_complete_source: Reject empty and partly parsed GitHub monitoring inputs.
+        scan_id: Optional caller-provided stable identity for a monitored commit.
 
     Returns:
         The stored scan_id.
@@ -72,9 +80,14 @@ def run_scan(
             target_name if target_name.startswith("http") else f"https://github.com/{target_name}"
         )
         client = github_client if github_client is not None else GitHubClient()
-        workflow_tuples = client.fetch_workflows(target_url, ref=ref)
+        fetch_options = {"require_pinned": True} if require_complete_source else {}
+        workflow_tuples = client.fetch_workflows(target_url, ref=ref, **fetch_options)
+        if require_complete_source and not workflow_tuples:
+            raise IncompleteWorkflowScan("No GitHub workflows were available for monitoring.")
         for fp, content in workflow_tuples:
             results = load_workflows(content, file_path=fp)
+            if require_complete_source and (not results or not all(res.is_valid and res.workflow for res in results)):
+                raise IncompleteWorkflowScan("One or more monitored workflows could not be parsed.")
             for res in results:
                 if res.is_valid and res.workflow:
                     workflows.append(res.workflow)
@@ -140,6 +153,7 @@ def run_scan(
     scan_id = repo_mgr.save_scan(
         repo_id=repo_id,
         scan_data={
+            "id": scan_id,
             "commit_sha": commit_sha,
             "ref": ref,
             "repo_score": repo_score,

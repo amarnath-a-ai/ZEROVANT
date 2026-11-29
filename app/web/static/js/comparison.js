@@ -42,10 +42,10 @@ async function init(params) {
     btnRun.onclick = runComparison;
   }
 
-  await loadHistory(activeRepoId);
+  await loadHistory(activeRepoId, params?.get('a'), params?.get('b'));
 }
 
-async function loadHistory(repoId) {
+async function loadHistory(repoId, baselineId, targetId) {
   const selectA = document.getElementById('compare-scan-a-select');
   const selectB = document.getElementById('compare-scan-b-select');
   if (!selectA || !selectB) return;
@@ -58,6 +58,12 @@ async function loadHistory(repoId) {
   const res = await window.api.getRepoHistory(repoId);
   if (request !== historyRequest || window.router.currentRoute !== 'comparison') return;
   const repoScans = res.ok ? res.data.history || [] : [];
+  const missing = [baselineId, targetId].filter((id) => id && !repoScans.some((scan) => scan.scan_id === id));
+  const extra = await Promise.all([...new Set(missing)].map((id) => window.api.getScan(id)));
+  if (request !== historyRequest || window.router.currentRoute !== 'comparison') return;
+  for (const { ok, data } of extra) {
+    if (ok && data.repo_id === repoId) repoScans.push({ ...data, scan_id: data.id });
+  }
   renderHistory(repoScans, res.ok ? 'No scans for this source.' : res.message);
 
   if (repoScans.length < 2) {
@@ -77,8 +83,10 @@ async function loadHistory(repoId) {
   document.getElementById('btn-run-comparison').disabled = false;
 
   // Baseline = oldest (0), Target = newest (last)
-  selectA.selectedIndex = 0;
-  selectB.selectedIndex = repoScans.length - 1;
+  const baselineIndex = repoScans.findIndex((scan) => scan.scan_id === baselineId);
+  const targetIndex = repoScans.findIndex((scan) => scan.scan_id === targetId);
+  selectA.selectedIndex = baselineIndex === -1 ? 0 : baselineIndex;
+  selectB.selectedIndex = targetIndex === -1 ? repoScans.length - 1 : targetIndex;
 
   runComparison();
 }

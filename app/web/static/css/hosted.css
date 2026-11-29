@@ -15,3 +15,8 @@
 .account-panel p { margin-top: .6rem; }
 .account-panel form { display: grid; gap: .65rem; margin-top: 1.25rem; }
 .account-panel form .btn { justify-self: start; margin-top: .5rem; }
+
+.monitor-list { display: grid; gap: 1rem; padding: 0; list-style: none; }
+.monitor-list li { padding-block: .75rem; border-top: 1px solid var(--border-solid); }
+.monitor-list p { margin-block: .25rem .65rem; overflow-wrap: anywhere; }
+.monitor-actions { display: flex; flex-wrap: wrap; gap: .5rem; }

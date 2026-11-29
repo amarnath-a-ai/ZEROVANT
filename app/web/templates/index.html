@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/static/css/landing.css">
   <!-- Cytoscape recognizes this ID and skips injecting its inline container stylesheet. -->
   <link id="__________cytoscape_stylesheet" rel="stylesheet" href="/static/css/details.css">
+  {% if hosted_mode %}<link rel="stylesheet" href="{{ url_for('static', filename='css/hosted.css') }}">{% endif %}
 </head>
 <body>
   <!-- Toast Notification Container -->
@@ -48,6 +49,11 @@
         <a class="sidebar-link" href="#repositories" data-route="repositories">
           <span class="sidebar-icon"><i data-lucide="folder-git-2"></i></span> Repositories
         </a>
+        {% if hosted_mode %}
+        <a class="sidebar-link" href="#monitoring" data-route="monitoring">
+          <span class="sidebar-icon"><i data-lucide="activity"></i></span> Monitoring
+        </a>
+        {% endif %}
         <a class="sidebar-link" href="#findings" data-route="findings">
           <span class="sidebar-icon"><i data-lucide="shield-alert"></i></span> Findings <span class="finding-nav-count hidden" id="sidebar-findings-count"></span>
         </a>
@@ -107,6 +113,29 @@
 
       <!-- Viewport / Screens -->
       <main class="app-content">
+        {% if hosted_mode %}
+        <section id="screen-monitoring" class="app-screen hidden">
+          <div class="page-header"><div><h2 class="page-title">Monitoring</h2><p class="page-desc">Track the default branch of public GitHub repositories.</p></div></div>
+          <div class="solid scan-panel">
+            <form id="monitor-form" method="post">
+              <div class="scan-source">
+                <label class="input-label" for="monitor-url">Public repository URL</label>
+                <input class="input-field" id="monitor-url" type="url" name="repo_url" required placeholder="https://github.com/owner/repository" maxlength="1024">
+              </div>
+              <div class="scan-source">
+                <label class="input-label" for="monitor-interval">Check every (hours)</label>
+                <input class="input-field" id="monitor-interval" type="number" name="interval_hours" min="1" max="168" value="6" required>
+              </div>
+              <button class="btn btn-primary scan-submit" type="submit">Add monitor</button>
+              <p class="page-status" id="monitor-status" role="status"></p>
+            </form>
+          </div>
+          <div class="solid scan-panel">
+            <div class="panel-heading"><h3>Tracked repositories</h3><button class="btn btn-outline btn-sm" id="monitor-refresh" type="button">Refresh list</button></div>
+            <ul class="monitor-list" id="monitor-list"></ul>
+          </div>
+        </section>
+        {% endif %}
 
         <!-- ================================================================= -->
         <!-- SCREEN 01 — COMMAND OVERVIEW                                      -->

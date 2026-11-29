@@ -19,6 +19,8 @@ The accounts command prompts for a password twice without echoing it. Use a uniq
 
 Operators can run `python -m flask --app run accounts reset-password alice` or `python -m flask --app run accounts disable alice` from the same environment. Both revoke the user's outstanding sessions. Disabling an account preserves its stored scan data for the operator's retention policy.
 
+Use [Monitoring](monitoring.md) to track a public repository's default branch and compare the last two successful scans. The worker is an explicit operator command.
+
 ## Authorization boundary
 
 - Each signed-in account resolves to an internal random identifier. Stats, repository lists, individual scans, histories and comparisons use that workspace's SQLite file. User-supplied identifiers never select a database file.
@@ -31,6 +33,6 @@ Operators can run `python -m flask --app run accounts reset-password alice` or `
 
 Use a dedicated data directory outside the source and static trees, with operating-system permissions restricted to the service account. Include both the account database and workspace databases in a private backup procedure. The legacy single-operator database is neither imported nor exposed by hosted mode.
 
-This phase provides account isolation. Release still needs monitored scan processing, provider quota and ingress verification, backup and restore exercises, and the GitHub installation boundary for private data. Rate limits are currently per process. Hosted availability and data retention need an operator policy before public onboarding.
+Hosted monitoring processes due checks through a bounded operator command. Release still needs a scheduling trigger, provider quota and ingress verification, and a backup and restore exercise. Private hosted data requires a repository-specific GitHub authorization boundary. Rate limits are currently per process. Hosted availability and retention need an operator policy before public onboarding.
 
 Security references include [OWASP password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [OWASP origin validation](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) and [Flask web security](https://flask.palletsprojects.com/en/stable/web-security/).

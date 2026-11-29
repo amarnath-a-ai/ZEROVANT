@@ -92,11 +92,14 @@ class ScanRepository:
                     return str(row["id"])
 
                 repo_id = f"repo-{uuid.uuid4().hex[:12]}"
-                conn.execute(
-                    "INSERT INTO repos (id, name, url) VALUES (?, ?, ?);",
+                inserted = conn.execute(
+                    "INSERT INTO repos (id, name, url) VALUES (?, ?, ?) ON CONFLICT(name) DO NOTHING;",
                     (repo_id, name, url),
                 )
-                return repo_id
+                if inserted.rowcount:
+                    return repo_id
+                row = conn.execute("SELECT id FROM repos WHERE name = ?;", (name,)).fetchone()
+                return str(row["id"])
         finally:
             self._close_if_ephemeral(conn)
 

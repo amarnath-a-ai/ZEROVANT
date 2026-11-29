@@ -21,7 +21,10 @@ from flask import (
 from flask.cli import with_appcontext
 
 from app.api.limiter import InMemoryRateLimiter
+from app.api.monitors import monitor_bp
+from app.monitoring import monitor_due
 from app.storage.accounts import SESSION_TTL, AccountStore, normalize_username
+from app.storage.monitors import MonitorStore
 
 COOKIE = "__Host-zerovant_session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -160,11 +163,15 @@ def register_hosted(app: Flask) -> None:
     if not data_dir or not Path(data_dir).is_absolute():
         raise RuntimeError("Hosted mode requires ZEROVANT_DATA_DIR as an absolute private directory.")
     app.config.update(DEBUG=False, TRUSTED_HOSTS=[hostname], ALLOW_LOCAL_PATH=False, RATELIMIT_ENABLED=True)
-    app.extensions["hosted_accounts"] = AccountStore(Path(data_dir))
+    accounts = AccountStore(Path(data_dir))
+    app.extensions["hosted_accounts"] = accounts
+    app.extensions["hosted_monitors"] = MonitorStore(accounts.db_path)
     app.extensions["hosted_login_limiter"] = InMemoryRateLimiter()
     app.extensions["hosted_login_slots"] = BoundedSemaphore(1)
     app.register_blueprint(hosted)
+    app.register_blueprint(monitor_bp)
     app.cli.add_command(accounts_cli)
+    app.cli.add_command(monitor_due)
 
     @app.before_request
     def protect_workspace():
@@ -185,7 +192,7 @@ def register_hosted(app: Flask) -> None:
         g.account_id = _account_store().account_for_session(request.cookies.get(COOKIE, ""))
         if g.account_id or endpoint == "hosted.login":
             return None
-        if request.blueprint == "api":
+        if request.path.startswith("/api/"):
             return _error(401, "SIGN_IN_REQUIRED", "Sign in to access this workspace.")
         return redirect(url_for("hosted.login"), code=303)
 

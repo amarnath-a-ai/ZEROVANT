@@ -258,14 +258,33 @@ class GitHubClient:
         has_token = bool(self._token)
         return f"<GitHubClient base_url='{self.base_url}' authenticated={has_token}>"
 
+    def fetch_default_branch_commit(self, repo_input: str) -> str:
+        """Resolve the newest default-branch commit for an immutable monitoring scan."""
+        owner, repo, _ = parse_and_validate_github_url(repo_input)
+        response = self._make_request(
+            f"{self.base_url}/repos/{owner}/{repo}/commits",
+            params={"per_page": 1}, deadline=time.monotonic() + self.timeout,
+        )
+        if response.status_code == 404:
+            raise GitHubResourceNotFoundError("GitHub repository not found.")
+        self._check_response_status(response)
+        try:
+            sha = response.json()[0]["sha"]
+            if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha):
+                return sha
+        except (IndexError, KeyError, TypeError, ValueError):
+            pass
+        raise GitHubClientError("Invalid GitHub commit listing response.")
+
     def fetch_workflows(
-        self, repo_input: str, ref: str | None = None
+        self, repo_input: str, ref: str | None = None, *, require_pinned: bool = False
     ) -> list[tuple[str, str]]:
         """Fetch all workflow YAML files from .github/workflows directory of a repository.
 
         Args:
             repo_input: Full GitHub URL or 'owner/repo' slug.
             ref: Optional git branch or tag reference (overrides ref in URL).
+            require_pinned: Refuse incomplete listings and downloads outside the exact commit.
 
         Returns:
             List of (file_path, raw_yaml_content) tuples.
@@ -280,6 +299,8 @@ class GitHubClient:
         """
         owner, repo, url_ref = parse_and_validate_github_url(repo_input)
         target_ref = ref or url_ref
+        if require_pinned and not re.fullmatch(r"[0-9a-f]{40}", target_ref or ""):
+            raise GitHubClientError("Monitoring requires a full GitHub commit SHA.")
 
         api_url = f"{self.base_url}/repos/{owner}/{repo}/contents/.github/workflows"
         params = {"ref": target_ref} if target_ref else {}
@@ -309,6 +330,8 @@ class GitHubClient:
 
         for item in items:
             if not isinstance(item, dict):
+                if require_pinned:
+                    raise GitHubClientError("Invalid GitHub workflow listing item.")
                 continue
             name = item.get("name", "")
             if not isinstance(name, str) or "/" in name or "\\" in name or not name.endswith((".yml", ".yaml")):
@@ -317,6 +340,8 @@ class GitHubClient:
                 raise GitHubPayloadTooLargeError("GitHub workflow listing exceeds scan limits.")
 
             file_path = f".github/workflows/{name}"
+            if require_pinned and item.get("type") != "file":
+                raise GitHubClientError("Monitored workflows must be regular files.")
 
             # If content is present directly in the API response (base64 encoded)
             if item.get("encoding") == "base64" and item.get("content"):
@@ -332,6 +357,17 @@ class GitHubClient:
 
             # Fall back to download_url
             download_url = item.get("download_url")
+            if require_pinned:
+                validate_download_url(download_url)
+                download = urlparse(download_url)
+                prefix = f"/{owner.lower()}/{repo.lower()}"
+                path = unquote(download.path)
+                if (
+                    path[:len(prefix)].lower() != prefix
+                    or path[len(prefix):] != f"/{target_ref}/{file_path}"
+                    or download.query
+                ):
+                    raise GitHubClientError("GitHub workflow download did not match the monitored commit.")
             if download_url:
                 body = self._download_file_content(download_url, min(remaining, self.max_file_size), deadline)
                 remaining -= len(body)

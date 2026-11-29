@@ -14,7 +14,7 @@ This is the handoff record for the upgrade on the dedicated development branch. 
 | Phase | State | Scope and release evidence |
 | --- | --- | --- |
 | 1. Identities and isolated workspaces | Verified on the development branch | Separate opt-in hosted mode, operator-provisioned accounts, revocable sessions, exact-origin protection, public-only GitHub reads and a separate scan database per account. See [hosted mode](docs/hosted_mode.md). |
-| 2. Monitoring and remediation tracking | Pending | Add bounded repository monitoring, immutable scan references, durable processing and finding lifecycle alongside the existing suggestions. Verify restart and concurrent processing behavior. |
+| 2. Monitoring and remediation tracking | Verified on the development branch | The hosted monitor worker checks public default branches. Durable leases and commit-bound scans support retry and two-scan remediation comparisons. See [monitoring](docs/monitoring.md). |
 | 3. GitHub authorization and event delivery | Pending | Bind read-only repository access and webhook deliveries to an explicitly authorised account or installation. Verify permissions, replay protection and access revocation before exposing private repository data. |
 | 4. Operations and zero-cost deployment | Pending | Verify quota, TLS, credential handling, backups and restore, deployment rollback and production smoke checks on the chosen free service. Publish an operator runbook and validate the public endpoint before announcing it. |
 
@@ -31,6 +31,12 @@ This is the handoff record for the upgrade on the dedicated development branch. 
 - `python -m pytest -q --tb=short` reported `333 passed in 44.80s` on Windows, including the existing Chromium tests. `python -m ruff check` reported `All checks passed!`.
 - An HTTPS Chromium smoke test reached sign-in, submitted pasted YAML (`201`), opened findings and signed out with no browser console errors.
 - The workflow self-audit completed at `0.0/100`. The hosted regression tests cover account lifecycle, exact origin and HTTPS, legacy integration denial, and cross-account scan, repository, history and comparison isolation.
+
+## Phase 2 verification
+
+- `python -m pytest -q --tb=short` reported `341 passed in 48.76s`. Ruff passed, and the workflow self-audit remained `0.0/100`.
+- Four concurrent claims acquired one lease. Restart, expired-lease recovery and a retry after scan persistence were exercised without a duplicate scan. Account-scoped controls and malformed-input behavior are covered in `tests/test_monitoring.py`.
+- The worker made anonymous requests to the live public ZEROVANT repository and stored one scan at `45bdabb0e748c784898fbeb50b0c4f2a0d6aae90` with zero findings. Chromium created, paused and removed a monitor and opened the exact pair of scan results from two controlled fixture commits.
 
 ## Deployment blockers
 

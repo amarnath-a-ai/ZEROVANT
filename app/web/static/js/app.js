@@ -15,6 +15,9 @@ const screens = {
   comparison: [() => import('./comparison.js'), 'ComparisonModule'],
   settings: [() => import('./settings.js'), 'SettingsModule'],
 };
+if (document.getElementById('screen-monitoring')) {
+  screens.monitoring = [() => import('./monitoring.js'), 'MonitoringModule'];
+}
 
 let chromeLoaded = false;
 
