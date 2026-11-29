@@ -8,7 +8,7 @@ from app.rules.base import BaseRule, Finding, Severity
 
 # Additional regex matching any ${{ github.event.* }} context containing user-controllable input
 GENERIC_UNTRUSTED_INJECTION = re.compile(
-    r"\$\{\{\s*github\.(?:event\.(?:issue|pull_request|comment|review|review_comment|discussion|commits|head_commit|client_payload)[^\}]*|head_ref)\s*\}\}",
+    r"\$\{\{\s*github\.(?:event\.(?:issue|pull_request|comment|review|review_comment|discussion|commits|head_commit|client_payload)[^}$]*+|head_ref\s*)\}\}",
     re.IGNORECASE,
 )
 

@@ -2,6 +2,43 @@
 
 The CI/CD Pipeline Security Auditor implements 30 deterministic static security analysis rules covering GitHub Actions CI/CD supply chain risks, secret exfiltration, permission escalation, and operational hygiene.
 
+## Examples and severity rationale
+
+The examples describe what to look for in a workflow review. The safe example addresses the named rule and may still require separate checks. Severity defaults appear in the catalog below.
+
+| Rule | Severity rationale | Flagged example | Safer example | False-positive boundary |
+|---|---|---|---|---|
+| R001 | Mutable action ref can change after review | Checkout uses a major-version tag | Pin the reviewed full SHA | Tag stability is outside the scan. |
+| R002 | Broad token permissions amplify the impact of execution | A job has write-all | Declare only contents read for a test job | Omission inherits repository defaults and receives lower severity. |
+| R003 | PR-head code runs in a privileged trigger context | Privileged event checks out the proposed revision | Use pull_request for untrusted tests | The parser cannot prove later execution reachability. |
+| R004 | Inline substitution changes shell source | A run command interpolates an issue title expression | Bind the title through env and quote shell expansion | Shell and expression analysis is heuristic. |
+| R005 | Plaintext credentials may become readable in source | An API key field contains a static token | Use a named secret reference | Dummy credentials and lookalike identifiers can match. |
+| R006 | Printing secrets exposes data to runner logs | A logging command references a secret expression | Log a status message independently of the secret | Masking and called scripts are outside the scan. |
+| R007 | Long-lived cloud credentials do not expire with the job | AWS authentication receives static access keys | Use a scoped OIDC role on trusted events | Some organization auth wrappers are invisible. |
+| R008 | Release or deploy actions may lack an approval boundary | A deploy job omits environment | Name a protected environment and configure reviewers | Job naming is heuristic and YAML cannot prove approvals. |
+| R009 | Untrusted jobs can affect persistent runner state | Fork jobs use self-hosted runners | Use GitHub-hosted or isolated ephemeral runners | Runner persistence and network placement are not visible. |
+| R010 | Third-party code adds a supply-chain trust decision | A step invokes a publisher outside the built-in allowlist | Use a reviewed official action where suitable | A trusted internal vendor can still be flagged. |
+| persist-credentials | Checkout can leave credentials for later steps | Checkout omits the opt-out before an artifact upload | Set persist-credentials to false | Exposure depends on checkout version and upload contents. |
+| secret-to-unpinned-action | A moving third-party reference receives secrets | A version-tagged vendor action receives a named secret | Pin the reviewed SHA and minimize secret scope | Mappings may be conditional at runtime. |
+| overprovisioned-secrets | Bulk or dynamic lookup increases credential exposure | An expression serializes the secrets context | Pass only explicitly named fields | An expression's actual scope can be narrower. |
+| artifact-leak | Broad upload paths can contain sensitive files | An artifact upload targets the workspace root | Upload only the dedicated build output directory | The scanner cannot see runtime file contents. |
+| secrets-inherit | A reusable workflow receives all caller secrets | A caller job uses secrets inherit | Provide a mapping with the required named secrets | The callee may legitimately use many secrets. |
+| github-env-injection | Inline untrusted text can modify runner metadata | An event value is written directly to a runner output file | Validate the value and use a safe file-writing format | Precise quoting and record encoding are not modelled. |
+| workflow-run-untrusted-artifact | A privileged run may trust upstream artifacts | A workflow_run job downloads an upstream artifact | Verify provenance or move processing to an unprivileged job | External signature checks may be opaque to the rule. |
+| comment-trigger-no-auth | An unauthorised comment can invoke privileged automation | Comment-triggered work lacks an author check | Apply a trusted collaborator or ownership gate before privileged work | The presence of a check does not prove the whole Boolean condition. |
+| dispatch-input-injection | Dispatcher input can alter shell syntax | A run command interpolates a dispatch parameter | Bind it to an environment variable and validate it | Dispatcher authorization and input typing vary. |
+| bot-actor-spoofing | Username matching alone is a weak authorization signal | A job condition relies solely on a bot login string | Use trusted sender metadata and a stable identity | A username comparison can be used for routing rather than authorization. |
+| unpinned-reusable-workflow | A mutable caller reference gives the callee change control | A reusable workflow points at a release tag | Pin the reviewed full commit SHA | Local reusable workflows are resolved with the caller revision. |
+| unpinned-docker-image | A mutable image tag may change between runs | A service image references latest | Pin the reviewed image digest | Digest integrity does not verify image provenance. |
+| curl-pipe-shell | Immediate execution prevents independent verification | A downloaded script is piped to a shell | Use a pinned artifact with independent integrity verification | The line-based heuristic does not parse all shell syntax. |
+| insecure-commands-enabled | Deprecated workflow commands interpret stdout as runner control | A workflow enables unsecure commands | Use current environment files where necessary | Literal migration documentation in a shell snippet may match. |
+| cache-poisoning-risk | Privileged builds can consume less-trusted artifacts | A release job restores a dependency cache | Avoid shared caches in privileged builds | The scanner cannot evaluate all cache keys and restoration scopes. |
+| oidc-write-untrusted | Cloud identity issuance needs tightly scoped trust | An untrusted event can reach a job granting OIDC write | Restrict issuance to a trusted event and configure cloud claims | Job conditions and cloud policies may block issuance. |
+| permissions-overbroad-job | Unneeded write scopes enlarge blast radius | A lint-only job explicitly grants contents write | Use contents read | Opaque actions or scripts may perform legitimate writes. |
+| continue-on-error-security-step | A failed check may be silently bypassed | A scan step allows errors to continue | Make required security checks blocking | Name-based recognition may misclassify informational checks. |
+| missing-timeout | Unbounded job runtime consumes runner capacity | An execution job omits a job-level timeout | Set a timeout based on observed duration | Repository-level runner policies may impose their own caps. |
+| known-vulnerable-action | The curated advisory database associates the reference with a vulnerability | An action version matches a recorded affected range | Use a verified patched release pinned to its commit | Advisory coverage and SHA-to-version knowledge are incomplete. |
+
 ---
 
 ## 1. Core Rules (R001 - R010)
@@ -9,7 +46,7 @@ The CI/CD Pipeline Security Auditor implements 30 deterministic static security 
 | Rule ID | Rule Identifier | Category | Default Severity | Description | Remediated By |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **R001** | `unpinned_action` | Supply Chain | HIGH | Action ref is pinned to a mutable tag (`@v4`) or branch (`@main`) instead of an immutable 40-character commit SHA. | Pin to full SHA with comment tag e.g. `uses: actions/checkout@b4ffde... # v4.1.1` |
-| **R002** | `excessive_permissions` | Access Control | HIGH | Workflow or job omits `permissions:` (defaulting to write-all) or explicitly specifies `write-all` or excessive write scopes. | Set top-level `permissions: contents: read` or `permissions: {}` and grant minimum permissions per job. |
+| **R002** | `excessive_permissions` | Access Control | HIGH / MEDIUM | Explicit broad writes score HIGH. Omitting both job and workflow permission declarations scores MEDIUM because the repository default is unknown. | Set explicit least privilege for the workflow and each job. |
 | **R003** | `pr_target_checkout` | Supply Chain | CRITICAL | Workflow triggered by `pull_request_target` checks out PR head commit (`ref: ${{ github.event.pull_request.head.sha }}`). | Checkout base repository or use isolated `pull_request` workflow without secrets. |
 | **R004** | `script_injection` | Code Injection | CRITICAL | Shell `run:` script contains inline interpolation of untrusted user context (e.g. `${{ github.event.issue.title }}`). | Pass untrusted context into an environment variable (`env:`) and reference via `$VAR`. |
 | **R005** | `plaintext_secret` | Secret Exposure | HIGH | Hardcoded API keys, private keys, or static bearer tokens committed directly into workflow files. | Store in GitHub Encrypted Secrets and reference via `${{ secrets.MY_SECRET }}`. |

@@ -8,9 +8,15 @@ from flask import Flask, jsonify, render_template, request
 from app.config import config_by_name
 
 
+class AuditorApp(Flask):
+    def log_exception(self, exc_info):
+        """Log unexpected request failures without upstream or user-supplied content."""
+        self.logger.error("Unhandled request failure.")
+
+
 def create_app(config_name: str | None = None, test_config: dict[str, Any] | None = None) -> Flask:
     """Create and configure an instance of the Flask application."""
-    app = Flask(
+    app = AuditorApp(
         __name__,
         template_folder="web/templates",
         static_folder="web/static",
@@ -26,45 +32,20 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
     from app.api.routes import api_bp
     app.register_blueprint(api_bp, url_prefix="/api")
 
-    # Request logging with sensitive data and raw YAML redaction
     @app.before_request
     def log_request_info():
-        safe_params = {}
-        sensitive_keys = {"token", "key", "secret", "auth", "password", "api_key"}
-        for k, v in request.args.items():
-            if k.lower() in sensitive_keys:
-                safe_params[k] = "[REDACTED]"
-            else:
-                safe_params[k] = v
-
-        body_summary = ""
-        try:
-            if request.is_json:
-                data = request.get_json(silent=True)
-                if isinstance(data, dict):
-                    keys = list(data.keys())
-                    has_yaml = "yaml" in data
-                    yaml_len = len(data["yaml"]) if has_yaml and isinstance(data["yaml"], str) else 0
-                    repo = data.get("repo_url")
-                    body_summary = f"(JSON keys={keys}, yaml_bytes={yaml_len}, repo={repo})"
-            elif request.content_length:
-                body_summary = f"({request.content_length} bytes)"
-        except Exception:
-            body_summary = "(unreadable payload)"
-
+        endpoint = request.endpoint or "unmatched"
         app.logger.info(
-            "API Request: %s %s from %s %s params=%s",
-            request.method,
-            request.path,
-            request.remote_addr,
-            body_summary,
-            safe_params,
+            "API Request: %s %s bytes=%s",
+            request.method, endpoint, request.content_length,
         )
 
     # Security headers and response logging on every response
     @app.after_request
     def set_security_headers_and_log(response):
-        response.headers["Content-Security-Policy"] = "default-src 'self'"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'"
+        )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -72,7 +53,7 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
         app.logger.info(
             "API Response: %s %s -> %d",
             request.method,
-            request.path,
+            request.endpoint or "unmatched",
             response.status_code,
         )
         return response

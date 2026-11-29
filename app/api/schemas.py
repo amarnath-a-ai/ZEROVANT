@@ -1,5 +1,7 @@
 """Validation schemas and functions for REST API requests and responses."""
 
+import re
+from pathlib import Path
 from typing import Any
 
 from app.ingest.github_client import GitHubSSRFError, parse_and_validate_github_url
@@ -19,6 +21,7 @@ def validate_scan_request(
     data: Any,
     allow_local_path: bool = False,
     max_yaml_size: int = 1_048_576,
+    local_scan_root: str | None = None,
 ) -> dict[str, Any]:
     """Validate scan initiation payload for POST /api/scan.
 
@@ -30,6 +33,13 @@ def validate_scan_request(
     """
     if not isinstance(data, dict):
         raise ValidationError("BAD_REQUEST", "Request body must be a JSON object.", 400)
+    if "ref" in data and (
+        not isinstance(data["ref"], str)
+        or not re.fullmatch(r"[A-Za-z0-9_./-]{1,255}", data["ref"])
+        or any(part in ("", ".", "..") for part in data["ref"].split("/"))
+        or ".." in data["ref"]
+    ):
+        raise ValidationError("BAD_REQUEST", "Invalid scan ref.")
 
     # Validate individual fields if present
     if "yaml" in data and not str(data["yaml"]).strip():
@@ -42,7 +52,7 @@ def validate_scan_request(
     has_yaml = "yaml" in data and bool(str(data["yaml"]).strip())
     has_local = "local_path" in data and bool(str(data["local_path"]).strip())
 
-    if has_local and not allow_local_path:
+    if has_local and (not allow_local_path or not local_scan_root):
         raise ValidationError(
             "LOCAL_PATH_DISABLED",
             "Local path ingestion is disabled in web API mode to prevent unauthorized local file access.",
@@ -69,14 +79,14 @@ def validate_scan_request(
             raise ValidationError("INVALID_URL", "'repo_url' must be a string.", 400)
         try:
             owner, repo, ref_from_url = parse_and_validate_github_url(repo_url.strip())
-        except (GitHubSSRFError, ValueError) as exc:
-            raise ValidationError("INVALID_URL", f"Invalid GitHub URL: {exc}", 400) from exc
+        except (GitHubSSRFError, ValueError):
+            raise ValidationError("INVALID_URL", "Invalid GitHub repository URL.", 400) from None
 
-        ref = data.get("ref") or ref_from_url or "main"
+        ref = data.get("ref") or ref_from_url
         return {
             "source_type": "github_repo",
             "source": f"{owner}/{repo}",
-            "repo_url": repo_url.strip(),
+            "repo_url": f"https://github.com/{owner}/{repo}",
             "ref": ref,
         }
 
@@ -84,7 +94,7 @@ def validate_scan_request(
         yaml_content = data["yaml"]
         if not isinstance(yaml_content, str):
             raise ValidationError("INVALID_YAML", "'yaml' must be a string.", 400)
-        if len(yaml_content.encode("utf-8")) > max_yaml_size:
+        if len(yaml_content.encode("utf-8", errors="replace")) > max_yaml_size:
             raise ValidationError(
                 "PAYLOAD_TOO_LARGE",
                 f"YAML content exceeds maximum permitted size of {max_yaml_size} bytes.",
@@ -98,9 +108,17 @@ def validate_scan_request(
         }
 
     if has_local and allow_local_path:
+        if not isinstance(data["local_path"], str):
+            raise ValidationError("BAD_REQUEST", "Invalid local scan path.")
+        try:
+            root = Path(local_scan_root).resolve(strict=True)
+            target = (root / data["local_path"]).resolve(strict=True)
+            target.relative_to(root)
+        except (OSError, RuntimeError, ValueError):
+            raise ValidationError("BAD_REQUEST", "Invalid local scan path.") from None
         return {
             "source_type": "local_directory",
-            "source": data["local_path"],
+            "source": target,
             "ref": data.get("ref", "local"),
         }
 

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Phase 10
+
+- Read the GitHub PAT from server configuration. Require HMAC verification for all webhook events and deduplicate signed scan bodies in SQLite.
+- Restrict GitHub destinations and redirects, put limits on outbound and YAML processing, enforce trusted Host values, and omit request content from logs.
+- Escape dashboard data, validate repository links, strengthen CSP, and make external explanation enrichment opt-in.
+- Pin direct dependencies and CI actions. Run pytest, Ruff and the workflow self-audit in CI.
+- Add the ten-chain local demo, Windows and POSIX entry points, and the security review, usage and viva guides.
+
+### Phase 9 benchmark corrections
+
+- Report precision, recall and F1 by cohort and add a shared-rule recall view.
+- Record 190 manually reviewed additions and retire four stale real-world SHA-pinning labels with source references.
+- Count each Zizmor diagnostic once. Report qualitative differences, measured timing and the full real-world diagnostic comparison. Poutine was not run.
+
 ## [0.5.0] - 2026-11-16
 
 ### Phase 3: Attack Chain Correlation Engine

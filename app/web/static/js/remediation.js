@@ -76,8 +76,8 @@ function loadRemediation(finding) {
 
   if (badgeEl) {
     const sev = (finding.severity || 'LOW').toLowerCase();
-    badgeEl.className = `badge badge-${sev} mb-2`;
-    badgeEl.innerHTML = `<span class="badge-dot"></span> ${(finding.severity || 'LOW').toUpperCase()}`;
+    badgeEl.className = `badge badge-${escapeHTML(sev)} mb-2`;
+    badgeEl.innerHTML = `<span class="badge-dot"></span> ${escapeHTML((finding.severity || 'LOW').toUpperCase())}`;
   }
 
   if (titleEl) {
@@ -178,7 +178,7 @@ function renderTabContent() {
           ${escapeHTML(exp.why || 'Exploiting this misconfiguration enables an adversary to hijack execution flow or compromise pipeline integrity.')}
         </p>
         <div class="location-tag mt-2">
-          Severity Weight: ${(currentFinding.severity || 'CRITICAL').toUpperCase()} &bull; Exploitability: Direct
+          Severity Weight: ${escapeHTML((currentFinding.severity || 'CRITICAL').toUpperCase())} &bull; Exploitability: Direct
         </div>
       </div>
     `;

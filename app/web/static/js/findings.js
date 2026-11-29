@@ -128,7 +128,7 @@ function renderTable(findings) {
 
   tbody.innerHTML = findings.map((f, idx) => {
     const sev = (f.severity || 'low').toLowerCase();
-    const badgeClass = `badge-${sev}`;
+    const badgeClass = `badge-${escapeHTML(sev)}`;
     const location = `${f.file_path || '.github/workflows/pipeline.yml'}:${f.line_number || 1}`;
     const score = f.base_score !== undefined ? f.base_score : '—';
 
@@ -138,7 +138,7 @@ function renderTable(findings) {
         <td><span class="mono font-semibold" style="color: var(--accent-primary);">${escapeHTML(f.rule_id || 'RULE')}</span></td>
         <td class="font-medium">${escapeHTML(f.title || f.rule_id)}</td>
         <td>
-          <span class="badge ${badgeClass}">
+          <span class="badge ${escapeHTML(badgeClass)}">
             <span class="badge-dot"></span> ${escapeHTML((f.severity || 'LOW').toUpperCase())}
           </span>
         </td>
@@ -176,15 +176,15 @@ function openDrawer(finding) {
 
   if (!drawer || !contentEl || !finding) return;
 
-  if (idEl) idEl.textContent = `${finding.rule_id} • Line ${finding.line_number || 1}`;
+  if (idEl) idEl.textContent = `${finding.rule_id} • Line ${Number(finding.line_number) || 1}`;
 
   const sev = (finding.severity || 'low').toLowerCase();
   const expl = finding.explanation || {};
 
   contentEl.innerHTML = `
     <div class="mb-4">
-      <span class="badge badge-${sev} mb-2">
-        <span class="badge-dot"></span> ${(finding.severity || 'LOW').toUpperCase()}
+      <span class="badge badge-${escapeHTML(sev)} mb-2">
+        <span class="badge-dot"></span> ${escapeHTML((finding.severity || 'LOW').toUpperCase())}
       </span>
       <h3 class="text-xl font-bold mb-2">${escapeHTML(finding.title || finding.rule_id)}</h3>
       <p style="color: var(--text-secondary); font-size: 0.9rem;">${escapeHTML(finding.description || '')}</p>
@@ -192,7 +192,7 @@ function openDrawer(finding) {
 
     <div class="glass-card mb-4" style="padding: 1.25rem;">
       <div class="font-semibold text-xs text-muted uppercase tracking-wider mb-2">Location</div>
-      <div class="location-tag">${escapeHTML(finding.file_path || 'workflow.yml')}:${finding.line_number || 1}</div>
+      <div class="location-tag">${escapeHTML(finding.file_path || 'workflow.yml')}:${Number(finding.line_number) || 1}</div>
     </div>
 
     ${finding.raw_yaml ? `

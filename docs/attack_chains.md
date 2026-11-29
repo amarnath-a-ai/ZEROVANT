@@ -1,5 +1,7 @@
 # Attack Chains and Threat Models (Phase 3 Specification)
 
+The [local demonstration](../demo/README.md) scans synthetic fixtures for all ten chain types. Its stored graph illustrates possible impact from the observed configuration. It does not exercise any attack path.
+
 Isolated static analysis findings often present moderate risk when viewed in isolation. However, in modern CI/CD pipelines, sophisticated attackers chain disparate misconfigurations across workflow lifecycles to achieve catastrophic compromise—such as arbitrary remote code execution (RCE) in runner environments, secret harvesting, repository write takeover, and cloud infrastructure pivoting.
 
 The **CI/CD Pipeline Security Auditor** features a declarative, data-driven Attack Chain Correlation Engine that bridges discrete static rules into multi-stage attack paths represented as directed graphs compatible with Cytoscape.js.

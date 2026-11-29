@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.correlation import Chain, ChainCorrelator
 from app.ingest import GitHubClient
+from app.ingest.github_client import GitHubClientError
 from app.parser import load_workflows
 from app.parser.model import Workflow
 from app.rules import default_registry
@@ -147,11 +148,14 @@ def run_scan(args) -> int:
             for file_path, content in workflow_tuples:
                 results = load_workflows(content, file_path=file_path)
                 for res in results:
+                    if not res.is_valid:
+                        print("[-] Invalid GitHub workflow definition.", file=sys.stderr)
+                        return 2
                     if res.is_valid and res.workflow:
                         findings.extend(default_registry.run_all(res.workflow))
                         workflows.append(res.workflow)
-        except Exception as exc:
-            print(f"[-] Error fetching workflows from GitHub repo '{args.repo}': {exc}", file=sys.stderr)
+        except (GitHubClientError, ValueError):
+            print("[-] Unable to read GitHub workflow definitions.", file=sys.stderr)
             return 2
 
     elif target_path:
@@ -162,11 +166,18 @@ def run_scan(args) -> int:
 
         results = load_workflows(p)
         for res in results:
+            if not res.is_valid:
+                print("[-] Invalid local workflow definition.", file=sys.stderr)
+                return 2
             if res.is_valid and res.workflow:
                 findings.extend(default_registry.run_all(res.workflow))
                 workflows.append(res.workflow)
     else:
         print("[-] Must provide either a local path or --repo to scan.", file=sys.stderr)
+        return 2
+
+    if not workflows:
+        print("[-] No valid workflow definitions were found.", file=sys.stderr)
         return 2
 
     # Run attack chain correlation
@@ -183,11 +194,8 @@ def run_scan(args) -> int:
     # Generate explanations if requested (Phase 5)
     scan_explanation = None
     if getattr(args, "explain", False):
-        import os
-
         from app.explain import RemediationExplainer
-        api_key = os.environ.get("ANTHROPIC_API_KEY") if getattr(args, "llm", False) else None
-        explainer = RemediationExplainer(anthropic_api_key=api_key)
+        explainer = RemediationExplainer(enable_llm=getattr(args, "llm", False))
         scan_explanation = explainer.explain_all(findings, all_chains, workflows)
 
     # Render results

@@ -1,5 +1,6 @@
 """Database connection management and initialization using sqlite3."""
 
+import os
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -18,7 +19,14 @@ def get_db_connection(db_path: str | Path | None = None) -> sqlite3.Connection:
     """
     path_str = str(db_path) if db_path is not None else Config.DATABASE_PATH
     if path_str != ":memory:":
-        Path(path_str).parent.mkdir(parents=True, exist_ok=True)
+        Path(path_str).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix":
+            try:
+                fd = os.open(path_str, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            except FileExistsError:
+                os.chmod(path_str, 0o600)
+            else:
+                os.close(fd)
     conn = sqlite3.connect(path_str)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")

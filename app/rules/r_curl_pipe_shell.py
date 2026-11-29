@@ -5,10 +5,18 @@ import re
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
 
-CURL_PIPE_SHELL_PATTERN = re.compile(
-    r"(?:curl|wget)\b[^|;&\n]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b|(?:curl|wget)\b[^|;&\n]*\|\s*(?:python[23]?|perl|ruby)\b",
-    re.IGNORECASE,
-)
+COMMAND_SEPARATOR = re.compile(r"([|;&])")
+DOWNLOADER = re.compile(r"\b(?:curl|wget)\b", re.IGNORECASE)
+INTERPRETER = re.compile(r"\s*(?:(?:sudo\s+)?(?:ba|z)?sh|python[23]?|perl|ruby)\b", re.IGNORECASE)
+
+
+def downloads_into_interpreter(line: str) -> bool:
+    parts = COMMAND_SEPARATOR.split(line)
+    return any(
+        parts[index + 1] == "|" and DOWNLOADER.search(parts[index])
+        and INTERPRETER.match(parts[index + 2])
+        for index in range(0, len(parts) - 2, 2)
+    )
 
 
 class CurlPipeShellRule(BaseRule):
@@ -44,7 +52,7 @@ class CurlPipeShellRule(BaseRule):
 
                 run_lines = step.run.splitlines()
                 for line_offset, line in enumerate(run_lines):
-                    if CURL_PIPE_SHELL_PATTERN.search(line):
+                    if downloads_into_interpreter(line):
                         target_line = (step.run_line or step.line) + line_offset
                         findings.append(
                             self.build_finding(

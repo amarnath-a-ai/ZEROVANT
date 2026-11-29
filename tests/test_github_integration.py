@@ -42,7 +42,7 @@ def test_github_connect_never_accepts_client_credentials(client, monkeypatch):
     assert client.post(f"{INTEGRATION}/connect", json={"token": TOKEN}).status_code == 400
 
 
-@patch("requests.get")
+@patch("requests.Session.get")
 def test_github_connect_uses_bounded_fixed_host_and_filters_profile(mock_get, client, monkeypatch):
     monkeypatch.setenv("GITHUB_TOKEN", TOKEN)
     mock_get.return_value.status_code = 200
@@ -63,7 +63,7 @@ def test_github_connect_uses_bounded_fixed_host_and_filters_profile(mock_get, cl
 def test_github_connect_rejects_unexpected_status(client, monkeypatch, status):
     monkeypatch.setenv("GITHUB_TOKEN", TOKEN)
     response = MagicMock(status_code=status)
-    with patch("requests.get", return_value=response):
+    with patch("requests.Session.get", return_value=response):
         result = client.post(f"{INTEGRATION}/connect")
     assert result.status_code == (401 if status == 401 else 502)
     response.json.assert_not_called()
@@ -73,10 +73,10 @@ def test_github_response_size_and_error_privacy(client, monkeypatch, caplog):
     monkeypatch.setenv("GITHUB_TOKEN", TOKEN)
     response = MagicMock(status_code=200)
     response.iter_content.return_value = [b"x" * (DEFAULT_MAX_DIR_SIZE + 1)]
-    with patch("requests.get", return_value=response):
+    with patch("requests.Session.get", return_value=response):
         assert client.post(f"{INTEGRATION}/connect").status_code == 502
     response.close.assert_called_once()
-    with patch("requests.get", side_effect=requests.Timeout(TOKEN)):
+    with patch("requests.Session.get", side_effect=requests.Timeout(TOKEN)):
         result = client.get(f"{INTEGRATION}/repos")
     assert result.status_code == 502
     assert TOKEN not in result.get_data(as_text=True) + caplog.text
@@ -88,7 +88,7 @@ def test_repository_limit_validated(client, limit):
 
 
 def test_branches_reject_dot_segments(client):
-    with patch("requests.get") as get:
+    with patch("requests.Session.get") as get:
         assert client.get(f"{INTEGRATION}/repos/../project/branches").status_code == 400
     get.assert_not_called()
 

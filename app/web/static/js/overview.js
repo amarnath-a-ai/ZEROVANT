@@ -247,8 +247,8 @@ function renderRecentScans(scans) {
             <span class="badge-dot"></span> ${scoreVal} / 100
           </span>
         </td>
-        <td><span class="mono">${findingsCount}</span></td>
-        <td><span class="mono">${chainsCount}</span></td>
+        <td><span class="mono">${Number(findingsCount)}</span></td>
+        <td><span class="mono">${Number(chainsCount)}</span></td>
         <td style="color: var(--text-muted); font-size: 0.84rem;">${escapeHTML(scannedAt)}</td>
         <td>
           <button class="btn btn-outline btn-sm btn-view-scan" data-scan-id="${escapeHTML(scan.id)}">

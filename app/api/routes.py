@@ -10,8 +10,6 @@ from app.correlation.chains import CHAIN_DEFINITIONS
 from app.ingest.github_client import (
     GitHubAuthError,
     GitHubClientError,
-    GitHubNetworkError,
-    GitHubRateLimitError,
     GitHubResourceNotFoundError,
     GitHubSSRFError,
 )
@@ -48,11 +46,7 @@ def check_rate_limit():
     if not current_app.config.get("RATELIMIT_ENABLED", True):
         return None
 
-    client_ip = (
-        request.headers.get("X-Forwarded-For", request.remote_addr or "127.0.0.1")
-        .split(",")[0]
-        .strip()
-    )
+    client_ip = request.remote_addr or "unknown"
 
     limit = current_app.config.get("RATELIMIT_PER_MINUTE", 60)
     window_seconds = current_app.config.get("RATELIMIT_WINDOW_SECONDS", 60)
@@ -90,6 +84,8 @@ def list_rules():
     """List static security rules with optional category and tier filtering."""
     category_filter = request.args.get("category", "").strip().lower()
     tier_filter = request.args.get("tier", "").strip().lower()
+    if len(category_filter) > 64 or len(tier_filter) > 16:
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Invalid rule filter."}}), 400
 
     rules = default_registry.list_rules()
     results = []
@@ -173,6 +169,7 @@ def trigger_scan():
             data,
             allow_local_path=current_app.config.get("ALLOW_LOCAL_PATH", False),
             max_yaml_size=current_app.config.get("MAX_YAML_SIZE", 1_048_576),
+            local_scan_root=current_app.config.get("LOCAL_SCAN_ROOT"),
         )
     except ValidationError as ve:
         return jsonify({"error": {"code": ve.code, "message": ve.message}}), ve.status_code
@@ -210,30 +207,30 @@ def trigger_scan():
             "message": "Scan completed successfully.",
         }), 201
 
-    except GitHubResourceNotFoundError as exc:
+    except GitHubResourceNotFoundError:
         return jsonify({
             "error": {
                 "code": "UPSTREAM_NOT_FOUND",
-                "message": str(exc),
+                "message": "GitHub repository or workflow directory not found.",
             }
         }), 502
-    except (GitHubRateLimitError, GitHubNetworkError) as exc:
+    except GitHubClientError:
         return jsonify({
             "error": {
                 "code": "UPSTREAM_ERROR",
-                "message": str(exc),
+                "message": "GitHub request failed.",
             }
         }), 502
-    except StorageError as exc:
-        current_app.logger.error("Storage error during scan: %s", exc)
+    except StorageError:
+        current_app.logger.error("Storage error during scan.")
         return jsonify({
             "error": {
                 "code": "STORAGE_ERROR",
                 "message": "Database error while storing scan results.",
             }
         }), 500
-    except Exception as exc:
-        current_app.logger.error("Unexpected scan failure: %s", exc)
+    except Exception:
+        current_app.logger.error("Unexpected scan failure.")
         return jsonify({
             "error": {
                 "code": "INTERNAL_SERVER_ERROR",
@@ -245,13 +242,15 @@ def trigger_scan():
 @api_bp.route("/scans/<scan_id>", methods=["GET"])
 def get_scan(scan_id: str):
     """Retrieve full scan details, findings, attack chains, and explanations."""
+    if len(scan_id) > 128:
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Invalid scan identifier."}}), 400
     repo_mgr = get_repository()
     scan = repo_mgr.get_scan(scan_id)
     if not scan:
         return jsonify({
             "error": {
                 "code": "NOT_FOUND",
-                "message": f"Scan with ID '{scan_id}' not found.",
+                "message": "Scan not found.",
             }
         }), 404
 
@@ -269,6 +268,8 @@ def list_repos():
     try:
         limit = min(int(request.args.get("limit", 50)), 100)
         offset = max(int(request.args.get("offset", 0)), 0)
+        if limit < 1 or offset > 1_000_000:
+            raise ValueError
     except ValueError:
         return jsonify({
             "error": {
@@ -287,6 +288,8 @@ def get_repo_history(repo_id: str):
     """Retrieve chronological scan history for a repository."""
     try:
         limit = min(int(request.args.get("limit", 50)), 100)
+        if limit < 1 or len(repo_id) > 128:
+            raise ValueError
     except ValueError:
         return jsonify({
             "error": {
@@ -301,7 +304,7 @@ def get_repo_history(repo_id: str):
         return jsonify({
             "error": {
                 "code": "NOT_FOUND",
-                "message": f"Repository with ID '{repo_id}' not found.",
+                "message": "Repository not found.",
             }
         }), 404
 
@@ -320,6 +323,8 @@ def compare_repo_scans(repo_id: str):
     """Compare two scans belonging to the given repository (a=baseline, b=target)."""
     scan_a_id = request.args.get("a", "").strip()
     scan_b_id = request.args.get("b", "").strip()
+    if max(len(repo_id), len(scan_a_id), len(scan_b_id)) > 128:
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Invalid comparison identifier."}}), 400
 
     if not scan_a_id or not scan_b_id:
         return jsonify({
@@ -335,7 +340,7 @@ def compare_repo_scans(repo_id: str):
         return jsonify({
             "error": {
                 "code": "NOT_FOUND",
-                "message": f"Repository with ID '{repo_id}' not found.",
+                "message": "Repository not found.",
             }
         }), 404
 
@@ -344,7 +349,7 @@ def compare_repo_scans(repo_id: str):
         return jsonify({
             "error": {
                 "code": "NOT_FOUND",
-                "message": f"Baseline scan '{scan_a_id}' not found.",
+                "message": "Baseline scan not found.",
             }
         }), 404
 
@@ -353,7 +358,7 @@ def compare_repo_scans(repo_id: str):
         return jsonify({
             "error": {
                 "code": "NOT_FOUND",
-                "message": f"Target scan '{scan_b_id}' not found.",
+                "message": "Target scan not found.",
             }
         }), 404
 

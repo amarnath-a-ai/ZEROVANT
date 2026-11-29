@@ -16,6 +16,18 @@ DEFAULT_MAX_DIR_SIZE = 2 * 1024 * 1024   # 2 MB
 MAX_WORKFLOW_FILES = 50
 
 
+class GitHubSession(requests.Session):
+    """Disable redirect preparation and environment-provided credentials or proxies."""
+
+    def __init__(self):
+        super().__init__()
+        self.trust_env = False
+
+    def resolve_redirects(self, *args, **kwargs):
+        # Requests may read the redirect body to construct Response.next even with redirects disabled.
+        return iter(())
+
+
 class GitHubClientError(Exception):
     """Base exception for all GitHub API client errors."""
     pass
@@ -85,6 +97,8 @@ def parse_and_validate_github_url(repo_input: str) -> tuple[str, str, str | None
         raise ValueError("Repository input must be a non-empty string")
 
     raw = repo_input.strip()
+    if len(raw) > 2048 or re.search(r"[\x00-\x20\x7f\\]", raw):
+        raise GitHubSSRFError("Invalid characters in GitHub repository reference.")
 
     # Reject plain unencrypted HTTP immediately
     if raw.lower().startswith("http://"):
@@ -95,12 +109,16 @@ def parse_and_validate_github_url(repo_input: str) -> tuple[str, str, str | None
     ref: str | None = None
 
     if "://" in raw:
-        parsed = urlparse(raw)
+        try:
+            parsed = urlparse(raw)
+            port = parsed.port
+        except ValueError:
+            raise GitHubSSRFError("Invalid GitHub URL authority.") from None
 
         if parsed.scheme.lower() != "https":
             raise GitHubSSRFError(f"Unsupported URL scheme '{parsed.scheme}'. Only HTTPS is permitted.")
 
-        if parsed.username or parsed.password:
+        if parsed.username is not None or parsed.password is not None:
             raise GitHubSSRFError("Credentials in GitHub URLs are forbidden.")
 
         hostname = (parsed.hostname or "").lower()
@@ -109,10 +127,11 @@ def parse_and_validate_github_url(repo_input: str) -> tuple[str, str, str | None
                 f"Forbidden host '{hostname}'. Only 'github.com' is allowed (SSRF prevention)."
             )
 
-        if parsed.port is not None and parsed.port != 443:
-            raise GitHubSSRFError(f"Non-standard port '{parsed.port}' is forbidden.")
+        if port is not None and port != 443:
+            raise GitHubSSRFError("Non-standard port is forbidden.")
 
-        # Decode path to detect URL-encoded path traversal attacks
+        if parsed.params or parsed.query or parsed.fragment or "%" in parsed.path:
+            raise GitHubSSRFError("Encoded paths, parameters and fragments are forbidden.")
         decoded_path = unquote(parsed.path)
         if ".." in decoded_path or "/." in decoded_path:
             raise GitHubSSRFError("Path traversal sequences are strictly forbidden.")
@@ -120,8 +139,8 @@ def parse_and_validate_github_url(repo_input: str) -> tuple[str, str, str | None
         path_clean = decoded_path.strip("/")
         parts = [p for p in path_clean.split("/") if p]
 
-        if len(parts) < 2:
-            raise ValueError(f"URL does not specify a valid repository path: {raw}")
+        if len(parts) < 2 or "//" in decoded_path:
+            raise ValueError("URL does not specify a valid repository path.")
 
         owner = parts[0]
         repo_name = parts[1]
@@ -129,6 +148,8 @@ def parse_and_validate_github_url(repo_input: str) -> tuple[str, str, str | None
         # Support URLs like https://github.com/owner/repo/tree/branch-name
         if len(parts) >= 4 and parts[2] in ("tree", "blob"):
             ref = "/".join(parts[3:])
+        elif len(parts) != 2:
+            raise ValueError("Unsupported GitHub repository path.")
 
     else:
         # Format: owner/repo or owner/repo@ref
@@ -143,7 +164,7 @@ def parse_and_validate_github_url(repo_input: str) -> tuple[str, str, str | None
 
         parts = slug.strip("/").split("/")
         if len(parts) != 2:
-            raise ValueError(f"Expected repository slug in 'owner/repo' format, got '{raw}'")
+            raise ValueError("Expected repository slug in 'owner/repo' format.")
 
         owner, repo_name = parts[0], parts[1]
 
@@ -151,10 +172,11 @@ def parse_and_validate_github_url(repo_input: str) -> tuple[str, str, str | None
     if repo_name.endswith(".git"):
         repo_name = repo_name[:-4]
 
-    if not GITHUB_IDENTIFIER_PATTERN.match(owner):
-        raise ValueError(f"Invalid characters in repository owner name: '{owner}'")
-    if not GITHUB_IDENTIFIER_PATTERN.match(repo_name):
-        raise ValueError(f"Invalid characters in repository name: '{repo_name}'")
+    if not all(
+        GITHUB_IDENTIFIER_PATTERN.fullmatch(part) and part not in (".", "..") and len(part) <= 100
+        for part in (owner, repo_name)
+    ):
+        raise ValueError("Invalid GitHub repository identifier.")
 
     return owner, repo_name, ref
 
@@ -175,13 +197,17 @@ def validate_download_url(download_url: str) -> None:
             "Insecure HTTP protocol is forbidden in download_url. Only HTTPS is permitted."
         )
 
-    parsed = urlparse(raw)
+    try:
+        parsed = urlparse(raw)
+        port = parsed.port
+    except ValueError:
+        raise GitHubSSRFError("Invalid workflow download URL.") from None
     if parsed.scheme.lower() != "https":
         raise GitHubSSRFError(
             f"Unsupported scheme '{parsed.scheme}' in download_url. Only HTTPS is permitted."
         )
 
-    if parsed.username or parsed.password:
+    if parsed.username is not None or parsed.password is not None:
         raise GitHubSSRFError("Credentials in download_url are strictly forbidden.")
 
     hostname = (parsed.hostname or "").lower()
@@ -190,8 +216,13 @@ def validate_download_url(download_url: str) -> None:
             f"Forbidden host '{hostname}' in download_url. Only 'raw.githubusercontent.com' is allowed."
         )
 
-    if parsed.port is not None and parsed.port != 443:
-        raise GitHubSSRFError(f"Non-standard port '{parsed.port}' in download_url is forbidden.")
+    if port is not None and port != 443:
+        raise GitHubSSRFError("Non-standard port in download_url is forbidden.")
+    decoded = unquote(parsed.path)
+    if parsed.fragment or parsed.params or re.search(r"[\x00-\x20\x7f\\%]", decoded):
+        raise GitHubSSRFError("Invalid workflow download path.")
+    if any(part in (".", "..") for part in decoded.split("/")):
+        raise GitHubSSRFError("Path traversal in workflow download URL.")
 
 
 class GitHubClient:
@@ -211,7 +242,8 @@ class GitHubClient:
             raise GitHubSSRFError("Forbidden GitHub API host.")
         self.timeout = timeout
         self.max_file_size = max_file_size
-        self.session = session or requests.Session()
+        self.session = session or GitHubSession()
+        self.session.trust_env = False
 
         # Set default headers
         self.session.headers.update({

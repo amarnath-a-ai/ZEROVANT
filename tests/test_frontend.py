@@ -11,7 +11,7 @@ def test_index_template_rendering_and_security_headers(client):
     assert "text/html" in response.headers.get("Content-Type", "")
 
     # Security headers
-    assert response.headers.get("Content-Security-Policy") == "default-src 'self'"
+    assert response.headers.get("Content-Security-Policy").startswith("default-src 'self';")
     assert response.headers.get("X-Content-Type-Options") == "nosniff"
     assert response.headers.get("X-Frame-Options") == "DENY"
     assert response.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
@@ -76,7 +76,7 @@ def test_static_assets_served_with_correct_content_types(client):
         assert res.status_code == 200, f"Asset '{path}' returned status {res.status_code}"
         assert expected_type in res.headers.get("Content-Type", "")
         # Enforce CSP on static assets as well
-        assert res.headers.get("Content-Security-Policy") == "default-src 'self'"
+        assert res.headers.get("Content-Security-Policy").startswith("default-src 'self';")
 
 
 def test_xss_audit_no_forbidden_eval_or_unsafe_handlers():

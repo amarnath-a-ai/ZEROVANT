@@ -1,27 +1,21 @@
-# System Limitations & Threat Model Boundaries
+# Limitations
 
-1. **Static Analysis Scope**:
-   - The system analyzes static YAML workflow configurations. It does not dynamically execute containers, emulate bash environments, or monitor network sockets during workflow runs.
-   - Dynamic bash logic (e.g. scripts downloaded via `curl | bash` during execution) cannot be fully inspected statically beyond identifying the unsafe execution pattern.
+## Static analysis
 
-2. **Cross-Repository Workflows**:
-   - Reusable workflows hosted in private external repositories require appropriate GitHub read tokens to fetch and resolve.
+- ZEROVANT reads workflow definitions. It does not execute jobs, resolve arbitrary shell behavior, inspect runner state, or prove an exploit is reachable.
+- Expression analysis uses syntax and context heuristics. Matrix expansion, dynamically constructed expressions, workflow conditions, and job-specific reachability can change the assessment. Review findings against the actual workflow policy.
+- Reusable and composite action references are inspected at the call site. Their transitive code and called repositories are outside the default scan.
+- Organization defaults, actual token grants, branch protections, environment reviewers, fork settings, and cloud trust policies are usually invisible in YAML.
+- Reference type is inferred from syntax. A full SHA signals an immutable reference, but provenance and upstream source integrity require separate verification. Dynamic references can remain unknown.
+- The curated advisory file is a snapshot with limited coverage. A clean scan does not establish that dependencies or actions are free of known vulnerabilities.
+- Bounded sizes, node count, depth, aliases, and workflow count intentionally reject unusually large inputs.
+- Remediation diffs are suggestions. Test proposed changes against workflow intent and review permission requirements before merging.
 
-3. **Composite Action Deep Nesting**:
-   - Custom composite actions referenced locally are parsed, but deeply nested multi-tier remote composite actions are evaluated based on their top-level references and SHA pinning.
+## Benchmark
 
-4. **GitHub Expression Evaluation**:
-   - Complex GitHub expression logic `${{ fromJSON(...) }}` is parsed syntactically but not dynamically evaluated, preserving safety and deterministic reproducibility.
+The author-written ground truth and small corpus (80 synthetic and 10 public workflow files) limit generalization. Corrections were retrospective and independently reading each label is still advised. Offline Zizmor runs disable network-dependent checks, approximate rule mappings affect comparability, and unmatched diagnostics may reflect scope beyond the labels. The shared-rule recall view and the all-rule view answer different questions. Chain results compare output capability. Poutine was not run. See [the measured results and annotation list](../benchmark/results/benchmark_report.md).
 
-5. **Action Reference Classification Heuristic (`RefType`)**:
-   - `RefType.COMMIT_SHA`: Full 40-character hex string (immutable SHA-1).
-   - `RefType.TAG`: Tag reference adhering to semver/release conventions (e.g. `v4`, `v2.1.0`).
-   - `RefType.BRANCH`: Recognized branch names (e.g. `main`, `master`, `develop`).
-   - `RefType.LOCAL`: Local repository paths starting with `./`.
-   - `RefType.DOCKER`: Containerized action references (`docker://...`).
-   - `RefType.UNKNOWN`: Dynamic GitHub expressions inside `uses:` (e.g. `uses: ${{ matrix.action }}`) or non-standard reference strings are safely categorized as `RefType.UNKNOWN` to avoid false assumptions.
+## Deployment
 
-6. **Current Milestone Status**:
-   - **Explainability Engine**: Detailed LLM-enriched explanations and automatic unified YAML diff remediation will be fully implemented in Phase 5; current foundation provides structural template fallbacks.
-   - **Web UI & REST API**: End-to-end web dashboard and complete REST API wiring will be integrated in Phase 7; current endpoints provide baseline health and rule registry access.
+The dashboard is intended for a trusted operator. It has no multi-tenant authorization layer and can display private repository metadata when configured with a PAT. Webhook processing is synchronous and rejects replays once a body has been claimed, including redelivery after a failed scan. Configure a reverse proxy or egress policy if deploying beyond loopback. See [the security review](security_review.md).
 

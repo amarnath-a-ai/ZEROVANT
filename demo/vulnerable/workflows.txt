@@ -1,0 +1,10 @@
+tests/fixtures/vulnerable/chain_pwn_request.yml
+tests/fixtures/vulnerable/chain_injection_to_exfil.yml
+tests/fixtures/vulnerable/chain_supply_chain_takeover.yml
+tests/fixtures/vulnerable/chain_deploy_blast_radius.yml
+tests/fixtures/vulnerable/chain_runner_persistence.yml
+tests/fixtures/extension/chains/chain_artifact_poisoning.yml
+tests/fixtures/extension/chains/chain_comment_trigger_takeover.yml
+tests/fixtures/extension/chains/chain_credential_persistence.yml
+tests/fixtures/extension/chains/chain_cache_poisoning_escalation.yml
+tests/fixtures/extension/chains/chain_oidc_abuse.yml

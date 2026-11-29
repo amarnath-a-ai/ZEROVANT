@@ -14,6 +14,7 @@ from app.ingest.github_client import (
     GitHubClientError,
     GitHubNetworkError,
     GitHubResourceNotFoundError,
+    GitHubSession,
     GitHubSSRFError,
     parse_and_validate_github_url,
     read_bounded_response,
@@ -40,21 +41,22 @@ def _github_json(path: str, params: dict[str, Any] | None = None) -> Any:
     if token:
         headers["Authorization"] = f"Bearer {token}"
     try:
-        response = requests.get(
-            f"https://api.github.com/{path}", headers=headers, params=params,
-            timeout=(3.05, 10), stream=True, allow_redirects=False,
-        )
-        try:
-            if response.status_code == 401:
-                raise GitHubAuthError("GitHub rejected the configured token.")
-            if response.status_code == 404:
-                raise GitHubResourceNotFoundError("GitHub resource not found.")
-            if response.status_code != 200:
-                raise GitHubClientError("Unexpected GitHub API status.")
-            response._content = read_bounded_response(response)
-            return response.json()
-        finally:
-            response.close()
+        with GitHubSession() as session:
+            response = session.get(
+                f"https://api.github.com/{path}", headers=headers, params=params,
+                timeout=(3.05, 10), stream=True, allow_redirects=False,
+            )
+            try:
+                if response.status_code == 401:
+                    raise GitHubAuthError("GitHub rejected the configured token.")
+                if response.status_code == 404:
+                    raise GitHubResourceNotFoundError("GitHub resource not found.")
+                if response.status_code != 200:
+                    raise GitHubClientError("Unexpected GitHub API status.")
+                response._content = read_bounded_response(response)
+                return response.json()
+            finally:
+                response.close()
     except requests.RequestException:
         raise GitHubNetworkError("GitHub API request failed.") from None
     except ValueError:

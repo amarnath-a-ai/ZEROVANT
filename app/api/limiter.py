@@ -8,8 +8,9 @@ from collections import defaultdict
 class InMemoryRateLimiter:
     """Thread-safe sliding-window rate limiter per client IP."""
 
-    def __init__(self, requests_per_minute: int = 60):
+    def __init__(self, requests_per_minute: int = 60, max_clients: int = 4096):
         self.requests_per_minute = requests_per_minute
+        self.max_clients = max_clients
         self._lock = threading.Lock()
         self._requests: dict[str, list[float]] = defaultdict(list)
 
@@ -30,10 +31,16 @@ class InMemoryRateLimiter:
             A tuple (allowed, retry_after_seconds).
         """
         max_requests = limit if limit is not None else self.requests_per_minute
-        now = time.time()
+        now = time.monotonic()
         cutoff = now - window_seconds
 
         with self._lock:
+            if ip not in self._requests and len(self._requests) >= self.max_clients:
+                expired = [key for key, hits in self._requests.items() if hits[-1] <= cutoff]
+                for key in expired:
+                    del self._requests[key]
+                if len(self._requests) >= self.max_clients:
+                    return False, window_seconds
             timestamps = self._requests[ip]
             # Prune timestamps older than window
             valid_timestamps = [t for t in timestamps if t > cutoff]

@@ -128,7 +128,7 @@ def run_scan(
         risk_level = "LOW"
 
     # 5. Explainability & Remediation
-    explainer = RemediationExplainer(anthropic_api_key=anthropic_api_key if use_llm else None)
+    explainer = RemediationExplainer(anthropic_api_key=anthropic_api_key, enable_llm=use_llm)
     scan_explanation = explainer.explain_all(findings, chains, workflows)
 
     # 6. Database Storage

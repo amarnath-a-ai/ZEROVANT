@@ -23,7 +23,7 @@ async function init(params) {
   }
 
   repoSelect.innerHTML = repos.map((r) => `
-    <option value="${escapeHTML(r.id)}">${escapeHTML(r.name || 'Unnamed')} (${r.scan_count || 1} scans)</option>
+    <option value="${escapeHTML(r.id)}">${escapeHTML(r.name || 'Unnamed')} (${Number(r.scan_count) || 1} scans)</option>
   `).join('');
 
   activeRepoId = repoId || repos[0].id;
@@ -145,7 +145,7 @@ async function runComparison() {
                 <tr>
                   <td><span class="mono" style="color: var(--accent-primary);">${escapeHTML(f.rule_id)}</span></td>
                   <td>${escapeHTML(f.title || f.rule_id)}</td>
-                  <td><span class="badge badge-low"><span class="badge-dot"></span> ${(f.severity || 'LOW').toUpperCase()}</span></td>
+                  <td><span class="badge badge-low"><span class="badge-dot"></span> ${escapeHTML((f.severity || 'LOW').toUpperCase())}</span></td>
                   <td><span class="location-tag">${escapeHTML(f.file_path || '')}</span></td>
                 </tr>
               `).join('')}
@@ -168,7 +168,7 @@ async function runComparison() {
                 <tr>
                   <td><span class="mono" style="color: var(--severity-critical);">${escapeHTML(f.rule_id)}</span></td>
                   <td>${escapeHTML(f.title || f.rule_id)}</td>
-                  <td><span class="badge badge-critical"><span class="badge-dot"></span> ${(f.severity || 'CRITICAL').toUpperCase()}</span></td>
+                  <td><span class="badge badge-critical"><span class="badge-dot"></span> ${escapeHTML((f.severity || 'CRITICAL').toUpperCase())}</span></td>
                   <td><span class="location-tag">${escapeHTML(f.file_path || '')}</span></td>
                 </tr>
               `).join('')}

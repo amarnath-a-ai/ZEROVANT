@@ -27,6 +27,19 @@ async function loadRepositories() {
   renderReposTable(allRepos);
 }
 
+function githubRepositoryURL(value) {
+  try {
+    const url = new URL(value);
+    if (url.origin === 'https://github.com' && !url.username && !url.password
+        && !url.search && !url.hash && /^\/[\w.-]+\/[\w.-]+\/?$/.test(url.pathname)) {
+      return url.href;
+    }
+  } catch {
+    // A local or missing repository URL is displayed as plain text.
+  }
+  return '';
+}
+
 function renderReposTable(repos) {
   const tbody = document.getElementById('repositories-tbody');
   if (!tbody) return;
@@ -46,6 +59,7 @@ function renderReposTable(repos) {
     const rawScore = r.latest_score !== undefined && r.latest_score !== null ? r.latest_score : 0;
     const scoreVal = Math.max(0, Math.min(100, Math.round(100 - rawScore)));
     const scansCount = r.scan_count || 1;
+    const repositoryURL = githubRepositoryURL(r.url);
     const createdAt = r.created_at ? r.created_at.split('T')[0] : 'Recent';
 
     let badgeClass = 'badge-low';
@@ -58,19 +72,19 @@ function renderReposTable(repos) {
           <span class="mono" style="color: var(--accent-primary);">${escapeHTML(r.name || 'Unnamed')}</span>
         </td>
         <td>
-          <a href="${escapeHTML(r.url || '#')}" target="_blank" rel="noopener" class="truncate" style="max-width: 240px; display: inline-block;">
+          <a href="${escapeHTML(repositoryURL || '#')}" target="_blank" rel="noopener" class="truncate" style="max-width: 240px; display: inline-block;">
             ${escapeHTML(r.url || 'Internal target')}
           </a>
         </td>
-        <td><span class="mono font-semibold">${scansCount}</span></td>
+        <td><span class="mono font-semibold">${Number(scansCount)}</span></td>
         <td>
-          <span class="badge ${badgeClass}">
+          <span class="badge ${escapeHTML(badgeClass)}">
             <span class="badge-dot"></span> ${scoreVal} / 100
           </span>
         </td>
         <td style="color: var(--text-muted); font-size: 0.85rem;">${escapeHTML(createdAt)}</td>
         <td>
-          <button class="btn btn-outline btn-sm btn-audit-repo" data-url="${escapeHTML(r.url || '')}">
+          <button class="btn btn-outline btn-sm btn-audit-repo" data-url="${escapeHTML(repositoryURL)}">
             Audit Now &rarr;
           </button>
         </td>

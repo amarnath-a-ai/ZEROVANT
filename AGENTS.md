@@ -16,12 +16,12 @@ Ingest (GitHub API / local loader) -> YAML parser (line numbers preserved) -> wo
 Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/vanilla JS, Chart.js, Cytoscape.js. Optional Anthropic API with a template fallback. No new frameworks unless genuinely necessary.
 
 ## Current state (update this section at the end of each phase)
-- Phases 0-9 approved and committed. Latest commit: "phase-9: benchmark and evaluation". 242 tests passing, ruff clean.
+- Phases 0–9 approved and committed. Phase 9 benchmark corrections and Phase 10 hardening are implemented. Phase 10 verification measured 280 passing tests, 89% statement coverage and a clean Ruff check.
 - Rules: 30 (10 core + 20 extension). Chains: 10 (5 core + 5 extra), all data-driven.
 - UI: "Obsidian Liquid Glass" dashboard (adaptive light/dark, glass plus solid content panels). Keep it as is unless a phase says otherwise.
-- GitHub integration exists in `app/integrations/github.py` (PAT, repo fetch, HMAC webhook). It has NOT yet had a security review. Phase 10 must review it.
+- GitHub integration was reviewed in Phase 10. The PAT is server-configured. Webhooks require raw-body HMAC and use durable replay protection.
 - Benchmark: Zizmor v1.32.0 ran; Poutine was skipped (no Windows binary), with documented commands. Never invent Poutine numbers.
-- Open phases: 10 (hardening, docs, demo), 11 (large-scale study and advisory enrichment).
+- Phase 10 includes the security review, guides, CI self-audit and a reproducible ten-chain demo. Phase 11 (large-scale study and advisory enrichment) remains open.
 
 ## Stable data contracts
 - Workflow: name, file_path, triggers, permissions, env, jobs, line. Job: id, runs_on, permissions, environment, needs, steps, line. Step: name, uses, run, with, env, line.

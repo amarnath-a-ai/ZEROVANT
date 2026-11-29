@@ -10,7 +10,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from app.explain.templates import Explanation
-from app.rules.base import Finding
+from app.rules.base import Finding, redact_secret_value
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +74,8 @@ class LLMExplainer(ExplanationProvider):
             self._client = anthropic.Anthropic(
                 api_key=self.api_key,
                 timeout=self.timeout,
+                base_url="https://api.anthropic.com",
+                max_retries=0,
             )
             return self._client
         except Exception as exc:
@@ -85,16 +87,23 @@ class LLMExplainer(ExplanationProvider):
 
         Guarantees that sensitive credentials or excessive repo code are never transmitted.
         """
-        raw_evidence = (finding.evidence or "").strip()
-        truncated_evidence = raw_evidence[:MAX_EVIDENCE_LENGTH]
+        active_secrets = (self.api_key, os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_WEBHOOK_SECRET"))
+
+        def sanitize(value: str, limit: int = MAX_EVIDENCE_LENGTH) -> str:
+            for secret in active_secrets:
+                if secret:
+                    value = value.replace(secret, "[REDACTED]")
+            return redact_secret_value(value)[:limit]
+
+        truncated_evidence = sanitize((finding.evidence or "").strip())
 
         user_content = (
             f"Analyze this CI/CD static security finding:\n"
             f"- Rule ID: {finding.rule_id}\n"
-            f"- Title: {finding.title}\n"
-            f"- File: {finding.file}:{finding.line}\n"
-            f"- Job: {finding.job or 'N/A'}\n"
-            f"- Step: {finding.step or 'N/A'}\n\n"
+            f"- Title: {sanitize(finding.title)}\n"
+            f"- File: {sanitize(finding.file)}:{finding.line}\n"
+            f"- Job: {sanitize(finding.job or 'N/A')}\n"
+            f"- Step: {sanitize(finding.step or 'N/A')}\n\n"
             f"<untrusted_evidence_snippet>\n"
             f"{truncated_evidence}\n"
             f"</untrusted_evidence_snippet>\n\n"
@@ -154,10 +163,10 @@ class LLMExplainer(ExplanationProvider):
             return None
 
         return {
-            "what": data["what"].strip(),
-            "why": data["why"].strip(),
-            "how": data["how"].strip(),
-            "fix_diff": fix_diff.strip(),
+            "what": redact_secret_value(data["what"]).strip(),
+            "why": redact_secret_value(data["why"]).strip(),
+            "how": redact_secret_value(data["how"]).strip(),
+            "fix_diff": redact_secret_value(fix_diff).strip(),
         }
 
     def enrich(self, finding: Finding, template_explanation: Explanation) -> Explanation:
@@ -196,8 +205,7 @@ class LLMExplainer(ExplanationProvider):
             )
         except Exception as exc:
             logger.warning(
-                "LLM enrichment failed with %s: %s; falling back to template",
+                "LLM enrichment failed with %s; falling back to template",
                 type(exc).__name__,
-                str(exc),
             )
             return template_explanation

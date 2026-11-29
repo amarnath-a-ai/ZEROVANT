@@ -1,5 +1,17 @@
 # Testing Strategy
 
+Run the full suite and lint from the repository root.
+
+```sh
+python -m pytest --cov=app --cov=benchmark --cov=cli --cov-report=term
+python -m ruff check
+python cli.py scan .github/workflows --exit-code
+```
+
+Phase 10 measured **89% statement coverage** on Windows with Python 3.11.9, pytest 9.0.3 and pytest-cov 5.0.0. The full suite passed 280 tests with no skips. The coverage run instrumented the application, CLI and benchmark. The report counted 4,557 statements and 493 misses. The benchmark unit tests also work when optional comparison binaries are absent. Run the separate benchmark command with the published Zizmor version for measured external-tool results.
+
+The hardening tests cover URL ambiguity and client policy, YAML resource limits, local paths, forwarded-header handling, logging, default Host policy, ReDoS regression input, SQLite permissions and model opt-in. Integration tests cover raw-body HMAC, replay handling, bounded upstream data and the self-audited CI workflow. Frontend checks cover response headers and repository URL validation. JavaScript execution and external service behavior are outside Python statement coverage.
+
 ## Test Levels
 
 1. **Unit Tests**:

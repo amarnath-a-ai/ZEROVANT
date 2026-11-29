@@ -34,8 +34,8 @@ class RuleRegistry:
             try:
                 rule_findings = rule.evaluate(workflow)
                 findings.extend(rule_findings)
-            except Exception as exc:
-                logger.error("Error evaluating rule %s: %s", rule_id, exc)
+            except Exception:
+                logger.error("Error evaluating rule %s.", rule_id)
 
         # Sort findings deterministically by file, line, and rule_id
         findings.sort(key=lambda f: (f.file, f.line, f.rule_id))

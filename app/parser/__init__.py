@@ -40,6 +40,9 @@ def load_workflows(
             results.extend(load_workflows(item))
         return results
 
+    if isinstance(source, str) and file_path is not None:
+        return [loader.load_string(source, file_path=file_path)]
+
     # Check if source is a filesystem path
     is_path = False
     try:

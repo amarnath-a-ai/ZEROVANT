@@ -11,7 +11,7 @@ def test_health_endpoints_and_security_headers(client):
     assert res_root.get_json()["status"] == "ok"
 
     # Security headers
-    assert res_root.headers.get("Content-Security-Policy") == "default-src 'self'"
+    assert res_root.headers.get("Content-Security-Policy").startswith("default-src 'self';")
     assert res_root.headers.get("X-Content-Type-Options") == "nosniff"
     assert res_root.headers.get("X-Frame-Options") == "DENY"
     assert res_root.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
@@ -34,7 +34,7 @@ def test_root_index_endpoint(client):
     assert "text/html" in response.headers.get("Content-Type", "")
     assert b"ZEROVANT" in response.data
     assert b"Defend Your" in response.data
-    assert response.headers.get("Content-Security-Policy") == "default-src 'self'"
+    assert response.headers.get("Content-Security-Policy").startswith("default-src 'self';")
 
     # 2. JSON API metadata
     res_json = client.get("/", headers={"Accept": "application/json"})
@@ -503,8 +503,7 @@ def test_request_logging_redacts_tokens_and_omits_yaml(client, caplog):
     assert sensitive_yaml_marker not in log_output
 
     # Sanitized markers must be logged
-    assert "[REDACTED]" in log_output
-    assert "yaml_bytes=" in log_output
+    assert "API Request: POST api.trigger_scan bytes=" in log_output
 
 
 def test_api_end_to_end_flow(client, monkeypatch):

@@ -8,8 +8,18 @@ from app.rules.base import BaseRule, Finding, Severity
 OVERPROVISIONED_PATTERNS = [
     (re.compile(r"tojson\s*\(\s*secrets\s*\)", re.IGNORECASE), "toJSON(secrets) serializes and exposes all repository secrets"),
     (re.compile(r"tojson\s*\(\s*env\s*\)", re.IGNORECASE), "toJSON(env) serializes environment table containing secrets"),
-    (re.compile(r"secrets\s*\[\s*[^\]]+\s*\]", re.IGNORECASE), "Dynamic secrets[...] indexing exposes unpredictable secret values"),
 ]
+SECRET_INDEX_START = re.compile(r"secrets\s*\[(?=[^\]])", re.IGNORECASE)
+
+
+def bulk_access_reason(value: str) -> str:
+    for pattern, reason in OVERPROVISIONED_PATTERNS:
+        if pattern.search(value):
+            return reason
+    end = value.rfind("]")
+    if end >= 0 and SECRET_INDEX_START.search(value, 0, end):
+        return "Dynamic secrets[...] indexing exposes unpredictable secret values"
+    return ""
 
 
 class OverprovisionedSecretsRule(BaseRule):
@@ -50,45 +60,36 @@ class OverprovisionedSecretsRule(BaseRule):
                 # Check env
                 for k, v in step.env.items():
                     v_str = str(v)
-                    for pat, desc in OVERPROVISIONED_PATTERNS:
-                        if pat.search(v_str):
-                            found_match = True
-                            matched_reason = desc
-                            matched_snippet = f"{k}: {v_str}"
-                            break
-                    if found_match:
+                    matched_reason = bulk_access_reason(v_str)
+                    if matched_reason:
+                        found_match = True
+                        matched_snippet = f"{k}: {v_str}"
                         break
 
                 # Check with_params
                 if not found_match:
                     for k, v in step.with_params.items():
                         v_str = str(v)
-                        for pat, desc in OVERPROVISIONED_PATTERNS:
-                            if pat.search(v_str):
-                                found_match = True
-                                matched_reason = desc
-                                matched_snippet = f"{k}: {v_str}"
-                                break
-                        if found_match:
+                        matched_reason = bulk_access_reason(v_str)
+                        if matched_reason:
+                            found_match = True
+                            matched_snippet = f"{k}: {v_str}"
                             break
 
                 # Check run
                 if not found_match and step.run:
-                    for pat, desc in OVERPROVISIONED_PATTERNS:
-                        if pat.search(step.run):
-                            found_match = True
-                            matched_reason = desc
-                            matched_snippet = step.run[:100]
-                            break
+                    matched_reason = bulk_access_reason(step.run)
+                    if matched_reason:
+                        found_match = True
+                        matched_snippet = step.run[:100]
 
                 if found_match:
                     # Determine exact line number from raw content if available
                     finding_line = step.line
                     for line_no, raw_line in enumerate(raw_lines, start=1):
-                        for pat, _ in OVERPROVISIONED_PATTERNS:
-                            if pat.search(raw_line):
-                                finding_line = line_no
-                                break
+                        if bulk_access_reason(raw_line):
+                            finding_line = line_no
+                            break
 
                     findings.append(
                         Finding(

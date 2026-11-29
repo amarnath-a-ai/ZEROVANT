@@ -64,8 +64,8 @@ function renderCatalog() {
             <div class="flex items-center gap-2 mb-1">
               <span class="mono font-semibold" style="color: var(--accent-primary); font-size: 0.85rem;">${escapeHTML(rule.id)}</span>
               <h4 style="margin: 0;">${escapeHTML(rule.title || rule.name)}</h4>
-              <span class="badge badge-${sev}">
-                <span class="badge-dot"></span> ${(rule.severity || 'MEDIUM').toUpperCase()}
+              <span class="badge badge-${escapeHTML(sev)}">
+                <span class="badge-dot"></span> ${escapeHTML((rule.severity || 'MEDIUM').toUpperCase())}
               </span>
             </div>
             <p>${escapeHTML(rule.description || 'Static analysis detection rule for GitHub Actions CI/CD workflows.')}</p>

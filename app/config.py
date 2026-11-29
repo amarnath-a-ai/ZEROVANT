@@ -52,12 +52,12 @@ UNTRUSTED_CONTEXT_PATTERNS = [
     re.compile(r"\$\{\{\s*github\.event\.pull_request\.title\s*\}\}"),
     re.compile(r"\$\{\{\s*github\.event\.pull_request\.body\s*\}\}"),
     re.compile(r"\$\{\{\s*github\.event\.comment\.body\s*\}\}"),
-    re.compile(r"\$\{\{\s*github\.event\.commits(\[.+\]|\.\*)\.message\s*\}\}"),
+    re.compile(r"\$\{\{\s*github\.event\.commits(?:\[[^\]$\r\n]++\]|\.\*)\.message\s*\}\}"),
     re.compile(r"\$\{\{\s*github\.head_ref\s*\}\}"),
     re.compile(r"\$\{\{\s*github\.event\.head_commit\.message\s*\}\}"),
     re.compile(r"\$\{\{\s*github\.event\.discussion\.title\s*\}\}"),
     re.compile(r"\$\{\{\s*github\.event\.discussion\.body\s*\}\}"),
-    re.compile(r"\$\{\{\s*github\.event\.client_payload[^\}]*\}\}"),
+    re.compile(r"\$\{\{\s*github\.event\.client_payload[^}$]*+\}\}"),
 ]
 
 
@@ -65,7 +65,11 @@ class Config:
     """Base configuration."""
 
     DEBUG = False
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-replace-in-production")
+    SECRET_KEY = os.environ.get("SECRET_KEY")
+    TRUSTED_HOSTS = tuple(
+        host.strip() for host in os.environ.get("ZEROVANT_TRUSTED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
+        if host.strip()
+    )
     DATABASE_PATH = os.environ.get(
         "DATABASE_PATH", str(BASE_DIR / "instance" / "auditor.db")
     )
@@ -75,6 +79,7 @@ class Config:
     MAX_CONTENT_LENGTH = 2 * 1024 * 1024  # 2MB maximum HTTP request body
     MAX_YAML_SIZE = 1 * 1024 * 1024       # 1MB maximum YAML workflow size
     ALLOW_LOCAL_PATH = False              # Disabled by default for web API security
+    LOCAL_SCAN_ROOT = None
     RATELIMIT_ENABLED = True              # Enable per-IP rate limiting
     RATELIMIT_PER_MINUTE = 60             # 60 requests per minute by default
     RATELIMIT_WINDOW_SECONDS = 60         # 60-second sliding window

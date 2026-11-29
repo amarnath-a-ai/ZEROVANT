@@ -38,8 +38,10 @@ class RemediationExplainer:
         anthropic_api_key: str | None = None,
         model: str | None = None,
         llm_client: Any = None,
+        enable_llm: bool = True,
     ):
         self.template_engine = TemplateExplainer()
+        self.enable_llm = enable_llm
         kwargs: dict[str, Any] = {}
         if model:
             kwargs["model"] = model
@@ -50,7 +52,7 @@ class RemediationExplainer:
     def explain_finding(self, finding: Finding, raw_workflow: str = "") -> Explanation:
         """Produce What, Why, How, and unified diff for a single finding."""
         base_exp = self.template_engine.explain_finding(finding, raw_workflow=raw_workflow)
-        return self.llm_engine.enrich(finding, base_exp)
+        return self.llm_engine.enrich(finding, base_exp) if self.enable_llm else base_exp
 
     def explain(self, finding: Finding, raw_workflow: str = "") -> Explanation:
         """Alias for explain_finding() for backward compatibility."""

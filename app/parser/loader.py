@@ -1,6 +1,5 @@
 """Safe YAML Loader preserving source line numbers and converting AST to Workflow object model."""
 
-import logging
 import re
 from typing import Any
 
@@ -16,10 +15,57 @@ from app.parser.model import (
     Workflow,
 )
 
-logger = logging.getLogger(__name__)
-
 # Heuristic patterns for action and ref classification
 HEX_SHA_PATTERN = re.compile(r"^[0-9a-fA-F]{40}$")
+MAX_WORKFLOW_BYTES = 1024 * 1024
+MAX_YAML_DEPTH = 48
+MAX_YAML_NODES = 20000
+MAX_YAML_ALIASES = 32
+
+
+class WorkflowLimitError(yaml.YAMLError):
+    """The workflow exceeds a resource or safe-tag limit."""
+
+
+class BoundedWorkflowLoader(yaml.SafeLoader):
+    """Stop excessive nesting and alias counts before composing a YAML document."""
+
+    def __init__(self, stream: str):
+        super().__init__(stream)
+        self.depth = 0
+        self.nodes = 0
+        self.aliases = 0
+
+    def compose_node(self, parent, index):
+        self.depth += 1
+        self.nodes += 1
+        if self.check_event(yaml.AliasEvent):
+            self.aliases += 1
+        if self.depth > MAX_YAML_DEPTH or self.nodes > MAX_YAML_NODES or self.aliases > MAX_YAML_ALIASES:
+            raise WorkflowLimitError
+        try:
+            return super().compose_node(parent, index)
+        finally:
+            self.depth -= 1
+
+
+def validate_expanded_yaml(root: yaml.Node) -> None:
+    """Bound traversal after alias expansion, including recursive alias references."""
+    nodes = 0
+    pending = [(root, 1)]
+    while pending:
+        node, depth = pending.pop()
+        nodes += 1
+        if nodes > MAX_YAML_NODES or depth > MAX_YAML_DEPTH:
+            raise WorkflowLimitError
+        if node.tag.startswith("tag:yaml.org,2002:python"):
+            raise WorkflowLimitError
+        if isinstance(node, yaml.SequenceNode):
+            pending.extend((child, depth + 1) for child in node.value)
+        elif isinstance(node, yaml.MappingNode):
+            pending.extend((child, depth + 1) for pair in node.value for child in pair)
+
+
 TAG_VERSION_PATTERN = re.compile(r"^v?[0-9]+(\.[0-9]+)*(-[a-zA-Z0-9_.-]+)?$", re.IGNORECASE)
 COMMON_BRANCH_NAMES = {
     "main",
@@ -181,16 +227,28 @@ class WorkflowLoader:
             )
 
         try:
-            root_node = yaml.compose(content, Loader=yaml.SafeLoader)
+            if len(content.encode("utf-8", errors="replace")) > MAX_WORKFLOW_BYTES:
+                raise WorkflowLimitError
+            root_node = yaml.compose(content, Loader=BoundedWorkflowLoader)
+            if root_node is not None:
+                validate_expanded_yaml(root_node)
+        except WorkflowLimitError:
+            return ParseResult(
+                workflow=None,
+                errors=[ParseError(
+                    message="Workflow exceeds YAML limits or uses an unsafe tag.",
+                    line=1, column=1, file_path=file_path, error_code="YAML_LIMIT_EXCEEDED",
+                )],
+                file_path=file_path,
+            )
         except yaml.YAMLError as exc:
             line = getattr(getattr(exc, "problem_mark", None), "line", 0) + 1
             col = getattr(getattr(exc, "problem_mark", None), "column", 0) + 1
-            problem = getattr(exc, "problem", str(exc))
             return ParseResult(
                 workflow=None,
                 errors=[
                     ParseError(
-                        message=f"YAML parsing syntax error: {problem}",
+                        message="YAML parsing syntax error.",
                         line=line,
                         column=col,
                         file_path=file_path,

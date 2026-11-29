@@ -19,7 +19,7 @@ The CI/CD Pipeline Security Auditor REST API provides automated endpoints for st
 Every HTTP response emitted by the application factory (`app/__init__.py`) enforces hardened security headers:
 | Header | Value | Purpose |
 |---|---|---|
-| `Content-Security-Policy` | `default-src 'self'` | Prevents unauthorized cross-origin resource execution. |
+| `Content-Security-Policy` | `default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'` | Restricts resource loading, frame embedding, form targets and base URLs. |
 | `X-Content-Type-Options` | `nosniff` | Disables MIME type sniffing attacks. |
 | `X-Frame-Options` | `DENY` | Prevents framing and clickjacking attacks. |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Limits referer leakage to cross-origin destinations. |
@@ -27,7 +27,7 @@ Every HTTP response emitted by the application factory (`app/__init__.py`) enfor
 ### 1.3 Rate Limiting
 - **Mechanism:** In-memory, thread-safe sliding-window rate limiter per client IP address.
 - **Default Limit:** 60 requests per minute (`RATELIMIT_PER_MINUTE = 60`, `RATELIMIT_WINDOW_SECONDS = 60`).
-- **Client IP Resolution:** Derived from `X-Forwarded-For` (first entry) or `request.remote_addr`.
+- **Client IP resolution** uses the WSGI peer address. Client-supplied forwarding headers are ignored.
 - **Exceeded Threshold Response:** HTTP 429 `RATE_LIMIT_EXCEEDED` accompanied by standard `Retry-After: <seconds>` response header.
 
 ### 1.4 Request Size Limits
@@ -39,11 +39,10 @@ Remote ingestion (`repo_url`) enforces strict network boundary validation:
 - **Allowed Scheme:** Strictly `https://`. Unencrypted `http://` is forbidden.
 - **Allowed Host:** Strictly `github.com`. Third-party hosts (`gitlab.com`, `evil.com`), private RFC 1918 IPs (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), loopbacks (`127.0.0.1`, `localhost`), and cloud metadata IP (`169.254.169.254`) are rejected with HTTP 400 `INVALID_URL`.
 - **Forbidden Constructs:** Embedded credentials (`https://user:pass@github.com/...`), non-standard ports (ports other than 443), and path traversal (`..` or `%2e%2e`) are rejected immediately.
-- **Local Filesystem Isolation:** Local path ingestion (`local_path`) is disabled by default in web API mode (`ALLOW_LOCAL_PATH = False`) to prevent Local File Inclusion (LFI).
+- **Local filesystem isolation** disables `local_path` by default. An operator enabling it must also configure `LOCAL_SCAN_ROOT`, and resolved targets must remain within that root.
 
 ### 1.6 Log Privacy & Data Redaction
-- Request logging automatically redacts tokens from headers (`Authorization`, `X-GitHub-Token`, `token`, `Cookie`) and query parameters (`token`, `key`, `secret`, `auth`, `password`).
-- Request logging records metadata summaries (`keys`, `content_length`, `yaml_bytes`) but **never writes raw YAML content** or source tokens to system logs.
+- The application logs method, endpoint name, byte count and status. It excludes path values, query values, headers, request bodies and upstream exception messages.
 
 ---
 
@@ -448,6 +447,22 @@ Performs differential analysis between two scans belonging to the repository usi
 ---
 
 ## 4. Verification and Security Validation
+
+## GitHub integration endpoints
+
+| Method and path | Behavior |
+|---|---|
+| `GET /api/integrations/github/status` | Reports whether the server has `GITHUB_TOKEN` configured. |
+| `POST /api/integrations/github/connect` | Tests the configured token. Send an empty body. |
+| `GET /api/integrations/github/repos?limit=30` | Lists up to 100 repositories visible to the server credential. |
+| `GET /api/integrations/github/repos/<owner>/<repo>/branches` | Lists up to 50 branches. |
+| `POST /api/integrations/github/webhook` | Checks `X-Hub-Signature-256` against the raw JSON body using `GITHUB_WEBHOOK_SECRET`. A supported push or PR event scans the signed commit SHA. |
+
+Webhooks require an explicit secret and a valid signature even for ping. The route caps bodies at 1 MiB, admits one synchronous scan at a time per process, and acknowledges an already claimed body with a duplicate status. Invalid signatures return 401. Unconfigured or full receipt storage returns 503. Peer-based rate limits and concurrent webhook requests return 429.
+
+The local dashboard accepts loopback Host names by default. If using a reverse proxy or exposing a webhook, configure `ZEROVANT_TRUSTED_HOSTS` as a comma-separated list of approved hostnames and configure access control at the proxy.
+
+## Test coverage notes
 
 The REST API implementation is covered by automated unit and integration tests:
 - **Test suite file:** `tests/test_api.py` (20 dedicated test cases)

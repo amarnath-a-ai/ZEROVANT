@@ -1,6 +1,7 @@
 """Base definitions for static security rules and findings."""
 
 import hashlib
+import os
 import re
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, field
@@ -18,6 +19,10 @@ def redact_secret_value(text: str) -> str:
     """Redact raw credentials in finding evidence, retaining at most 4 chars + '[REDACTED]' marker."""
     if not text:
         return ""
+    for name in ("GITHUB_TOKEN", "GITHUB_WEBHOOK_SECRET", "ANTHROPIC_API_KEY"):
+        value = os.environ.get(name)
+        if value:
+            text = text.replace(value, "[REDACTED]")
 
     def _mask(match: re.Match) -> str:
         token = match.group(1)

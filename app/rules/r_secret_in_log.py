@@ -5,17 +5,19 @@ import re
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
 
-# Patterns matching commands that emit secrets into runner stdout/stderr logs
-SECRET_LOG_PATTERNS = [
-    (
-        re.compile(r"(?i)\b(?:echo|printf)\s+.*?\$\{\{\s*secrets\.[a-zA-Z0-9_]+\s*\}\}"),
-        "Echoing secret directly via expression interpolation",
-    ),
-    (
-        re.compile(r"(?i)^\s*(?:printenv|env)\b(?:\s*\|.*)?$"),
-        "Dumping full environment with printenv/env",
-    ),
-]
+PRINT_COMMAND = re.compile(r"\b(?:echo|printf)\s+", re.IGNORECASE)
+SECRET_REFERENCE = re.compile(r"\$\{\{\s*secrets\.[a-zA-Z0-9_]+\s*\}\}", re.IGNORECASE)
+ENV_DUMP = re.compile(r"^\s*(?:printenv|env)\b(?:\s*\|.*)?$", re.IGNORECASE)
+
+
+def secret_log_reason(script: str) -> str:
+    for line in script.splitlines():
+        command = PRINT_COMMAND.search(line)
+        if command and SECRET_REFERENCE.search(line, command.end()):
+            return "Echoing secret directly via expression interpolation"
+    if ENV_DUMP.search(script):
+        return "Dumping full environment with printenv/env"
+    return ""
 
 
 class SecretInLogRule(BaseRule):
@@ -49,28 +51,27 @@ class SecretInLogRule(BaseRule):
                 if not step.run:
                     continue
 
-                for pattern, desc in SECRET_LOG_PATTERNS:
-                    if pattern.search(step.run):
-                        step_display = step.name or "Script"
-                        finding_line = step.run_line or step.line
-                        findings.append(
-                            Finding(
-                                id=f"f-r006-{len(findings)+1:04d}",
-                                rule_id=self.id,
-                                title="Potential Secret Leakage in Workflow Logs",
-                                severity=Severity.MEDIUM,
-                                file=workflow.file_path,
-                                job=job_id,
-                                step=step_display,
-                                line=finding_line,
-                                evidence=(
-                                    f"Step '{step_display}' executes command that may log secret values: {desc}. "
-                                    "Refrain from echoing secrets or printing entire environment tables to build logs."
-                                ),
-                                tags=list(self.tags),
-                                base_score=6.5,
-                            )
+                desc = secret_log_reason(step.run)
+                if desc:
+                    step_display = step.name or "Script"
+                    finding_line = step.run_line or step.line
+                    findings.append(
+                        Finding(
+                            id=f"f-r006-{len(findings)+1:04d}",
+                            rule_id=self.id,
+                            title="Potential Secret Leakage in Workflow Logs",
+                            severity=Severity.MEDIUM,
+                            file=workflow.file_path,
+                            job=job_id,
+                            step=step_display,
+                            line=finding_line,
+                            evidence=(
+                                f"Step '{step_display}' executes command that may log secret values: {desc}. "
+                                "Refrain from echoing secrets or printing entire environment tables to build logs."
+                            ),
+                            tags=list(self.tags),
+                            base_score=6.5,
                         )
-                        break
+                    )
 
         return findings

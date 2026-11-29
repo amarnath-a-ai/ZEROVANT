@@ -237,42 +237,9 @@ repo_score ≈ 97.90  ← artificially inflated; that's why we don't double-coun
 
 ---
 
-## 5. Rule Severity Justification (all 30 rules)
+## 5. Rule severity justification
 
-| Rule ID                          | Severity | Justification                                                    |
-|----------------------------------|----------|------------------------------------------------------------------|
-| R001 (unpinned-action)           | HIGH     | Supply-chain takeover via tag mutation                           |
-| R002 (missing-permissions)       | HIGH     | Overly-broad token scope enables lateral movement               |
-| R003 (script-injection)          | CRITICAL | Direct code execution from attacker-controlled input            |
-| R004 (pull-request-target)       | CRITICAL | Write-token exposure to untrusted forks                         |
-| R005 (env-var-injection)         | HIGH     | Env pollution escalates to code execution                       |
-| R006 (workflow-run-trigger)      | MEDIUM   | Fork elevation, mitigated by explicit token restriction         |
-| R007 (secrets-in-env)            | MEDIUM   | Credential leak via log exposure                                |
-| R008 (self-hosted-runner)        | MEDIUM   | Shared runner contamination risk                                |
-| R009 (upload-artifact)           | HIGH     | Exfil vector; depends on subsequent download                    |
-| R010 (create-or-update-workflow) | MEDIUM   | Workflow tampering requires write permission                    |
-| persist-credentials              | HIGH     | Long-lived credential in .git/config enables clone abuse        |
-| secret-to-unpinned-action        | HIGH     | Unpinned action can read injected secret                        |
-| overprovisioned-secrets          | MEDIUM   | Unnecessary secret exposure increases blast radius              |
-| artifact-leak                    | HIGH     | Artifact publicly downloadable; may contain secrets             |
-| secrets-inherit                  | MEDIUM   | Child workflow inherits all parent secrets unnecessarily         |
-| github-env-injection             | HIGH     | Attacker appends to GITHUB_ENV → next-step env poisoning        |
-| workflow-run-untrusted-artifact  | HIGH     | Artifact from fork downloaded and executed in write context     |
-| comment-trigger-no-auth          | HIGH     | PR comment triggers privileged workflow without authz check      |
-| dispatch-input-injection         | LOW      | Manual dispatch only; exploitability severely limited           |
-| bot-actor-spoofing               | MEDIUM   | Attacker mimics bot username to bypass conditional checks        |
-| unpinned-reusable-workflow       | HIGH     | Reusable workflow tag drift = supply-chain attack surface        |
-| unpinned-docker-image            | MEDIUM   | Docker tag mutable; image swap risk lower than action swap       |
-| curl-pipe-shell                  | HIGH     | Remote code execution at build time                             |
-| insecure-commands-enabled        | HIGH     | Deprecated ACTIONS_ALLOW_UNSECURE_COMMANDS re-enables injection |
-| cache-poisoning-risk             | HIGH     | Cache key collision can inject malicious artifacts              |
-| oidc-write-untrusted             | HIGH     | id-token write permission granted to untrusted workflow         |
-| permissions-overbroad-job        | MEDIUM   | Job has write on all scopes; principle of least privilege        |
-| continue-on-error-security-step  | MEDIUM   | Security step failure silently ignored                          |
-| missing-timeout                  | LOW      | DoS / cost only; no confidentiality/integrity impact            |
-| known-vulnerable-action          | CRITICAL | CVE-confirmed RCE / secret-exfil via known vulnerable version   |
-
----
+See the [30-rule catalog](rules.md) for the default severity and the reason for each rule. The finding can use a more specific severity than the default. For example, an omitted permissions block is MEDIUM, while explicit `write-all` is HIGH. Downstream scoring uses the severity of the emitted finding.
 
 ## 6. ScoringResult Structure
 

@@ -51,6 +51,10 @@ The CI/CD Pipeline Security Auditor is structured as a pipeline of independent, 
 
 ## 2. Key Design Decisions
 
+The server treats submitted YAML and remote workflow responses as data throughout the pipeline. Host restrictions and per-source size bounds are checked before interpretation. Bounded composition produces the marked YAML tree without running user code. The database stores complete scan transactions and stable fingerprints support comparison. A separate receipt table provides durable webhook deduplication.
+
+The CLI can enable bounded Anthropic text enrichment. The standard API and demo use template explanations, which keep the same local execution path and scores.
+
 1. **Static Analysis Without Execution**: Workflows are never executed; variables and secrets are never evaluated in a shell.
 2. **Deterministic Security Logic**: All vulnerability detections, attack path combinations, and risk scores are derived deterministically.
 3. **Line-Level Fidelity**: All parsed entities maintain exact source line numbers to provide precise UI highlighting and unified diff patching.
