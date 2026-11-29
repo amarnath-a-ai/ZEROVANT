@@ -9,7 +9,19 @@ This is the handoff record for the upgrade on the dedicated development branch. 
 - The existing API trusts the operator. One database, a process-wide GitHub PAT and a server-wide webhook allowlist cannot provide multi-user repository authorization.
 - The baseline had no repository-wide license file. The owner subsequently approved MIT licensing for original ZEROVANT code they have the right to license.
 
-## Phases
+## Roadmap checkpoint
+
+The owner-supplied roadmap is the authority for phase numbering. The earlier platform milestone numbers below predate it. Public hosting remains deferred until roadmap Phase 11 and separate owner authorization.
+
+| Roadmap phase | State | Evidence |
+| --- | --- | --- |
+| 0. Permanent instructions | Complete | [AGENTS.md](AGENTS.md) records the roadmap, preservation requirements and zero-expenditure limits. |
+| 1. Existing project audit | Verified | [Current architecture](docs/CURRENT_ARCHITECTURE.md), [readiness](docs/PRODUCTION_READINESS.md) and [test report](docs/TEST_REPORT.md). A clean committed baseline and the separate operations changes were verified independently. |
+| 2. Zero-cost architecture | In progress | Existing uncommitted operations changes cover quota, concurrency, backup and WSGI. Local runtime, Compose, readiness and architecture documentation remain to be verified. |
+| 3–10. Local implementation and security work | Pending | Follow each roadmap phase. Reuse the features already delivered below. |
+| 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
+
+## Earlier platform milestones
 
 | Phase | State | Scope and release evidence |
 | --- | --- | --- |
@@ -17,7 +29,6 @@ This is the handoff record for the upgrade on the dedicated development branch. 
 | 2. Monitoring and remediation tracking | Verified on the development branch | The hosted monitor worker checks public default branches. Durable leases and commit-bound scans support retry and two-scan remediation comparisons. See [monitoring](docs/monitoring.md). |
 | Repository licensing | Verified on the development branch | The original code uses MIT. A built and installed wheel exposed `License-Expression: MIT` and carried the license, third-party notices, and vendor assets. |
 | 3. Signed monitoring automation | Verified on the development branch | Signed allowlisted public pushes advance matching monitors. A separate signed worker checks one due monitor. Hosted private access remains disabled until an installation and revocation boundary is verified. See [automation](docs/monitoring_automation.md). |
-| 4. Operations and zero-cost deployment | Pending | Verify quota, TLS, credential handling, backups and restore, deployment rollback and production smoke checks on the chosen free service. Publish an operator runbook and validate the public endpoint before announcing it. |
 
 ## Decisions
 

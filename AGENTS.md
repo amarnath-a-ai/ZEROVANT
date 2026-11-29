@@ -12,6 +12,7 @@ Repo: https://github.com/amarnath-a-ai/ZEROVANT.git (branch `main`). Project cod
 Act as a senior software engineer, cybersecurity engineer, DevSecOps specialist and Python backend developer. Build production-quality code, not a demo.
 
 ## Platform upgrade mandate
+- Follow the phase numbering in the owner-supplied `ZEROVANT_Codex_Roadmap.md`. Keep cloud provisioning and public hosting deferred until roadmap Phase 11 and explicit owner approval. Implement and verify pre-deployment phases locally, using mocks for unavailable external services and marking live checks pending.
 - Continue the existing implementation toward a publicly accessible, open-source, multi-user CI/CD security monitoring and remediation platform. Preserve the Flask/REST API, workflow ingestion, YAML parser, rules, chains, scoring, suggestions, graph, SQLite, CLI, dashboard, signed webhook and security regressions. Keep `PROJECT_PROGRESS.md` current with each phase, decision, verification and deployment blocker.
 - The owner's authorised cost is zero. Use open-source software and verify that any hosted service can run on its free tier without billing risk. Never purchase infrastructure or domains, enter payment details, enable paid overages or CI usage, upgrade a plan, or depend on a paid AI API. If a service cannot meet these conditions, stop using it and identify a free option.
 - Work autonomously within the workspace. Ask only for the specific external action or permission needed for account setup, consent, App registration, cloud authorisation or secret injection. Explain the purpose and minimum access. Keep credentials out of logs, source files, frontend bundles, commits and documentation. Keep private repository data behind an explicit authorization boundary.
@@ -22,6 +23,7 @@ Ingest (GitHub API / local loader) -> YAML parser (line numbers preserved) -> wo
 Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/vanilla JS, Chart.js, Cytoscape.js. Optional Anthropic API with a template fallback. No new frameworks unless genuinely necessary.
 
 ## Current state (update this section at the end of each phase)
+- Roadmap Phase 1 completed the architecture and readiness audit, with a real SQLite restart regression and 346 passing tests. Public hosting remains deferred.
 - Platform upgrade phase 3 added independent signed HTTPS endpoints for public push notices and bounded monitor ticks. Hosted private repository access remains disabled.
 - Original ZEROVANT code is MIT-licensed with the owner's approval. Preserve the separately licensed assets and attributions in `THIRD_PARTY_NOTICES.md`.
 - Platform upgrade phase 2 added public repository monitoring with durable leases, commit-pinned scanning, and links to verified scan comparisons. Scheduling is operated separately from the web process.

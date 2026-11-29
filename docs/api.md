@@ -110,7 +110,7 @@ Retrieves static security rule definitions with optional category and tier filte
 
 **Query Parameters:**
 - `category` *(string, optional)*: Filter by rule category (e.g. `credentials`, `permissions`, `runner`, `triggers`, `actions`).
-- `tier` *(string, optional)*: Filter by rule tier (`core` for 25 base rules, `extension` for 5 advanced rules).
+- `tier` *(string, optional)*: Filter by rule tier (`core` for 10 rules, `extension` for 20 rules).
 
 **Response `200 OK`:**
 ```json
