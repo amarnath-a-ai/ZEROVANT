@@ -1,7 +1,6 @@
 """Unit and integration tests for Phase 9 Benchmarking and Evaluation module."""
 
 import csv
-from pathlib import Path
 
 import pytest
 
@@ -29,6 +28,13 @@ from benchmark.run_benchmark import (
     locate_zizmor,
     run_benchmark,
 )
+
+
+def test_one_zizmor_diagnostic_can_match_only_one_label():
+    labels = [{"rule_id": "R001", "line": 12}, {"rule_id": "R010", "line": 12}]
+    diagnostics = [{"rule_id": "R001", "mapped_rules": ("R001", "R010"), "line": 12}]
+    assert match_findings(labels, diagnostics) == (1, 0, 1)
+    assert match_findings(labels[1:], diagnostics) == (1, 0, 0)
 
 
 def test_calculate_metrics_values_and_div_zero():
@@ -144,17 +150,17 @@ def test_zizmor_and_poutine_rule_lookup():
     assert "R001" in unpinnable
 
 
-def test_missing_tool_handling():
+def test_missing_tool_handling(tmp_path, monkeypatch):
     """Verify graceful handling and detection of external tools."""
-    # Zizmor should be detected in our venv
-    z_bin = locate_zizmor()
-    assert z_bin is not None
-    assert Path(z_bin).exists()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", "")
+    assert locate_zizmor() is None
+    assert locate_poutine() is None
 
-    # Poutine is not on Windows
-    p_bin = locate_poutine()
-    # locate_poutine() must return None or string safely without crashing
-    assert p_bin is None or isinstance(p_bin, str)
+    binary = tmp_path / ".venv" / "Scripts" / "zizmor.exe"
+    binary.parent.mkdir(parents=True)
+    binary.touch()
+    assert locate_zizmor() == str(binary)
 
 
 def test_benchmark_runner_executes_and_generates_outputs(tmp_path):

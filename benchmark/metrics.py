@@ -79,23 +79,22 @@ def match_findings(
     default_tolerance: int = 3,
     strict_tolerance: int = 1,
 ) -> tuple[int, int, int]:
-    """Perform bipartite matching between expected and actual findings for a single fixture.
+    """Count one-to-one matches and unmatched findings."""
+    pairs = finding_pairs(expected_findings, actual_findings, strict_tolerance)
+    return len(pairs), len(actual_findings) - len(pairs), len(expected_findings) - len(pairs)
 
-    Args:
-        expected_findings: Ground truth expected findings list.
-        actual_findings: Detected findings list from tool. Each item must have 'rule_id',
-            and optional 'job' and 'line'.
-        default_tolerance: Line tolerance when line_strict is False.
-        strict_tolerance: Line tolerance when line_strict is True.
 
-    Returns:
-        tuple of (tp, fp, fn)
-    """
+def finding_pairs(
+    expected_findings: list[dict[str, Any]],
+    actual_findings: list[dict[str, Any]],
+    strict_tolerance: int = 1,
+) -> list[tuple[int, int]]:
+    """Return expected and actual index pairs, preferring the nearest source line."""
     matched_expected: set[int] = set()
-    matched_actual: set[int] = set()
+    pairs: list[tuple[int, int]] = []
 
     for a_idx, act in enumerate(actual_findings):
-        act_rule = canonicalize_rule_id(str(act.get("rule_id", "")))
+        act_rules = act.get("mapped_rules") or [canonicalize_rule_id(str(act.get("rule_id", "")))]
         act_job = act.get("job")
         act_line = act.get("line")
 
@@ -107,7 +106,7 @@ def match_findings(
                 continue
 
             exp_rule = canonicalize_rule_id(str(exp.get("rule_id", "")))
-            if exp_rule != act_rule:
+            if exp_rule not in act_rules:
                 continue
 
             # Check job match if both specify a job
@@ -118,13 +117,11 @@ def match_findings(
             # Check line tolerance if line is specified
             exp_line = exp.get("line")
             is_strict = exp.get("line_strict", False)
-            tol = strict_tolerance if is_strict else default_tolerance
 
             if exp_line is not None and act_line is not None:
                 diff = abs(exp_line - act_line)
-                if diff > tol:
-                    if is_strict:
-                        continue
+                if is_strict and diff > strict_tolerance:
+                    continue
                 if diff < best_line_diff:
                     best_line_diff = diff
                     best_match_idx = e_idx
@@ -135,10 +132,6 @@ def match_findings(
 
         if best_match_idx is not None:
             matched_expected.add(best_match_idx)
-            matched_actual.add(a_idx)
+            pairs.append((best_match_idx, a_idx))
 
-    tp = len(matched_expected)
-    fn = len(expected_findings) - tp
-    fp = len(actual_findings) - len(matched_actual)
-
-    return tp, fp, fn
+    return pairs

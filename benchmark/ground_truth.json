@@ -22,6 +22,12 @@
           "job": "build",
           "step": null,
           "line": 5
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "build",
+          "line": 5,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": []
@@ -34,6 +40,24 @@
           "job": "test",
           "step": null,
           "line": 9
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "test",
+          "line": 7,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "permissions-overbroad-job",
+          "job": "test",
+          "line": 9,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "oidc-write-untrusted",
+          "job": "test",
+          "line": 9,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": []
@@ -52,6 +76,12 @@
           "job": "pwn_me",
           "step": null,
           "line": 7
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "pwn_me",
+          "line": 7,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": []
@@ -70,6 +100,12 @@
           "job": "echo_title",
           "step": null,
           "line": 7
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "echo_title",
+          "line": 7,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": []
@@ -94,6 +130,12 @@
           "job": "notify",
           "step": null,
           "line": 5
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "notify",
+          "line": 5,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": []
@@ -112,6 +154,12 @@
           "job": "debug_job",
           "step": null,
           "line": 5
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "debug_job",
+          "line": 5,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": []
@@ -130,6 +178,12 @@
           "job": "deploy_aws",
           "step": null,
           "line": 7
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "deploy_aws",
+          "line": 7,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": []
@@ -148,6 +202,12 @@
           "job": "deploy_prod",
           "step": null,
           "line": 7
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "deploy_prod",
+          "line": 7,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": []
@@ -166,6 +226,12 @@
           "job": "run_on_prem",
           "step": null,
           "line": 7
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "run_on_prem",
+          "line": 7,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": []
@@ -190,6 +256,12 @@
           "job": "third_party_step",
           "step": null,
           "line": 5
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "third_party_step",
+          "line": 5,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": []
@@ -214,6 +286,12 @@
           "job": "pwn_target_job",
           "step": null,
           "line": 7
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "pwn_target_job",
+          "line": 7,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [
@@ -234,6 +312,18 @@
           "job": "triage",
           "step": null,
           "line": 10
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "triage",
+          "line": 7,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "permissions-overbroad-job",
+          "job": "triage",
+          "line": 10,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [
@@ -260,6 +350,24 @@
           "job": "publish_job",
           "step": null,
           "line": 10
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "publish_job",
+          "line": 7,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "publish_job",
+          "line": 13,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "secret-to-unpinned-action",
+          "job": "publish_job",
+          "line": 15,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [
@@ -292,6 +400,12 @@
           "job": "production_deploy",
           "step": null,
           "line": 7
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "production_deploy",
+          "line": 7,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [
@@ -312,6 +426,12 @@
           "job": "host_execution",
           "step": null,
           "line": 7
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "host_execution",
+          "line": 7,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [
@@ -366,7 +486,20 @@
     },
     "tests/fixtures/safe/safe_edge_triggers.yaml": {
       "type": "synthetic_safe",
-      "expected_findings": [],
+      "expected_findings": [
+        {
+          "rule_id": "missing-timeout",
+          "job": "override_job",
+          "line": 8,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "permissions-overbroad-job",
+          "job": "override_job",
+          "line": 11,
+          "note": "added after extension rules; verified manually"
+        }
+      ],
       "expected_chains": []
     },
     "tests/fixtures/real_world/actions_checkout_check_dist.yml": {
@@ -376,6 +509,36 @@
         {
           "rule_id": "R001",
           "note": "Unpinned action tags used in steps"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "check-dist",
+          "line": 21,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "check-dist",
+          "line": 25,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "check-dist",
+          "line": 21,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "check-dist",
+          "line": 28,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "check-dist",
+          "line": 47,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [],
@@ -386,12 +549,39 @@
       "review_status": "manually reviewed",
       "expected_findings": [
         {
-          "rule_id": "R001",
-          "note": "Unpinned actions/checkout@v4 and actions/setup-python@v5"
+          "rule_id": "missing-timeout",
+          "job": "tests",
+          "line": 17,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "typing",
+          "line": 44,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "tests",
+          "line": 17,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "typing",
+          "line": 44,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [],
-      "uncertainties": []
+      "uncertainties": [],
+      "retired_labels": [
+        {
+          "rule_id": "R001",
+          "note": "Unpinned actions/checkout@v4 and actions/setup-python@v5",
+          "reason": "Checkout and setup-python use full commit SHAs at lines 35–36 and 47–48."
+        }
+      ]
     },
     "tests/fixtures/real_world/pydantic_pydantic_ci.yml": {
       "type": "real_world",
@@ -400,6 +590,438 @@
         {
           "rule_id": "R001",
           "note": "Unpinned mutable tags on official actions"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "lint",
+          "line": 17,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "docs-build",
+          "line": 44,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "test-memray",
+          "line": 76,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "test",
+          "line": 96,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "test-fastapi",
+          "line": 173,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "test-plugin",
+          "line": 189,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "test-mypy",
+          "line": 217,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "coverage-combine",
+          "line": 288,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "test-typing-extensions",
+          "line": 319,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "check",
+          "line": 355,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "release",
+          "line": 380,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "send-tweet",
+          "line": 415,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "lint",
+          "line": 25,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "docs-build",
+          "line": 47,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "test-memray",
+          "line": 80,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "test",
+          "line": 131,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "test-plugin",
+          "line": 193,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "test-mypy",
+          "line": 239,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "coverage-combine",
+          "line": 293,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "test-typing-extensions",
+          "line": 330,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "release",
+          "line": 393,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "lint",
+          "line": 17,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "docs-build",
+          "line": 44,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "test-memray",
+          "line": 76,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "test",
+          "line": 96,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "test-fastapi",
+          "line": 173,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "test-plugin",
+          "line": 189,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "test-mypy",
+          "line": 217,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "coverage-combine",
+          "line": 288,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "test-typing-extensions",
+          "line": 319,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "check",
+          "line": 355,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "send-tweet",
+          "line": 415,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "lint",
+          "line": 27,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "lint",
+          "line": 38,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "docs-build",
+          "line": 47,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "docs-build",
+          "line": 49,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-memray",
+          "line": 80,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-memray",
+          "line": 82,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test",
+          "line": 131,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test",
+          "line": 133,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test",
+          "line": 168,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-fastapi",
+          "line": 179,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-fastapi",
+          "line": 182,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-plugin",
+          "line": 193,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-plugin",
+          "line": 195,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-mypy",
+          "line": 239,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-mypy",
+          "line": 241,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-mypy",
+          "line": 269,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-mypy",
+          "line": 283,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "coverage-combine",
+          "line": 293,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "coverage-combine",
+          "line": 295,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "coverage-combine",
+          "line": 300,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "coverage-combine",
+          "line": 314,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-typing-extensions",
+          "line": 330,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test-typing-extensions",
+          "line": 332,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "check",
+          "line": 375,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "release",
+          "line": 393,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "release",
+          "line": 396,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "release",
+          "line": 405,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "release",
+          "line": 413,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "send-tweet",
+          "line": 422,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "lint",
+          "line": 27,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "lint",
+          "line": 38,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "docs-build",
+          "line": 49,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "test-memray",
+          "line": 82,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "test",
+          "line": 133,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "test-plugin",
+          "line": 195,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "test-mypy",
+          "line": 241,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "test-typing-extensions",
+          "line": 332,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "check",
+          "line": 375,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "release",
+          "line": 405,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "release",
+          "line": 413,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [],
@@ -412,6 +1034,138 @@
         {
           "rule_id": "R001",
           "note": "Unpinned actions/checkout@v4"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "lint",
+          "line": 16,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "test",
+          "line": 44,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "coverage-combine",
+          "line": 95,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "check",
+          "line": 127,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "test",
+          "line": 61,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "coverage-combine",
+          "line": 103,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "lint",
+          "line": 16,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "test",
+          "line": 44,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "coverage-combine",
+          "line": 95,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "check",
+          "line": 127,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "lint",
+          "line": 25,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "lint",
+          "line": 31,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test",
+          "line": 61,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test",
+          "line": 63,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test",
+          "line": 69,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test",
+          "line": 90,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "coverage-combine",
+          "line": 103,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "coverage-combine",
+          "line": 104,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "coverage-combine",
+          "line": 111,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "coverage-combine",
+          "line": 121,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "check",
+          "line": 138,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "check",
+          "line": 138,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [],
@@ -424,6 +1178,54 @@
         {
           "rule_id": "R001",
           "note": "Unpinned actions/checkout@v4"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "package",
+          "line": 30,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "package",
+          "line": 38,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "build",
+          "line": 170,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "build",
+          "line": 176,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "build",
+          "line": 182,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "build",
+          "line": 208,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "package",
+          "line": 38,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "build",
+          "line": 208,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [],
@@ -434,12 +1236,45 @@
       "review_status": "manually reviewed",
       "expected_findings": [
         {
-          "rule_id": "R001",
-          "note": "Unpinned actions/checkout@v4"
+          "rule_id": "missing-timeout",
+          "job": "coverage",
+          "line": 138,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "test",
+          "line": 105,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "coverage",
+          "line": 143,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "test",
+          "line": 118,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "test",
+          "line": 121,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [],
-      "uncertainties": []
+      "uncertainties": [],
+      "retired_labels": [
+        {
+          "rule_id": "R001",
+          "note": "Unpinned actions/checkout@v4",
+          "reason": "Checkout uses full commit SHAs at lines 18, 106 and 144."
+        }
+      ]
     },
     "tests/fixtures/real_world/cli_cli_deployment.yml": {
       "type": "real_world",
@@ -448,6 +1283,192 @@
         {
           "rule_id": "R001",
           "note": "Uses tag refs on actions"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "linux",
+          "line": 29,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "macos",
+          "line": 63,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "windows",
+          "line": 120,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "release",
+          "line": 224,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "linux",
+          "line": 34,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "macos",
+          "line": 68,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "windows",
+          "line": 125,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "release",
+          "line": 230,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "release",
+          "line": 234,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "secret-to-unpinned-action",
+          "job": "release",
+          "line": 357,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "linux",
+          "line": 37,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "linux",
+          "line": 41,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "linux",
+          "line": 53,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "macos",
+          "line": 69,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "macos",
+          "line": 71,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "macos",
+          "line": 93,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "macos",
+          "line": 111,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "windows",
+          "line": 126,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "windows",
+          "line": 128,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "windows",
+          "line": 132,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "windows",
+          "line": 171,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "windows",
+          "line": 215,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "release",
+          "line": 231,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "release",
+          "line": 233,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "release",
+          "line": 235,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "release",
+          "line": 358,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "linux",
+          "line": 41,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "macos",
+          "line": 93,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "windows",
+          "line": 132,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "windows",
+          "line": 171,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "release",
+          "line": 358,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [],
@@ -460,6 +1481,78 @@
         {
           "rule_id": "R001",
           "note": "Uses actions/checkout@v4 and setup-node@v4"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "test",
+          "line": 8,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "coverage",
+          "line": 195,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "test",
+          "line": 124,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "persist-credentials",
+          "job": "coverage",
+          "line": 199,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "secret-to-unpinned-action",
+          "job": "coverage",
+          "line": 215,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "test",
+          "line": 8,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R002",
+          "job": "coverage",
+          "line": 195,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "test",
+          "line": 189,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "coverage",
+          "line": 199,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "coverage",
+          "line": 206,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R001",
+          "job": "coverage",
+          "line": 216,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "coverage",
+          "line": 216,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [],
@@ -470,24 +1563,84 @@
       "review_status": "manually reviewed",
       "expected_findings": [
         {
-          "rule_id": "R001",
-          "note": "Uses actions/checkout@v4"
+          "rule_id": "missing-timeout",
+          "job": "test",
+          "line": 32,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "coveralls-finish",
+          "line": 84,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "uvloop",
+          "line": 100,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "test",
+          "line": 77,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "coveralls-finish",
+          "line": 95,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [],
-      "uncertainties": []
+      "uncertainties": [],
+      "retired_labels": [
+        {
+          "rule_id": "R001",
+          "note": "Uses actions/checkout@v4",
+          "reason": "Checkout uses full commit SHAs at lines 48, 90 and 111."
+        }
+      ]
     },
     "tests/fixtures/real_world/pallets_click_tests.yaml": {
       "type": "real_world",
       "review_status": "manually reviewed",
       "expected_findings": [
         {
-          "rule_id": "R001",
-          "note": "Uses unpinned actions/checkout@v4"
+          "rule_id": "missing-timeout",
+          "job": "tests",
+          "line": 13,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "missing-timeout",
+          "job": "typing",
+          "line": 42,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "tests",
+          "line": 33,
+          "note": "added after extension rules; verified manually"
+        },
+        {
+          "rule_id": "R010",
+          "job": "typing",
+          "line": 48,
+          "note": "added after extension rules; verified manually"
         }
       ],
       "expected_chains": [],
-      "uncertainties": []
+      "uncertainties": [],
+      "retired_labels": [
+        {
+          "rule_id": "R001",
+          "note": "Uses unpinned actions/checkout@v4",
+          "reason": "Checkout uses full commit SHAs at lines 30 and 45."
+        }
+      ]
     },
     "tests/fixtures/extension/vulnerable/ext_r11_persist_credentials.yml": {
       "type": "extension_vulnerable",

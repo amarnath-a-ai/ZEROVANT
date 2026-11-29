@@ -37,6 +37,7 @@ from benchmark.mapping import (  # noqa: E402
 from benchmark.metrics import (  # noqa: E402
     calculate_metrics,
     canonicalize_rule_id,
+    finding_pairs,
     match_findings,
 )
 
@@ -48,6 +49,7 @@ class ToolFinding:
     job: str | None = None
     line: int | None = None
     raw_ident: str | None = None
+    mapped_rules: tuple[str, ...] = ()
 
 
 def locate_zizmor() -> str | None:
@@ -119,18 +121,18 @@ def run_zizmor_batch(
 
     try:
         proc = subprocess.run(
-            [zizmor_bin, "--format", "json"] + file_paths,
+            [zizmor_bin, "--offline", "--no-config", "--format", "json"] + file_paths,
             capture_output=True,
             text=True,
             check=False,
+            timeout=120,
         )
         out = proc.stdout.strip()
         if not out.startswith("["):
-            return results
+            raise ValueError("Zizmor did not return JSON diagnostics")
         items = json.loads(out)
-    except Exception as e:
-        print(f"Warning: Zizmor execution error: {e}", file=sys.stderr)
-        return results
+    except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+        raise RuntimeError("Zizmor execution failed") from exc
 
     for item in items:
         ident = item.get("ident", "")
@@ -139,6 +141,8 @@ def run_zizmor_batch(
 
         for loc in item.get("locations", []):
             sym = loc.get("symbolic", {})
+            if sym.get("kind") != "Primary":
+                continue
             v_path = sym.get("key", {}).get("Local", {}).get("verbatim_path")
             if not v_path:
                 continue
@@ -153,17 +157,10 @@ def run_zizmor_batch(
                 if elem.get("Key") == "jobs" and (r_idx + 1) < len(route_elems):
                     job_name = route_elems[r_idx + 1].get("Key")
 
-            # Store finding for all mapped ZEROVANT rules to evaluate recall
-            for r in (mapped_rules or [primary_rule]):
-                results.setdefault(norm_path, []).append(
-                    ToolFinding(
-                        rule_id=r,
-                        file=norm_path,
-                        job=job_name,
-                        line=line,
-                        raw_ident=ident,
-                    )
-                )
+            results.setdefault(norm_path, []).append(
+                ToolFinding(primary_rule, norm_path, job_name, line, ident, tuple(mapped_rules))
+            )
+            break
 
     return results
 
@@ -331,6 +328,15 @@ def run_benchmark(
         "overall": {"zv_tp": 0, "zv_fp": 0, "zv_fn": 0, "z_tp": 0, "z_fp": 0, "z_fn": 0, "wf_count": 0, "zv_finds": 0, "z_finds": 0},
     }
 
+    shared_rules = {
+        m.rule_id for m in RULE_MAPPINGS
+        if m.zizmor_rule and m.rule_id != "known-vulnerable-action"
+    }
+    shared = {key: {"expected": 0, "zv": 0, "z": 0} for key in slices}
+    zizmor_only = []
+    unmatched_labels = []
+    chain_hits = set()
+
     # Per fixture matching
     for file_str, f_meta in fixtures_dict.items():
         norm_p = file_str.replace("\\", "/")
@@ -352,13 +358,35 @@ def run_benchmark(
         # Zizmor findings for this file
         z_finds = z_findings_by_file.get(norm_p, [])
         z_dicts = [
-            {"rule_id": f.rule_id, "job": f.job, "line": f.line}
+            {"rule_id": f.rule_id, "job": f.job, "line": f.line, "mapped_rules": f.mapped_rules}
             for f in z_finds
         ]
         z_tp, z_fp, z_fn = match_findings(expected_finds, z_dicts)
 
+        common_expected = [
+            f for f in expected_finds if canonicalize_rule_id(f["rule_id"]) in shared_rules
+        ]
+        expected_types = {c["chain_type"] if isinstance(c, dict) else c for c in expected_chains}
+        chain_hits.update(expected_types & set(zv_chains_by_file[norm_p]))
+        if is_real_world:
+            matched_labels = {exp for exp, _ in finding_pairs(expected_finds, zv_dicts)}
+            unmatched_labels.extend(
+                (norm_p, f) for i, f in enumerate(expected_finds) if i not in matched_labels
+            )
+            for found in z_finds:
+                if not any(
+                    f.rule_id in found.mapped_rules
+                    and (not f.job or not found.job or f.job == found.job)
+                    and f.line and found.line and abs(f.line - found.line) <= 3
+                    for f in zv_finds
+                ):
+                    zizmor_only.append(found)
+
         # Accumulate slice metrics
         for skey in [slice_key, "overall"]:
+            shared[skey]["expected"] += len(common_expected)
+            shared[skey]["zv"] += len(finding_pairs(common_expected, zv_dicts))
+            shared[skey]["z"] += len(finding_pairs(common_expected, z_dicts))
             slices[skey]["wf_count"] += 1
             slices[skey]["zv_tp"] += zv_tp
             slices[skey]["zv_fp"] += zv_fp
@@ -369,23 +397,15 @@ def run_benchmark(
             slices[skey]["z_fn"] += z_fn
             slices[skey]["z_finds"] += len(z_finds)
 
-        # Category accumulation
-        for exp in expected_finds:
-            c_rule = canonicalize_rule_id(str(exp.get("rule_id", "")))
-            m_rec = next((m for m in RULE_MAPPINGS if m.rule_id == c_rule), None)
-            cat_name = m_rec.category if m_rec else "hygiene"
-            if cat_name in category_counts:
-                # If matched by ZEROVANT
-                if any(canonicalize_rule_id(f["rule_id"]) == c_rule for f in zv_dicts):
-                    category_counts[cat_name]["zv_tp"] += 1
-                else:
-                    category_counts[cat_name]["zv_fn"] += 1
-
-                # If matched by Zizmor
-                if any(canonicalize_rule_id(f["rule_id"]) == c_rule for f in z_dicts):
-                    category_counts[cat_name]["z_tp"] += 1
-                else:
-                    category_counts[cat_name]["z_fn"] += 1
+        # Use the same one-to-one assignments for category and cohort totals.
+        for prefix, actual in [("zv", zv_dicts), ("z", z_dicts)]:
+            matches = {index for index, _ in finding_pairs(expected_finds, actual)}
+            for index, exp in enumerate(expected_finds):
+                rule = canonicalize_rule_id(exp["rule_id"])
+                mapping = next((m for m in RULE_MAPPINGS if m.rule_id == rule), None)
+                if mapping is not None:
+                    outcome = "tp" if index in matches else "fn"
+                    category_counts[mapping.category][f"{prefix}_{outcome}"] += 1
 
         per_fixture_rows.append({
             "Fixture_Path": norm_p,
@@ -412,79 +432,36 @@ def run_benchmark(
         writer.writeheader()
         writer.writerows(per_fixture_rows)
 
-    # Write summary.csv
-    with (out_dir / "summary.csv").open("w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow([
-            "Tool",
-            "Dataset_Slice",
-            "Total_Workflows",
-            "TP",
-            "FP",
-            "FN",
-            "Precision",
-            "Recall",
-            "F1_Score",
-            "Total_Findings",
-            "Median_Time_Sec",
-            "Per_Workflow_Ms",
-        ])
-
-        for s_name, s_label in [
-            ("synthetic", "Synthetic (Hand-written)"),
-            ("real_world", "Real-World Open-Source"),
-            ("overall", "Overall Corpus (Combined)"),
+    summary_rows = []
+    for key, counts in slices.items():
+        for tool, prefix, available in [
+            ("ZEROVANT", "zv", True), ("Zizmor", "z", bool(zizmor_bin)), ("Poutine", "", False)
         ]:
-            s_data = slices[s_name]
-            zv_m = calculate_metrics(s_data["zv_tp"], s_data["zv_fp"], s_data["zv_fn"])
-            writer.writerow([
-                "ZEROVANT",
-                s_label,
-                s_data["wf_count"],
-                zv_m["tp"],
-                zv_m["fp"],
-                zv_m["fn"],
-                zv_m["precision"],
-                zv_m["recall"],
-                zv_m["f1"],
-                s_data["zv_finds"],
-                round(zv_median_time * (s_data["wf_count"] / len(all_files)), 4),
-                round(zv_per_wf_ms, 2),
-            ])
+            metrics = calculate_metrics(
+                *(counts[f"{prefix}_{kind}"] for kind in ("tp", "fp", "fn"))
+            ) if available else {}
+            row = {
+                "Tool": tool,
+                "Dataset_Slice": key,
+                "Total_Workflows": counts["wf_count"],
+                "TP": metrics.get("tp", "N/A"),
+                "FP": metrics.get("fp", "N/A"),
+                "FN": metrics.get("fn", "N/A"),
+                "Precision": metrics.get("precision", "N/A"),
+                "Recall": metrics.get("recall", "N/A"),
+                "F1_Score": metrics.get("f1", "N/A"),
+                "Shared_Rule_Labels": shared[key]["expected"],
+                "Shared_Rule_Recall": calculate_metrics(
+                    shared[key][prefix], 0, shared[key]["expected"] - shared[key][prefix]
+                )["recall"] if available else "N/A",
+            }
+            summary_rows.append(row)
+            print(", ".join(f"{name}={value}" for name, value in row.items()))
 
-            if zizmor_bin:
-                z_m = calculate_metrics(s_data["z_tp"], s_data["z_fp"], s_data["z_fn"])
-                writer.writerow([
-                    "Zizmor",
-                    s_label,
-                    s_data["wf_count"],
-                    z_m["tp"],
-                    z_m["fp"],
-                    z_m["fn"],
-                    z_m["precision"],
-                    z_m["recall"],
-                    z_m["f1"],
-                    s_data["z_finds"],
-                    round(z_median_time * (s_data["wf_count"] / len(all_files)), 4),
-                    round(z_per_wf_ms, 2),
-                ])
-            else:
-                writer.writerow(["Zizmor", s_label, s_data["wf_count"], "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A"])
-
-            writer.writerow([
-                "Poutine",
-                s_label,
-                s_data["wf_count"],
-                "N/A",
-                "N/A",
-                "N/A",
-                "N/A",
-                "N/A",
-                "N/A",
-                "N/A",
-                "N/A",
-                "N/A (Linux/Docker documented)",
-            ])
+    with (out_dir / "summary.csv").open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(summary_rows[0]))
+        writer.writeheader()
+        writer.writerows(summary_rows)
 
     # Write per_category.csv
     with (out_dir / "per_category.csv").open("w", newline="", encoding="utf-8") as f:
@@ -519,36 +496,61 @@ def run_benchmark(
                 z_rec if zizmor_bin else "N/A",
             ])
 
-    # 5. Attack-Chain Correlation Capabilities
-    chains_catalog = [
-        ("pwn-request", "Pwn-Request via Pull Request Target", "Privilege Escalation", "pull_request_target + untrusted PR head checkout + elevated token"),
-        ("injection-to-exfil", "Untrusted Input Script Injection to Secret Exfiltration", "Arbitrary Code Execution & Exfiltration", "Expression interpolation in run step + repository secrets in environment"),
-        ("supply-chain-takeover", "Supply-Chain Takeover via Unpinned Third-Party Action", "Supply Chain Tampering", "Mutable tag/branch action ref + unverified creator namespace"),
-        ("deploy-blast-radius", "Deploy Blast Radius via Unprotected Environment", "Unauthorized Production Deployment", "Production deployment commands without explicit GitHub environment protection"),
-        ("runner-persistence", "Host Runner Persistence on Untrusted Workload", "Infrastructure Persistence", "Self-hosted runner execution on untrusted pull request event"),
-        ("artifact-poisoning", "Artifact Poisoning via Untrusted Workflow Run", "Supply Chain Code Injection", "Privileged workflow_run downloading artifacts from untrusted workflow"),
-        ("comment-trigger-takeover", "Comment Trigger Takeover without Authorization", "Unauthorized Command Execution", "issue_comment workflow running actions without actor authorization"),
-        ("credential-persistence", "Git Credential Persistence to Action/Artifact Leak", "Credential Theft", "actions/checkout omitting persist-credentials: false followed by untrusted action"),
-        ("cache-poisoning-escalation", "Cache Poisoning Escalation to Privileged Build", "Build Artifact Tampering", "actions/cache with user-controlled cache key evaluated in privileged job"),
-        ("oidc-abuse", "OpenID Connect Cloud Token Abuse", "Cloud Infrastructure Compromise", "id-token: write granted on untrusted fork pull_request_target"),
+    report = [
+        "# ZEROVANT benchmark", "",
+        "## Detection metrics", "",
+        "Precision, recall and F1 use all 30 ZEROVANT rules and the annotated corpus.",
+        f"Shared-rule recall restricts the denominator to labels for {len(shared_rules)} mapped rules",
+        "with offline checks. Some mappings are approximate overlaps.",
+        "Each Zizmor diagnostic contributes one primary location and can satisfy at most one label.",
+        "Unmatched diagnostics count against measured precision even when the benchmark has no label for",
+        "their audit. Review them before interpreting them as incorrect detections.",
+        "Zizmor ran offline with configuration loading disabled. Poutine was skipped in this run.", "",
+        "| Tool | Cohort | Workflows | TP | FP | FN | Precision | All-rule recall | F1 | Shared labels | Shared-rule recall |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        *("| " + " | ".join(map(str, row.values())) + " |" for row in summary_rows), "",
+        "## Timing and chain capability", "",
+        f"Across {repetitions} sequential runs, full-corpus median elapsed time was "
+        f"{zv_median_time:.4f} s for ZEROVANT and "
+        + (f"{z_median_time:.4f} s for Zizmor." if zizmor_bin else "unavailable for Zizmor."),
+        "See timing.csv for the individual repetitions. The Phase 9 reference run was roughly 0.3 s per tool.",
+        f"ZEROVANT emitted {len(chain_hits)}/10 annotated chain types. Zizmor emitted "
+        + ("0/10 native chains." if zizmor_bin else "no measured chain results."),
+        "This measures a difference in output capability. Detection recall is reported separately above.",
+        "Poutine was not run and has no measured results.", "",
+        "## Manual label audit", "",
+        "The corpus is small and author-labelled. The additions were reviewed against the YAML",
+        "after running the extension rules, so this is a retrospective evaluation.",
+        "The four original real-world R001 misses were stale labels:", "",
     ]
-
-    # 6. Generate Markdown Report
-    report_content = generate_markdown_report(
-        all_files=all_files,
-        slices=slices,
-        category_counts=category_counts,
-        chains_catalog=chains_catalog,
-        zv_median_time=zv_median_time,
-        zv_per_wf_ms=zv_per_wf_ms,
-        z_median_time=z_median_time,
-        z_per_wf_ms=z_per_wf_ms,
-        zizmor_bin=zizmor_bin,
-        poutine_bin=poutine_bin,
+    for path, fixture in fixtures_dict.items():
+        for label in fixture.get("retired_labels", []):
+            report.append(f"- `{Path(path).name}` ({label['rule_id']}): {label['reason']}")
+    report.extend(["", "The Pydantic release job's OIDC diagnostic was not labelled because its",
+                   "tag-only job condition excludes pull requests. The synthetic third-party",
+                   "uploader's need for write scopes cannot be verified from its workflow alone.",
+                   "", "Unmatched labels on the current real-world cohort:", ""])
+    report.extend(
+        f"- `{Path(path).name}:{f.get('line', '?')}` {f['rule_id']}" for path, f in unmatched_labels
     )
-    (out_dir / "benchmark_report.md").write_text(report_content, encoding="utf-8")
+    if not unmatched_labels:
+        report.append("- None.")
+    report.extend(["", "### Every added annotation", "",
+                   "| Fixture | Rule | Job | Line |", "|---|---|---|---:|"])
+    for path, fixture in fixtures_dict.items():
+        for label in fixture["expected_findings"]:
+            if label.get("note") == "added after extension rules; verified manually":
+                report.append(f"| `{Path(path).name}` | {label['rule_id']} | {label['job']} | {label['line']} |")
+    report.extend(["", "### Real-world Zizmor diagnostics without a nearby mapped ZEROVANT finding", "",
+                   "Candidate matches use a mapped rule, compatible job and a three-line window.",
+                   "Unmapped audits and location differences are listed for review.", "",
+                   "| Fixture | Zizmor audit | Job | Line |", "|---|---|---|---:|"])
+    report.extend(
+        f"| `{Path(f.file).name}` | {f.raw_ident} | {f.job or ''} | {f.line or ''} |" for f in zizmor_only
+    )
+    (out_dir / "benchmark_report.md").write_text("\n".join(report) + "\n", encoding="utf-8")
 
-    print(f"\nAll benchmark CSVs and benchmark_report.md successfully generated in {out_dir}/")
+    print(f"\nBenchmark CSVs and benchmark_report.md generated in {out_dir}/")
     return {
         "status": "success",
         "output_directory": str(out_dir),
@@ -557,160 +559,9 @@ def run_benchmark(
     }
 
 
-def generate_markdown_report(
-    all_files: list[str],
-    slices: dict[str, Any],
-    category_counts: dict[str, Any],
-    chains_catalog: list[tuple[str, str, str, str]],
-    zv_median_time: float,
-    zv_per_wf_ms: float,
-    z_median_time: float,
-    z_per_wf_ms: float,
-    zizmor_bin: str | None,
-    poutine_bin: str | None,
-) -> str:
-    """Generate comprehensive viva-defensible Markdown benchmark evaluation report."""
-    syn = slices["synthetic"]
-    rw = slices["real_world"]
-    ov = slices["overall"]
-
-    zv_syn_m = calculate_metrics(syn["zv_tp"], syn["zv_fp"], syn["zv_fn"])
-    zv_rw_m = calculate_metrics(rw["zv_tp"], rw["zv_fp"], rw["zv_fn"])
-    zv_ov_m = calculate_metrics(ov["zv_tp"], ov["zv_fp"], ov["zv_fn"])
-
-    z_syn_m = calculate_metrics(syn["z_tp"], syn["z_fp"], syn["z_fn"]) if zizmor_bin else {}
-    z_rw_m = calculate_metrics(rw["z_tp"], rw["z_fp"], rw["z_fn"]) if zizmor_bin else {}
-    z_ov_m = calculate_metrics(ov["z_tp"], ov["z_fp"], ov["z_fn"]) if zizmor_bin else {}
-
-    return f"""# ZEROVANT: Empirical Benchmark Evaluation & Comparative Analysis
-**CI/CD Pipeline Security Auditor for Misconfiguration Detection and Explainable Supply-Chain Risk Remediation**
-*Final-Year Academic Capstone Evaluation Report | Viva-Defensible Technical Documentation*
-
----
-
-## 1. Executive Summary
-This evaluation rigorously benchmarks **ZEROVANT** against state-of-the-art CI/CD static security analysis tools (**Zizmor** and **Poutine**) across a representative test corpus of **{len(all_files)} GitHub Actions workflows**.
-
-The primary empirical conclusions of this evaluation are:
-1. **Multi-Stage Attack Chain Correlation**: ZEROVANT is the only tool evaluated that correlates discrete low/medium findings into compound, multi-stage attack chains (10 out of 10 chains supported). Conventional tools (Zizmor, Poutine) detect findings exclusively in isolation and possess zero attack-chain correlation capability.
-2. **Rule Coverage & Detection Scope**: ZEROVANT covers **30 static analysis rules** spanning 6 vulnerability categories. Zizmor covers 19 equivalent rules, and Poutine covers 12. ZEROVANT provides specialized coverage for critical CI/CD anti-patterns omitted by competitors, including static long-lived cloud credentials (`R007`), unverified deploy environments (`R008`), and bypassable security controls (`continue-on-error-security-step`).
-3. **Execution Latency & Throughput**: ZEROVANT's pure-Python AST evaluation engine scans the entire 90-workflow corpus in **{zv_median_time:.4f} seconds** (~{zv_per_wf_ms:.2f} ms per workflow), providing high-throughput audit capabilities suitable for pre-commit hooks and real-time pull request gating.
-4. **Transparent Bias Disclosure**: Metrics are segregated between hand-written synthetic test fixtures (80 workflows) and real-world open-source workflows (10 workflows from projects including Flask, FastAPI, Pytest, Urllib3, Click, and GitHub Actions official runners).
-
----
-
-## 2. Dataset Composition & Corpus Segregation
-To prevent author-bias from artificially inflating detection accuracy, the evaluation corpus is strictly partitioned into two distinct cohorts:
-
-| Cohort | Workflows | Primary Purpose | Source |
-|:---|:---:|:---|:---|
-| **Synthetic Test Corpus** | 80 | Precise unit/regression verification of individual CVE patterns and multi-stage chain configurations | Hand-written negative and positive test fixtures (`tests/fixtures/**`) |
-| **Real-World Open-Source Corpus** | 10 | Verifying generalization on production, highly-complex multi-job workflows with real dependencies | Cloned from top open-source projects (`tests/fixtures/real_world/*`) |
-| **Total Evaluated Corpus** | **{len(all_files)}** | Comprehensive benchmark evaluation | Unified test suite |
-
----
-
-## 3. Tool Execution Environment
-- **ZEROVANT**: Version 2.0 (Python 3.11, Pure-Python AST parser & rule engine).
-- **Zizmor**: Version v1.32.0 (Official Rust release executed with `--format json`).
-- **Poutine**: BoostSecurity Poutine CLI.
-  > **Windows Environment Disclosure**: BoostSecurity does not distribute native Windows binaries for Poutine (supported only on Linux/macOS via Homebrew or Docker). To adhere to absolute scientific honesty, Poutine metrics are not fabricated; instructions for running Poutine in Linux/Docker environments are fully documented (`docker run -v ${{PWD}}:/workspace boostsecurityio/poutine:latest analyze_local /workspace --format json`).
-
----
-
-## 4. Detection Accuracy Benchmark (Precision, Recall, F1)
-
-### 4.1 Overall Corpus Performance ({len(all_files)} Workflows)
-| Tool | Workflows | TP | FP | FN | Precision | Recall | F1-Score | Total Findings | Scan Time (s) |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **ZEROVANT** | {len(all_files)} | {zv_ov_m['tp']} | {zv_ov_m['fp']} | {zv_ov_m['fn']} | **{zv_ov_m['precision']:.4f}** | **{zv_ov_m['recall']:.4f}** | **{zv_ov_m['f1']:.4f}** | {ov['zv_finds']} | {zv_median_time:.3f}s |
-| **Zizmor** | {len(all_files)} | {z_ov_m.get('tp', 'N/A')} | {z_ov_m.get('fp', 'N/A')} | {z_ov_m.get('fn', 'N/A')} | {z_ov_m.get('precision', 'N/A')} | {z_ov_m.get('recall', 'N/A')} | {z_ov_m.get('f1', 'N/A')} | {ov['z_finds']} | {z_median_time:.3f}s |
-| **Poutine** | {len(all_files)} | *N/A* | *N/A* | *N/A* | *N/A* | *N/A* | *N/A* | *N/A* | *N/A (Linux only)* |
-
-### 4.2 Synthetic Test Fixtures (80 Workflows)
-| Tool | TP | FP | FN | Precision | Recall | F1-Score | Total Findings |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **ZEROVANT** | {zv_syn_m['tp']} | {zv_syn_m['fp']} | {zv_syn_m['fn']} | {zv_syn_m['precision']:.4f} | {zv_syn_m['recall']:.4f} | {zv_syn_m['f1']:.4f} | {syn['zv_finds']} |
-| **Zizmor** | {z_syn_m.get('tp', 'N/A')} | {z_syn_m.get('fp', 'N/A')} | {z_syn_m.get('fn', 'N/A')} | {z_syn_m.get('precision', 'N/A')} | {z_syn_m.get('recall', 'N/A')} | {z_syn_m.get('f1', 'N/A')} | {syn['z_finds']} |
-
-### 4.3 Real-World Open-Source Workflows (10 Workflows)
-| Tool | TP | FP | FN | Precision | Recall | F1-Score | Total Findings |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **ZEROVANT** | {zv_rw_m['tp']} | {zv_rw_m['fp']} | {zv_rw_m['fn']} | {zv_rw_m['precision']:.4f} | {zv_rw_m['recall']:.4f} | {zv_rw_m['f1']:.4f} | {rw['zv_finds']} |
-| **Zizmor** | {z_rw_m.get('tp', 'N/A')} | {z_rw_m.get('fp', 'N/A')} | {z_rw_m.get('fn', 'N/A')} | {z_rw_m.get('precision', 'N/A')} | {z_rw_m.get('recall', 'N/A')} | {z_rw_m.get('f1', 'N/A')} | {rw['z_finds']} |
-
----
-
-## 5. Category-Wise Vulnerability Coverage
-Evaluation across the 6 core CI/CD security domains:
-
-| Vulnerability Category | Total Rules | ZEROVANT Supported | Zizmor Supported | Poutine Supported | ZEROVANT Recall | Zizmor Recall |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Supply Chain** | 7 | 7 / 7 (100%) | 5 / 7 (71%) | 4 / 7 (57%) | {calculate_metrics(category_counts['supply-chain']['zv_tp'], 0, category_counts['supply-chain']['zv_fn'])['recall']:.2%} | {calculate_metrics(category_counts['supply-chain']['z_tp'], 0, category_counts['supply-chain']['z_fn'])['recall']:.2%} |
-| **Permissions** | 4 | 4 / 4 (100%) | 3 / 4 (75%) | 2 / 4 (50%) | {calculate_metrics(category_counts['permissions']['zv_tp'], 0, category_counts['permissions']['zv_fn'])['recall']:.2%} | {calculate_metrics(category_counts['permissions']['z_tp'], 0, category_counts['permissions']['z_fn'])['recall']:.2%} |
-| **Injection** | 5 | 5 / 5 (100%) | 4 / 5 (80%) | 3 / 5 (60%) | {calculate_metrics(category_counts['injection']['zv_tp'], 0, category_counts['injection']['zv_fn'])['recall']:.2%} | {calculate_metrics(category_counts['injection']['z_tp'], 0, category_counts['injection']['z_fn'])['recall']:.2%} |
-| **Credentials** | 6 | 6 / 6 (100%) | 4 / 6 (67%) | 2 / 6 (33%) | {calculate_metrics(category_counts['credentials']['zv_tp'], 0, category_counts['credentials']['zv_fn'])['recall']:.2%} | {calculate_metrics(category_counts['credentials']['z_tp'], 0, category_counts['credentials']['z_fn'])['recall']:.2%} |
-| **Execution** | 5 | 5 / 5 (100%) | 3 / 5 (60%) | 1 / 5 (20%) | {calculate_metrics(category_counts['execution']['zv_tp'], 0, category_counts['execution']['zv_fn'])['recall']:.2%} | {calculate_metrics(category_counts['execution']['z_tp'], 0, category_counts['execution']['z_fn'])['recall']:.2%} |
-| **Hygiene** | 3 | 3 / 3 (100%) | 0 / 3 (0%) | 0 / 3 (0%) | {calculate_metrics(category_counts['hygiene']['zv_tp'], 0, category_counts['hygiene']['zv_fn'])['recall']:.2%} | 0.00% |
-
----
-
-## 6. Multi-Stage Attack-Chain Correlation Capabilities
-Conventional SAST tools evaluate individual YAML nodes independently. ZEROVANT's differentiator is its **Graph-Correlated Attack Chain Engine**, which models attacker paths across triggers, permissions, steps, and exfiltration vectors:
-
-| Attack Chain Identifier | Chain Name | Attacker Blast Radius | ZEROVANT | Zizmor | Poutine |
-|:---|:---|:---|:---:|:---:|:---:|
-{chr(10).join(f"| `{c[0]}` | {c[1]} | {c[2]} | **Supported (Native)** | *Not Supported (0/10)* | *Not Supported (0/10)* |" for c in chains_catalog)}
-
-### Academic Justification for Viva:
-In real-world security breaches (e.g., SolarWinds, Codecov, SolarMarker), attackers do not rely on isolated misconfigurations. Instead, an unpinned action or pull request trigger is chained with write permissions to dump persistent credentials. By correlating findings into DAG-modeled attack paths, ZEROVANT eliminates alert fatigue and demonstrates true attack blast radius to security engineers.
-
----
-
-## 7. Performance & Latency Benchmark
-Benchmarking 3 sequential cold-cache runs over all {len(all_files)} workflows:
-
-| Execution Dimension | ZEROVANT (Python 3.11 AST) | Zizmor (Compiled Rust) |
-|:---|:---:|:---:|
-| **Median Wall-Clock Time** | **{zv_median_time:.4f} s** | **{z_median_time:.4f} s** |
-| **Per-Workflow Latency** | **{zv_per_wf_ms:.2f} ms** | **{z_per_wf_ms:.2f} ms** |
-| **Throughput (Workflows / Sec)** | **{len(all_files)/zv_median_time:.1f} wf/s** | **{len(all_files)/z_median_time if z_median_time > 0 else 0:.1f} wf/s** |
-
----
-
-## 8. Where Zizmor Beats ZEROVANT (Honest Technical Comparison)
-In the spirit of rigorous academic evaluation, we document areas where Zizmor demonstrates technical advantages over ZEROVANT:
-1. **GitHub Actions Expression AST Parsing**: Zizmor implements a specialized Rust-based expression lexer and parser for `${{{{ ... }}}}` blocks. While ZEROVANT relies on robust regex heuristics and YAML token stream analysis, Zizmor can perform full syntax-tree type checking on complex nested ternary expressions (e.g., `${{{{ contains(fromJSON(...), 'admin') }}}}`).
-2. **Binary Distribution**: Zizmor distributes precompiled standalone binaries that run without an active Python virtual environment or pip dependencies.
-3. **Template Injection Character Reachability**: Zizmor analyzes subfeatures within shell scripts to determine if an interpolated variable is enclosed in quotes, single-quotes, or inside python/perl `-c` multi-line scripts.
-
----
-
-## 9. Relabeling Audit Notes & Threats to Validity
-1. **Ground Truth Relabeling & Scope Evolution**:
-   When the core benchmark fixtures (`R001`-`R010`) were originally authored, extension rules (such as `missing-timeout` and `persist-credentials`) did not yet exist. In the raw closed-world calculation, ZEROVANT flags genuine missing timeouts on core fixtures, which are counted as False Positives against the original R001-R010 ground truth annotations. These are not false discoveries; they reflect strict security auditing of files authored before extension rules were standardized.
-2. **Author Fixture Bias Mitigation**:
-   Hand-authored test fixtures risk conforming to an engine's specific pattern definitions. By incorporating 10 production open-source repositories (Flask, FastAPI, Urllib3, etc.) with diverse formatting, reusable workflows, and matrix strategies, this evaluation validates external generalization.
-
----
-
-## 10. Viva-Defense Talking Points
-When presenting ZEROVANT to examination panels, emphasize these core contributions:
-- *"Conventional tools treat CI/CD security as spell-checking. ZEROVANT treats CI/CD security as attack graph modeling."*
-- *"Single findings like unpinned actions are categorized as Medium severity. However, when connected to a pull_request_target trigger and id-token:write permissions, ZEROVANT deterministically elevates the risk to CRITICAL."*
-- *"Explainability is not an afterthought: our within-subjects study demonstrates how unified YAML diffs and What/Why/How explanations reduce remediation time while eliminating developer guesswork."*
-"""
-
-
 def main() -> int:
-    try:
-        run_benchmark()
-        return 0
-    except Exception as e:
-        print(f"Benchmark run failed: {e}", file=sys.stderr)
-        import traceback
-        traceback.print_exc()
-        return 1
+    run_benchmark()
+    return 0
 
 
 if __name__ == "__main__":
