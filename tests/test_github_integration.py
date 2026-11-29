@@ -120,6 +120,7 @@ def test_webhook_rejects_bad_signature_large_body_and_nonobject(client, monkeypa
 
 def test_webhook_scans_immutable_commit_once(client, monkeypatch):
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
+    monkeypatch.setenv("ZEROVANT_ALLOWED_REPOS", "other/project, ZEROVANT-Test/DEMO-Pipeline ")
     sha = "a" * 40
     body = json.dumps({
         "after": sha,
@@ -138,9 +139,46 @@ def test_webhook_scans_immutable_commit_once(client, monkeypatch):
 
 def test_webhook_rejects_concurrent_scan(client, monkeypatch):
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
-    body = b"{}"
+    monkeypatch.setenv("ZEROVANT_ALLOWED_REPOS", "example/project")
+    body = b'{"repository":{"owner":{"login":"example"},"name":"project"}}'
     with WEBHOOK_SCAN_LOCK:
         assert client.post(WEBHOOK, data=body, headers=signed_headers(body)).status_code == 429
+
+
+@pytest.mark.parametrize(("configured", "event"), [
+    (None, "push"),
+    ("", "push"),
+    ("example/other", "push"),
+    ("example/other", "pull_request"),
+    ("example/project, missing-slash", "push"),
+    ("example/project, example/other.git", "push"),
+    ("example/project, example/../other", "push"),
+])
+def test_webhook_rejects_missing_denied_or_malformed_allowlist(client, monkeypatch, configured, event):
+    monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
+    monkeypatch.delenv("ZEROVANT_ALLOWED_REPOS", raising=False)
+    if configured is not None:
+        monkeypatch.setenv("ZEROVANT_ALLOWED_REPOS", configured)
+    body = b'{"repository":{"owner":{"login":"example"},"name":"project"}}'
+    with patch("app.api.routes.get_repository") as repository, patch("app.integrations.github.run_scan") as scan:
+        response = client.post(WEBHOOK, data=body, headers=signed_headers(body, event))
+    assert response.status_code == 403
+    assert response.get_json()["error"]["code"] == "REPOSITORY_NOT_ALLOWED"
+    assert "ZEROVANT_ALLOWED_REPOS" in response.get_json()["error"]["message"]
+    repository.assert_not_called()
+    scan.assert_not_called()
+
+
+@pytest.mark.parametrize(("owner", "name"), [("bad/owner", "project"), ("example", ".."),
+                                                ("example", "project.git"), ("-example", "project")])
+def test_webhook_rejects_malformed_payload_repository(client, monkeypatch, owner, name):
+    monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
+    monkeypatch.setenv("ZEROVANT_ALLOWED_REPOS", "example/project")
+    body = json.dumps({"repository": {"owner": {"login": owner}, "name": name}}).encode()
+    with patch("app.api.routes.get_repository") as repository:
+        response = client.post(WEBHOOK, data=body, headers=signed_headers(body))
+    assert response.status_code == 400
+    repository.assert_not_called()
 
 
 def test_ci_workflow_passes_auditor():

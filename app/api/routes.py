@@ -16,6 +16,8 @@ from app.ingest.github_client import (
 from app.integrations.github import (
     WEBHOOK_MAX_BYTES,
     WEBHOOK_SCAN_LOCK,
+    WebhookRepositoryDenied,
+    authorize_webhook_repository,
     get_active_token,
     get_webhook_secret,
     list_repository_branches,
@@ -449,6 +451,13 @@ def github_webhook_receiver():
     if event_type not in ("push", "pull_request"):
         return jsonify({"status": "ignored"})
 
+    try:
+        slug = authorize_webhook_repository(payload)
+    except WebhookRepositoryDenied as exc:
+        return jsonify({"error": {"code": "REPOSITORY_NOT_ALLOWED", "message": str(exc)}}), 403
+    except ValueError:
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Invalid webhook repository."}}), 400
+
     if not WEBHOOK_SCAN_LOCK.acquire(blocking=False):
         return jsonify({"error": {"code": "WEBHOOK_BUSY", "message": "Another webhook is processing."}}), 429
     try:
@@ -459,7 +468,7 @@ def github_webhook_receiver():
             return jsonify({"status": "duplicate"})
         if result == "full":
             return jsonify({"error": {"code": "WEBHOOK_CAPACITY", "message": "Webhook storage is full."}}), 503
-        return jsonify(process_webhook_event(event_type, payload, repo))
+        return jsonify(process_webhook_event(event_type, payload, repo, slug=slug))
     except ValueError:
         return jsonify({"error": {"code": "BAD_REQUEST", "message": "Invalid webhook metadata."}}), 400
     except GitHubClientError:

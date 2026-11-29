@@ -460,6 +460,8 @@ Performs differential analysis between two scans belonging to the repository usi
 
 Webhooks require an explicit secret and a valid signature even for ping. The route caps bodies at 1 MiB, admits one synchronous scan at a time per process, and acknowledges an already claimed body with a duplicate status. Invalid signatures return 401. Unconfigured or full receipt storage returns 503. Peer-based rate limits and concurrent webhook requests return 429.
 
+Set `ZEROVANT_ALLOWED_REPOS` in the server environment to a comma-separated list of exact GitHub repositories, such as `owner/project,owner/other-project`. Matches ignore case and whitespace around entries. A missing list, an empty list, a malformed entry or an unlisted repository causes a scan delivery to return HTTP 403 with `REPOSITORY_NOT_ALLOWED`. Malformed repository identifiers in the signed payload return HTTP 400. The check runs before receipt storage or any GitHub request. Signed ping delivery and manually initiated scans are unaffected.
+
 The local dashboard accepts loopback Host names by default. If using a reverse proxy or exposing a webhook, configure `ZEROVANT_TRUSTED_HOSTS` as a comma-separated list of approved hostnames and configure access control at the proxy.
 
 ## Test coverage notes

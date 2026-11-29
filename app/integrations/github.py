@@ -26,6 +26,10 @@ WEBHOOK_MAX_BYTES = 1024 * 1024
 WEBHOOK_SCAN_LOCK = Lock()
 
 
+class WebhookRepositoryDenied(PermissionError):
+    """The webhook repository is outside the configured scan allowlist."""
+
+
 def get_active_token() -> str:
     return os.environ.get("GITHUB_TOKEN", "").strip()
 
@@ -115,17 +119,49 @@ def verify_webhook_signature(payload_bytes: bytes, signature_header: str | None,
     return hmac.compare_digest(computed, signature_header[7:])
 
 
+def _webhook_slug(owner: Any, name: Any) -> str:
+    slug = _repository_slug(owner, name)
+    if not re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?", owner):
+        raise ValueError("Invalid GitHub repository owner.")
+    # Use the same canonical path as the scanner. Reject aliases such as a .git suffix.
+    actual_owner, actual_name, _ = parse_and_validate_github_url(f"https://github.com/{slug}")
+    if (actual_owner, actual_name) != (owner, name) or name.lower().endswith(".git"):
+        raise ValueError("Invalid GitHub repository name.")
+    return slug
+
+
+def authorize_webhook_repository(payload: dict[str, Any]) -> str:
+    """Resolve a validated slug and enforce the server's exact repository allowlist."""
+    repo = payload.get("repository")
+    if not isinstance(repo, dict) or not isinstance(repo.get("owner"), dict):
+        raise ValueError("Missing webhook repository.")
+    slug = _webhook_slug(repo["owner"].get("login"), repo.get("name"))
+    configured = os.environ.get("ZEROVANT_ALLOWED_REPOS", "").strip()
+    if not configured:
+        raise WebhookRepositoryDenied("Webhook scan refused. Set ZEROVANT_ALLOWED_REPOS on the server.")
+    try:
+        allowed = {
+            _webhook_slug(*entry.strip().split("/", maxsplit=1)).lower()
+            for entry in configured.split(",") if entry.strip()
+        }
+    except (TypeError, ValueError):
+        raise WebhookRepositoryDenied(
+            "Webhook scan refused. ZEROVANT_ALLOWED_REPOS must contain comma-separated owner/name entries."
+        ) from None
+    if slug.lower() not in allowed:
+        raise WebhookRepositoryDenied("Webhook scan refused. Repository is not in ZEROVANT_ALLOWED_REPOS.")
+    return slug
+
+
 def process_webhook_event(
     event_type: str,
     payload: dict[str, Any],
     repository_storage: ScanRepository,
+    *,
+    slug: str,
 ) -> dict[str, Any]:
     if event_type not in ("push", "pull_request"):
         return {"status": "ignored"}
-    repo = payload.get("repository")
-    if not isinstance(repo, dict) or not isinstance(repo.get("owner"), dict):
-        raise ValueError("Missing webhook repository.")
-    slug = _repository_slug(repo["owner"].get("login"), repo.get("name"))
     if event_type == "push":
         if payload.get("deleted") is True:
             return {"status": "ignored"}
@@ -142,7 +178,6 @@ def process_webhook_event(
     if sha == "0" * 40:
         return {"status": "ignored"}
     url = f"https://github.com/{slug}"
-    parse_and_validate_github_url(url)
     scan_id = run_scan(
         source=url, source_type="github_repo", repo_name=slug, repo_url=url, ref=sha,
         commit_sha=sha, repository=repository_storage,
