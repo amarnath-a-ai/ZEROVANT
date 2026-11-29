@@ -70,7 +70,7 @@ def run_scan(
             target_name if target_name.startswith("http") else f"https://github.com/{target_name}"
         )
         client = GitHubClient()
-        workflow_tuples = client.fetch_workflows(target_name)
+        workflow_tuples = client.fetch_workflows(target_url, ref=ref)
         for fp, content in workflow_tuples:
             results = load_workflows(content, file_path=fp)
             for res in results:

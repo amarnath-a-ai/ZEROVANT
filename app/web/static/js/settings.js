@@ -39,28 +39,19 @@ async function init() {
 
   // GitHub Integration Testing
   const btnSaveGithub = document.getElementById('btn-save-github-token');
-  const githubInput = document.getElementById('settings-github-token');
   const statusEl = document.getElementById('github-connection-status');
 
   // Check current backend status
   checkGithubStatus();
 
-  if (btnSaveGithub && githubInput) {
+  if (btnSaveGithub) {
     btnSaveGithub.onclick = async () => {
-      const token = githubInput.value.trim();
-      if (!token) {
-        window.showToast('Please enter a GitHub Personal Access Token (PAT).', 'error');
-        return;
-      }
-
       btnSaveGithub.disabled = true;
       if (statusEl) statusEl.textContent = 'Verifying with GitHub REST API...';
 
       try {
         const res = await fetch('/api/integrations/github/connect', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: token }),
         });
 
         const data = await res.json();
@@ -71,7 +62,6 @@ async function init() {
             statusEl.textContent = `Connected as @${data.user.login} (${data.user.type})`;
             statusEl.style.color = 'var(--accent-primary)';
           }
-          githubInput.value = '';
           window.showToast(`GitHub integration verified for @${data.user.login}!`, 'success');
         } else {
           if (statusEl) {
@@ -110,8 +100,8 @@ async function checkGithubStatus() {
     const res = await fetch('/api/integrations/github/status');
     if (res.ok) {
       const data = await res.json();
-      if (data.authenticated) {
-        statusEl.textContent = `Connected as @${data.user.login}`;
+      if (data.configured) {
+        statusEl.textContent = 'Status: Configured on server';
         statusEl.style.color = 'var(--accent-primary)';
       } else {
         statusEl.textContent = 'Status: Unconfigured (Public API limits apply)';

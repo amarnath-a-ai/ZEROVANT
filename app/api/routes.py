@@ -1,5 +1,7 @@
 """Flask API route handlers."""
 
+import hashlib
+
 from flask import Blueprint, current_app, jsonify, request
 
 from app.api.limiter import limiter
@@ -14,8 +16,9 @@ from app.ingest.github_client import (
     GitHubSSRFError,
 )
 from app.integrations.github import (
+    WEBHOOK_MAX_BYTES,
+    WEBHOOK_SCAN_LOCK,
     get_active_token,
-    get_active_user,
     get_webhook_secret,
     list_repository_branches,
     list_user_repositories,
@@ -373,55 +376,36 @@ def compare_repo_scans(repo_id: str):
 
 @api_bp.route("/integrations/github/status", methods=["GET"])
 def github_integration_status():
-    """Check current GitHub authentication and token readiness status."""
-    token = get_active_token()
-    user = get_active_user()
-    return jsonify({
-        "configured": bool(token),
-        "authenticated": user is not None,
-        "user": user,
-    }), 200
+    """Report whether the operator supplied server-side configuration."""
+    return jsonify({"configured": bool(get_active_token()), "authenticated": False, "user": None})
 
 
 @api_bp.route("/integrations/github/connect", methods=["POST"])
 def github_connect_token():
-    """Verify and store a GitHub Personal Access Token or App installation token."""
-    if not request.is_json:
-        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Expected JSON payload."}}), 400
-
-    data = request.get_json(silent=True) or {}
-    token = data.get("token", "").strip()
-    if not token:
-        return jsonify({"error": {"code": "MISSING_TOKEN", "message": "Field 'token' is required."}}), 400
-
+    """Test the server-configured GitHub credential without accepting one over HTTP."""
+    if request.get_data():
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Send an empty request body."}}), 400
     try:
-        user_profile = verify_github_token(token)
-        return jsonify({
-            "status": "connected",
-            "user": user_profile,
-            "message": f"Successfully connected as @{user_profile['login']}.",
-        }), 200
-    except GitHubAuthError as exc:
-        return jsonify({"error": {"code": "AUTH_FAILED", "message": str(exc)}}), 401
-    except (GitHubRateLimitError, GitHubNetworkError, GitHubClientError) as exc:
-        return jsonify({"error": {"code": "UPSTREAM_ERROR", "message": str(exc)}}), 502
+        return jsonify({"status": "connected", "user": verify_github_token()})
+    except GitHubAuthError:
+        return jsonify({"error": {"code": "AUTH_FAILED", "message": "GitHub authentication unavailable."}}), 401
+    except GitHubClientError:
+        return jsonify({"error": {"code": "UPSTREAM_ERROR", "message": "GitHub request failed."}}), 502
 
 
 @api_bp.route("/integrations/github/repos", methods=["GET"])
 def github_list_repos():
     """List repositories accessible to the configured GitHub token."""
-    try:
-        limit = min(int(request.args.get("limit", 30)), 100)
-    except ValueError:
-        limit = 30
-
+    limit = request.args.get("limit", default=30, type=int)
+    if not 1 <= limit <= 100 or ("limit" in request.args and request.args.get("limit", type=int) is None):
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Limit must be between 1 and 100."}}), 400
     try:
         repos = list_user_repositories(limit=limit)
-        return jsonify({"repos": repos, "total": len(repos)}), 200
-    except GitHubAuthError as exc:
-        return jsonify({"error": {"code": "AUTH_REQUIRED", "message": str(exc)}}), 401
-    except Exception as exc:
-        return jsonify({"error": {"code": "UPSTREAM_ERROR", "message": str(exc)}}), 502
+        return jsonify({"repos": repos, "total": len(repos)})
+    except GitHubAuthError:
+        return jsonify({"error": {"code": "AUTH_REQUIRED", "message": "GitHub authentication unavailable."}}), 401
+    except GitHubClientError:
+        return jsonify({"error": {"code": "UPSTREAM_ERROR", "message": "GitHub request failed."}}), 502
 
 
 @api_bp.route("/integrations/github/repos/<owner>/<repo>/branches", methods=["GET"])
@@ -429,39 +413,54 @@ def github_repo_branches(owner: str, repo: str):
     """List git branches for a specific repository."""
     try:
         branches = list_repository_branches(owner=owner, repo=repo)
-        return jsonify({"owner": owner, "repo": repo, "branches": branches, "total": len(branches)}), 200
-    except GitHubSSRFError as exc:
-        return jsonify({"error": {"code": "INVALID_IDENTIFIER", "message": str(exc)}}), 400
-    except GitHubResourceNotFoundError as exc:
-        return jsonify({"error": {"code": "NOT_FOUND", "message": str(exc)}}), 404
-    except Exception as exc:
-        return jsonify({"error": {"code": "UPSTREAM_ERROR", "message": str(exc)}}), 502
+        return jsonify({"branches": branches, "total": len(branches)})
+    except GitHubSSRFError:
+        return jsonify({"error": {"code": "INVALID_IDENTIFIER", "message": "Invalid GitHub identifier."}}), 400
+    except GitHubResourceNotFoundError:
+        return jsonify({"error": {"code": "NOT_FOUND", "message": "GitHub repository not found."}}), 404
+    except GitHubClientError:
+        return jsonify({"error": {"code": "UPSTREAM_ERROR", "message": "GitHub request failed."}}), 502
 
 
 @api_bp.route("/integrations/github/webhook", methods=["POST"])
 def github_webhook_receiver():
-    """Receive and verify GitHub webhooks (X-Hub-Signature-256) for automated scans."""
-    signature = request.headers.get("X-Hub-Signature-256")
-    event_type = request.headers.get("X-GitHub-Event", "ping")
-
-    # Handle GitHub webhook ping verification
-    if event_type == "ping":
-        return jsonify({"status": "pong", "message": "ZEROVANT Webhook receiver active."}), 200
-
+    """Authenticate the exact body and claim it before doing scan work."""
+    request.max_content_length = min(request.max_content_length or WEBHOOK_MAX_BYTES, WEBHOOK_MAX_BYTES)
     secret = get_webhook_secret()
-    if secret:
-        if not signature or not verify_webhook_signature(request.get_data(), signature, secret):
-            return jsonify({"error": {"code": "INVALID_SIGNATURE", "message": "HMAC signature mismatch."}}), 401
+    if not secret:
+        return jsonify({"error": {"code": "WEBHOOK_DISABLED", "message": "Webhook is not configured."}}), 503
 
+    raw_body = request.get_data(cache=True)
+    signature = request.headers.get("X-Hub-Signature-256")
+    if not verify_webhook_signature(raw_body, signature, secret):
+        return jsonify({"error": {"code": "INVALID_SIGNATURE", "message": "HMAC signature mismatch."}}), 401
+
+    event_type = request.headers.get("X-GitHub-Event", "")
     payload = request.get_json(silent=True)
-    if not payload:
-        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Missing JSON webhook payload."}}), 400
+    if not isinstance(payload, dict):
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Expected a JSON object."}}), 400
+    if event_type == "ping":
+        return jsonify({"status": "pong"})
+    if event_type not in ("push", "pull_request"):
+        return jsonify({"status": "ignored"})
 
-    repo_mgr = get_repository()
+    if not WEBHOOK_SCAN_LOCK.acquire(blocking=False):
+        return jsonify({"error": {"code": "WEBHOOK_BUSY", "message": "Another webhook is processing."}}), 429
     try:
-        result = process_webhook_event(event_type=event_type, payload=payload, repository_storage=repo_mgr)
-        return jsonify(result), 200
-    except Exception as exc:
-        current_app.logger.error("Webhook processing error: %s", exc)
-        return jsonify({"error": {"code": "WEBHOOK_PROCESSING_FAILED", "message": str(exc)}}), 500
+        repo = get_repository()
+        digest = hashlib.sha256(raw_body).hexdigest()
+        result = repo.claim_webhook(digest)
+        if result == "duplicate":
+            return jsonify({"status": "duplicate"})
+        if result == "full":
+            return jsonify({"error": {"code": "WEBHOOK_CAPACITY", "message": "Webhook storage is full."}}), 503
+        return jsonify(process_webhook_event(event_type, payload, repo))
+    except ValueError:
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Invalid webhook metadata."}}), 400
+    except GitHubClientError:
+        return jsonify({"error": {"code": "UPSTREAM_ERROR", "message": "GitHub request failed."}}), 502
+    except StorageError:
+        return jsonify({"error": {"code": "WEBHOOK_PROCESSING_FAILED", "message": "Webhook scan failed."}}), 500
+    finally:
+        WEBHOOK_SCAN_LOCK.release()
 

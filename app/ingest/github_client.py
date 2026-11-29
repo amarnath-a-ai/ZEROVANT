@@ -1,20 +1,19 @@
 """Read-only GitHub REST API client for fetching workflow definitions."""
 
 import base64
-import logging
 import os
 import re
+import time
 from typing import Any
 from urllib.parse import unquote, urlparse
 
 import requests
 
-logger = logging.getLogger(__name__)
-
 # Strict identifier regex for GitHub owner and repository names
 GITHUB_IDENTIFIER_PATTERN = re.compile(r"^[a-zA-Z0-9_.-]+$")
 DEFAULT_MAX_FILE_SIZE = 1 * 1024 * 1024  # 1 MB
 DEFAULT_MAX_DIR_SIZE = 2 * 1024 * 1024   # 2 MB
+MAX_WORKFLOW_FILES = 50
 
 
 class GitHubClientError(Exception):
@@ -54,6 +53,21 @@ class GitHubNetworkError(GitHubClientError):
 class GitHubPayloadTooLargeError(GitHubClientError):
     """Raised when an API response exceeds allowed size limits."""
     pass
+
+
+def read_bounded_response(
+    response: requests.Response, limit: int = DEFAULT_MAX_DIR_SIZE, deadline: float | None = None,
+) -> bytes:
+    """Bound decompressed bytes and elapsed time while streaming an upstream response."""
+    deadline = deadline if deadline is not None else time.monotonic() + 15
+    body = bytearray()
+    for chunk in response.iter_content(chunk_size=8192):
+        if time.monotonic() > deadline:
+            raise GitHubNetworkError("GitHub response timed out.")
+        if len(body) + len(chunk) > limit:
+            raise GitHubPayloadTooLargeError("GitHub response exceeded size limit.")
+        body.extend(chunk)
+    return bytes(body)
 
 
 def parse_and_validate_github_url(repo_input: str) -> tuple[str, str, str | None]:
@@ -193,6 +207,8 @@ class GitHubClient:
     ):
         self._token = token or os.environ.get("GITHUB_TOKEN", "")
         self.base_url = base_url.rstrip("/")
+        if self.base_url != "https://api.github.com":
+            raise GitHubSSRFError("Forbidden GitHub API host.")
         self.timeout = timeout
         self.max_file_size = max_file_size
         self.session = session or requests.Session()
@@ -236,9 +252,8 @@ class GitHubClient:
         api_url = f"{self.base_url}/repos/{owner}/{repo}/contents/.github/workflows"
         params = {"ref": target_ref} if target_ref else {}
 
-        logger.info("Listing workflows for %s/%s (ref: %s)", owner, repo, target_ref)
-
-        resp = self._make_request(api_url, params=params)
+        deadline = time.monotonic() + 30
+        resp = self._make_request(api_url, params=params, deadline=deadline)
 
         if resp.status_code == 404:
             raise GitHubResourceNotFoundError(
@@ -249,8 +264,8 @@ class GitHubClient:
 
         try:
             items = resp.json()
-        except ValueError as exc:
-            raise GitHubClientError(f"Failed to parse GitHub API JSON response: {exc}") from exc
+        except ValueError:
+            raise GitHubClientError("Invalid GitHub workflow listing response.") from None
 
         if not isinstance(items, list):
             raise GitHubResourceNotFoundError(
@@ -258,74 +273,77 @@ class GitHubClient:
             )
 
         workflows: list[tuple[str, str]] = []
+        remaining = DEFAULT_MAX_DIR_SIZE
 
         for item in items:
             if not isinstance(item, dict):
                 continue
             name = item.get("name", "")
-            if not (name.endswith(".yml") or name.endswith(".yaml")):
+            if not isinstance(name, str) or "/" in name or "\\" in name or not name.endswith((".yml", ".yaml")):
                 continue
+            if len(workflows) >= MAX_WORKFLOW_FILES or remaining <= 0:
+                raise GitHubPayloadTooLargeError("GitHub workflow listing exceeds scan limits.")
 
             file_path = f".github/workflows/{name}"
 
             # If content is present directly in the API response (base64 encoded)
             if item.get("encoding") == "base64" and item.get("content"):
                 try:
-                    content_bytes = base64.b64decode(item["content"])
-                    if len(content_bytes) > self.max_file_size:
-                        raise GitHubPayloadTooLargeError(
-                            f"Workflow file '{name}' ({len(content_bytes)} bytes) exceeds size limit ({self.max_file_size} bytes)"
-                        )
-                    workflows.append((file_path, content_bytes.decode("utf-8", errors="replace")))
-                    continue
-                except Exception as b64_err:
-                    logger.debug("Failed base64 inline decode for %s: %s", name, b64_err)
+                    body = base64.b64decode(item["content"])
+                except (TypeError, ValueError):
+                    raise GitHubClientError("Invalid GitHub workflow content.") from None
+                if len(body) > min(remaining, self.max_file_size):
+                    raise GitHubPayloadTooLargeError("GitHub workflow exceeded size limit.")
+                remaining -= len(body)
+                workflows.append((file_path, body.decode("utf-8", errors="replace")))
+                continue
 
             # Fall back to download_url
             download_url = item.get("download_url")
             if download_url:
-                content = self._download_file_content(download_url, name)
-                workflows.append((file_path, content))
+                body = self._download_file_content(download_url, min(remaining, self.max_file_size), deadline)
+                remaining -= len(body)
+                workflows.append((file_path, body.decode("utf-8", errors="replace")))
 
         return workflows
 
-    def _make_request(self, url: str, params: dict[str, Any] | None = None) -> requests.Response:
+    def _make_request(self, url: str, params: dict[str, Any], deadline: float) -> requests.Response:
         """Execute HTTP GET request with timeout and error handling."""
         try:
-            return self.session.get(url, params=params, timeout=self.timeout)
-        except (requests.Timeout, requests.exceptions.Timeout) as exc:
-            raise GitHubNetworkError(f"GitHub API request timed out after {self.timeout}s: {exc}") from exc
-        except requests.RequestException as exc:
-            raise GitHubNetworkError(f"GitHub API network connection error: {exc}") from exc
+            resp = self.session.get(url, params=params, timeout=self.timeout, stream=True, allow_redirects=False)
+            try:
+                if 300 <= resp.status_code < 400:
+                    raise GitHubSSRFError("Redirect detected from GitHub API.")
+                if resp.status_code == 200:
+                    resp._content = read_bounded_response(resp, deadline=deadline)
+                return resp
+            finally:
+                resp.close()
+        except requests.Timeout:
+            raise GitHubNetworkError("GitHub API request timed out.") from None
+        except requests.RequestException:
+            raise GitHubNetworkError("GitHub API network connection error.") from None
 
-    def _download_file_content(self, download_url: str, filename: str) -> str:
+    def _download_file_content(self, download_url: str, limit: int, deadline: float) -> bytes:
         """Download raw file content with streaming size-limit enforcement and SSRF protection."""
         validate_download_url(download_url)
+        timeout = min(self.timeout, deadline - time.monotonic())
+        if timeout <= 0:
+            raise GitHubNetworkError("GitHub scan request timed out.")
         try:
             with self.session.get(
-                download_url, stream=True, timeout=self.timeout, allow_redirects=False
+                download_url, headers={"Authorization": None},
+                stream=True, timeout=timeout, allow_redirects=False,
             ) as resp:
                 if (resp.is_redirect is True) or (300 <= resp.status_code < 400):
-                    raise GitHubSSRFError(
-                        f"Redirect detected when downloading '{filename}' from {download_url} (HTTP {resp.status_code}). Redirects are forbidden."
-                    )
+                    raise GitHubSSRFError("Redirect detected from GitHub workflow download.")
                 self._check_response_status(resp)
 
-                content_chunks = []
-                total_bytes = 0
-                for chunk in resp.iter_content(chunk_size=8192):
-                    total_bytes += len(chunk)
-                    if total_bytes > self.max_file_size:
-                        raise GitHubPayloadTooLargeError(
-                            f"Workflow file '{filename}' exceeded size limit of {self.max_file_size} bytes"
-                        )
-                    content_chunks.append(chunk)
-
-                return b"".join(content_chunks).decode("utf-8", errors="replace")
-        except (requests.Timeout, requests.exceptions.Timeout) as exc:
-            raise GitHubNetworkError(f"Download timed out for '{filename}': {exc}") from exc
-        except requests.RequestException as exc:
-            raise GitHubNetworkError(f"Download failed for '{filename}': {exc}") from exc
+                return read_bounded_response(resp, limit, deadline)
+        except requests.Timeout:
+            raise GitHubNetworkError("GitHub workflow download timed out.") from None
+        except requests.RequestException:
+            raise GitHubNetworkError("GitHub workflow download failed.") from None
 
     def _check_response_status(self, resp: requests.Response) -> None:
         """Check HTTP status codes and raise specific structured exceptions."""
@@ -341,5 +359,5 @@ class GitHubClient:
 
         if resp.status_code >= 400:
             raise GitHubClientError(
-                f"GitHub API returned error status {resp.status_code}: {resp.text[:200]}"
+                f"GitHub API returned error status {resp.status_code}."
             )

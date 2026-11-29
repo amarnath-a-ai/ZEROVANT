@@ -60,6 +60,28 @@ class ScanRepository:
         if self._conn is None:
             conn.close()
 
+    def claim_webhook(self, digest: str) -> str:
+        """Atomically claim a verified body while capping receipt storage."""
+        conn = self._connect()
+        try:
+            with transaction(conn):
+                claim = conn.execute(
+                    """
+                    INSERT OR IGNORE INTO webhook_receipts (digest)
+                    SELECT ? WHERE (SELECT COUNT(*) FROM webhook_receipts) < 10000
+                    """,
+                    (digest,),
+                )
+                if claim.rowcount:
+                    return "claimed"
+                if conn.execute(
+                    "SELECT 1 FROM webhook_receipts WHERE digest = ?", (digest,),
+                ).fetchone():
+                    return "duplicate"
+                return "full"
+        finally:
+            self._close_if_ephemeral(conn)
+
     def get_or_create_repo(self, name: str, url: str | None = None) -> str:
         """Retrieve existing repository ID by name, or insert and return a new one."""
         conn = self._connect()

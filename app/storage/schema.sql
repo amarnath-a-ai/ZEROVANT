@@ -89,3 +89,6 @@ CREATE INDEX IF NOT EXISTS idx_findings_rule ON findings(rule_id);
 CREATE INDEX IF NOT EXISTS idx_chains_scan ON chains(scan_id);
 CREATE INDEX IF NOT EXISTS idx_explanations_scan ON explanations(scan_id);
 CREATE INDEX IF NOT EXISTS idx_explanations_finding ON explanations(finding_id);
+CREATE TABLE IF NOT EXISTS webhook_receipts (
+    digest TEXT PRIMARY KEY
+);

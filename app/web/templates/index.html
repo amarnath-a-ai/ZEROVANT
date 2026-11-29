@@ -917,13 +917,12 @@ steps:
                 </div>
               </div>
               <div class="input-group">
-                <label class="input-label" for="settings-github-token">Personal Access Token (PAT)</label>
-                <input type="password" id="settings-github-token" class="input-field" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
-                <span style="font-size: 0.78rem; color: var(--text-muted);">Stored securely server-side; used to authenticate repository access and branch discovery.</span>
+                <span class="input-label">Personal Access Token (PAT)</span>
+                <span style="font-size: 0.78rem; color: var(--text-muted);">Set GITHUB_TOKEN in the server environment.</span>
               </div>
               <div class="flex justify-between items-center mt-4">
                 <span id="github-connection-status" class="mono text-xs text-muted">Status: Unconfigured</span>
-                <button id="btn-save-github-token" class="btn btn-primary btn-sm">Save &amp; Test Connection</button>
+                <button id="btn-save-github-token" class="btn btn-primary btn-sm">Test Connection</button>
               </div>
             </div>
 
