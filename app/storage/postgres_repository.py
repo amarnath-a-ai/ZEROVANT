@@ -7,7 +7,7 @@ from app.storage.errors import DatabaseIntegrityError, StorageError
 from app.storage.postgres import WorkspacePrincipal, workspace_transaction
 from app.storage.repository import ScanRepository
 
-INTERNAL_COLUMNS = {"workspace_id", "sort_order"}
+INTERNAL_COLUMNS = {"workspace_id", "sort_order", "installation_id"}
 
 
 def _legacy_record(row):
@@ -39,12 +39,14 @@ class _ScopedConnection:
         # ScanRepository supplies constant SQL. Values stay bound by the psycopg driver.
         try:
             return _Result(self._connection.exec_driver_sql(statement.replace("?", "%s"), tuple(values)))
-        except IntegrityError as exc:
-            self.__exit__(type(exc), exc, exc.__traceback__)
-            raise DatabaseIntegrityError("A scan record violated a database constraint.") from None
-        except SQLAlchemyError as exc:
-            self.__exit__(type(exc), exc, exc.__traceback__)
-            raise StorageError("A PostgreSQL scan query failed.") from None
+        except IntegrityError:
+            error = DatabaseIntegrityError("A scan record violated a database constraint.")
+            self.__exit__(type(error), error, None)
+            raise error from None
+        except SQLAlchemyError:
+            error = StorageError("A PostgreSQL scan query failed.")
+            self.__exit__(type(error), error, None)
+            raise error from None
 
     def __enter__(self):
         return self

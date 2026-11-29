@@ -4,12 +4,14 @@
 
 import os
 import sqlite3
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from uuid import uuid4
 
 import pytest
 
+from app import create_app
 from app.pipeline import run_scan
 from app.storage.db import get_db_connection
 from app.storage.errors import RecordNotFoundError, StorageError
@@ -27,14 +29,18 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
+from app.storage.monitors import MonitorResult
 from app.storage.postgres import (
     WorkspaceAccessError,
     WorkspacePrincipal,
     create_postgres_engine,
     workspace_transaction,
 )
+from app.storage.postgres_admin import main as account_admin
+from app.storage.postgres_hosted import VerifiedIdentity
 from app.storage.postgres_import import import_scan_database, main
 from app.storage.postgres_repository import PostgresScanRepository
+from app.web.hosted import COOKIE
 
 WORKFLOW = """name: Import fixture
 on: push
@@ -45,6 +51,8 @@ jobs:
     steps:
       - run: echo test
 """
+ORIGIN = "https://phase-three.test"
+PASSWORD = "local test passphrase only"
 
 
 @pytest.fixture(scope="module")
@@ -66,6 +74,7 @@ def databases():
         command.downgrade(config, "base")
         with operator.connect() as conn:
             assert conn.execute(text("SELECT to_regnamespace('zerovant')")).scalar_one() is None
+        command.upgrade(config, "head")
         command.upgrade(config, "head")
         yield operator, runtime
     finally:
@@ -100,6 +109,222 @@ def actors(databases):
                 {"workspace_id": actor.workspace_id, "user_id": actor.user_id, "role": role},
             )
     return primary, other, viewer
+
+
+@pytest.fixture
+def hosted_postgres(databases, tmp_path, monkeypatch):
+    operator, _ = databases
+    config = {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": ORIGIN, "HOSTED_STORAGE": "postgresql",
+        "HOSTED_DATABASE_URL": os.environ["ZEROVANT_TEST_POSTGRES_RUNTIME_URL"],
+        "HOSTED_DATA_DIR": str(tmp_path / "no-fallback"),
+    }
+    app = create_app("testing", config)
+    from app.api.limiter import limiter
+
+    limiter.reset()
+    names = []
+    try:
+        yield app, config, names
+    finally:
+        app.extensions["hosted_accounts"].engine.dispose()
+        with operator.begin() as conn:
+            for name in names:
+                ids = conn.execute(text("""
+                    SELECT user_id, workspace_id FROM zerovant.hosted_logins WHERE username = :name
+                """), {"name": name}).mappings().one()
+                conn.execute(text("DELETE FROM zerovant.workspaces WHERE id = :id"), {"id": ids["workspace_id"]})
+                conn.execute(text("DELETE FROM zerovant.users WHERE id = :id"), {"id": ids["user_id"]})
+
+
+def _hosted_login(app, names):
+    username = "test-" + uuid4().hex
+    result = CliRunner().invoke(account_admin, ["add", username], input=f"{PASSWORD}\n{PASSWORD}\n")
+    assert result.exit_code == 0, result.output
+    names.append(username)
+    client = app.test_client()
+    assert _post(client, "/login", data={"username": username, "password": PASSWORD}).status_code == 303
+    principal = app.extensions["hosted_accounts"].account_for_session(
+        client.get_cookie(COOKIE, domain="phase-three.test").value,
+    )
+    assert principal is not None
+    return client, principal
+
+
+def _post(client, path, **kwargs):
+    return client.post(path, base_url=ORIGIN, headers={"Origin": ORIGIN}, **kwargs)
+
+
+def test_migration_round_trip_keeps_existing_scan_records(databases, actors):
+    _, runtime = databases
+    primary, _, _ = actors
+    repo = PostgresScanRepository(runtime, primary)
+    scan_id = run_scan(WORKFLOW, "pasted_yaml", repository=repo)
+    before = repo.get_scan(scan_id)
+    config = Config("alembic.ini")
+    command.downgrade(config, "20261130_02")
+    try:
+        with runtime.begin() as conn:
+            conn.execute(text("""
+                SELECT set_config('zerovant.workspace_id', :workspace, true),
+                       set_config('zerovant.user_id', :actor, true)
+            """), {"workspace": str(primary.workspace_id), "actor": str(primary.user_id)})
+            assert conn.execute(text("SELECT id FROM zerovant.scans")).scalar_one() == scan_id
+    finally:
+        command.upgrade(config, "head")
+    assert repo.get_scan(scan_id) == before
+
+
+def test_hosted_routes_guest_and_tenant_boundaries(hosted_postgres, monkeypatch):
+    app, config, names = hosted_postgres
+    first, principal = _hosted_login(app, names)
+    second, _ = _hosted_login(app, names)
+    guest = app.test_client()
+    assert guest.get("/ready", base_url=ORIGIN).status_code == 200
+    assert guest.get("/api/repos", base_url=ORIGIN).status_code == 401
+    assert _post(guest, "/api/scan", json={"yaml": WORKFLOW}).status_code == 401
+    result = _post(first, "/api/scan", json={"yaml": WORKFLOW})
+    assert result.status_code == 201, result.json
+    scan_id = result.json["scan_id"]
+    repo = first.get("/api/repos", base_url=ORIGIN).json["repos"][0]
+    for path in (f"/api/scans/{scan_id}", f"/api/repos/{repo['id']}/history",
+                 f"/api/repos/{repo['id']}/compare?a={scan_id}&b={scan_id}"):
+        assert second.get(path, base_url=ORIGIN, headers={"X-Workspace-ID": str(principal.workspace_id)}).status_code == 404
+        assert guest.get(path, base_url=ORIGIN).status_code == 401
+    assert first.get(f"/api/scans/{scan_id}", base_url=ORIGIN).json["findings"][0]["explanation"]["how"]
+    assert first.get("/api/stats", base_url=ORIGIN).status_code == 200
+    assert second.get("/api/repos", base_url=ORIGIN).json["repos"] == []
+    guest_result = _post(guest, "/api/guest/scan", json={"yaml": WORKFLOW})
+    assert guest_result.status_code == 200, guest_result.json
+    assert guest_result.headers["Cache-Control"] == "no-store"
+    assert first.get(f"/api/scans/{guest_result.json['scan']['id']}", base_url=ORIGIN).status_code == 404
+    monkeypatch.setattr("app.ingest.github_client.GitHubClient.fetch_workflows", lambda *_, **__: [("ci.yml", WORKFLOW)])
+    public = _post(guest, "/api/guest/scan", json={"repo_url": "https://github.com/example/public"})
+    assert public.status_code == 200 and public.json["scan"]["finding_count"] == 1
+    assert guest.get(f"/api/scans/{public.json['scan']['id']}", base_url=ORIGIN).status_code == 401
+    assert _post(second, "/api/scan", json={"yaml": WORKFLOW, "workspace_id": str(principal.workspace_id)}).status_code == 400
+    assert second.get("/api/repos", base_url=ORIGIN).json["repos"] == []
+    assert not os.path.exists(config["HOSTED_DATA_DIR"])
+
+    restarted = create_app("testing", config)
+    try:
+        client = restarted.test_client()
+        client.set_cookie(COOKIE, first.get_cookie(COOKIE, domain="phase-three.test").value, domain="phase-three.test")
+        assert client.get(f"/api/scans/{scan_id}", base_url=ORIGIN).status_code == 200
+        client.set_cookie(COOKIE, str(principal.user_id).replace("-", "") + "a" * 11, domain="phase-three.test")
+        assert client.get(f"/api/scans/{scan_id}", base_url=ORIGIN).status_code == 401
+    finally:
+        restarted.extensions["hosted_accounts"].engine.dispose()
+
+
+def test_viewer_authorization_and_external_identity(hosted_postgres, databases):
+    app, _, names = hosted_postgres
+    client, principal = _hosted_login(app, names)
+    operator, runtime = databases
+    issuer = "https://identity.example"
+    subject = "provider's-subject"
+    accounts = app.extensions["hosted_accounts"]
+    with operator.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO zerovant.external_identities (issuer, subject, user_id, workspace_id)
+            VALUES (:issuer, :subject, :user, :workspace)
+        """), {"issuer": issuer, "subject": subject, "user": principal.user_id, "workspace": principal.workspace_id})
+        conn.execute(text("UPDATE zerovant.memberships SET role='viewer' WHERE user_id=:id"), {"id": principal.user_id})
+    assert accounts.resolve_identity(VerifiedIdentity(issuer, subject)) == principal
+    assert accounts.resolve_identity(VerifiedIdentity(issuer, "unregistered 'quoted' subject")) is None
+    assert accounts.resolve_identity(VerifiedIdentity(issuer + "/other", subject)) is None
+    assert client.get("/api/repos", base_url=ORIGIN).status_code == 200
+    assert _post(client, "/api/scan", json={"yaml": WORKFLOW}).status_code == 403
+    assert _post(client, "/api/monitors", json={"repo_url": "https://github.com/owner/repo"}).status_code == 403
+    with runtime.connect() as conn:
+        with pytest.raises(DBAPIError):
+            conn.execute(text("SELECT digest FROM zerovant.hosted_sessions"))
+    result = CliRunner().invoke(account_admin, ["disable", names[-1]])
+    assert result.exit_code == 0, result.output
+    assert accounts.resolve_identity(VerifiedIdentity(issuer, subject)) is None
+    assert client.get("/api/repos", base_url=ORIGIN).status_code == 401
+    with pytest.raises(WorkspaceAccessError), workspace_transaction(runtime, principal):
+        pytest.fail("Disabled principal retained storage access.")
+
+
+def test_concurrent_workspace_quotas_are_atomic(hosted_postgres, monkeypatch):
+    app, _, names = hosted_postgres
+    _, principal = _hosted_login(app, names)
+    accounts = app.extensions["hosted_accounts"]
+    fixed_time = int(time.time())
+    monkeypatch.setattr("app.storage.postgres_hosted.time.time", lambda: fixed_time)
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        results = list(executor.map(lambda _: accounts.admit_scan(principal), range(6)))
+    assert sum(allowed for allowed, _ in results) == 3
+    assert all(1 <= delay <= 60 for accepted, delay in results if not accepted)
+    with workspace_transaction(accounts.engine, principal) as conn:
+        assert conn.execute(text("SELECT used FROM zerovant.usage_quotas ORDER BY bucket")).scalars().all() == [3, 3]
+        assert conn.execute(text("SELECT count(*) FROM zerovant.audit_events")).scalar_one() == 3
+
+
+def test_worker_leases_and_cross_tenant_completion(hosted_postgres, monkeypatch):
+    from app.monitoring import run_due_monitors
+
+    app, _, names = hosted_postgres
+    first, principal = _hosted_login(app, names)
+    second, other = _hosted_login(app, names)
+    path = "/api/monitors"
+    monitor = _post(first, path, json={"repo_url": "https://github.com/example/public"})
+    assert monitor.status_code == 201, monitor.json
+    monitor_id = monitor.json["id"]
+    assert second.get(path, base_url=ORIGIN).json == {"monitors": []}
+    assert second.patch(f"{path}/{monitor_id}", base_url=ORIGIN, headers={"Origin": ORIGIN},
+                        json={"enabled": False}).status_code == 404
+    assert second.delete(f"{path}/{monitor_id}", base_url=ORIGIN, headers={"Origin": ORIGIN}).status_code == 404
+    now = int(time.time())
+    store = app.extensions["hosted_monitors"]
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        claims = [claim for claim in executor.map(store.claim, [now] * 4) if claim]
+    assert len(claims) == 1
+    claim = claims[0]
+    assert claim.account_id == principal
+    forged = type(claim)(claim.id, other, claim.repository, claim.interval_hours, claim.commit_sha, claim.lease_id)
+    assert not store.finish(forged, MonitorResult("unchanged"), now)
+    assert store.finish(claim, MonitorResult("unchanged"), now)
+    assert not store.finish(claim, MonitorResult("unchanged"), now)
+    assert store.accept_push("a" * 64, "example/public", now + 901) == "accepted"
+    assert store.accept_push("a" * 64, "example/public", now + 901) == "duplicate"
+    assert store.accept_tick(now, now) == "accepted"
+    assert store.accept_tick(now, now) == "duplicate"
+    monkeypatch.setattr("app.storage.postgres_monitors.time.time", lambda: now + 901)
+    monkeypatch.setattr("app.ingest.github_client.GitHubClient.fetch_default_branch_commit", lambda *_: "a" * 40)
+    monkeypatch.setattr("app.ingest.github_client.GitHubClient.fetch_workflows", lambda *_, **__: [("ci.yml", WORKFLOW)])
+    result = run_due_monitors(app.extensions["hosted_accounts"], store, limit=1)
+    assert result == {"scanned": 1}
+    scan_id = first.get(path, base_url=ORIGIN).json["monitors"][0]["scan_id"]
+    assert first.get(f"/api/scans/{scan_id}", base_url=ORIGIN).status_code == 200
+    assert second.get(f"/api/scans/{scan_id}", base_url=ORIGIN).status_code == 404
+    assert first.delete(f"{path}/{monitor_id}", base_url=ORIGIN, headers={"Origin": ORIGIN}).status_code == 204
+
+
+def test_postgres_startup_and_readiness_fail_closed(hosted_postgres, databases):
+    app, config, _ = hosted_postgres
+    operator, _ = databases
+    credential = "test-only-hidden-credential"
+    dead = make_url(config["HOSTED_DATABASE_URL"]).set(port=1, password=credential).render_as_string(hide_password=False)
+    with pytest.raises(RuntimeError, match="startup failed") as error:
+        create_app("testing", config | {"HOSTED_DATABASE_URL": dead})
+    assert credential not in str(error.value)
+    with pytest.raises(RuntimeError, match="startup failed"):
+        create_app("testing", config | {"HOSTED_DATABASE_URL": os.environ["ZEROVANT_TEST_POSTGRES_URL"]})
+    remote_url = make_url(config["HOSTED_DATABASE_URL"]).set(host="database.example.test")
+    with pytest.raises(RuntimeError, match="TLS"):
+        create_app("testing", config | {"HOSTED_DATABASE_URL": remote_url.render_as_string(hide_password=False)})
+    with operator.begin() as conn:
+        conn.execute(text("REVOKE EXECUTE ON FUNCTION zerovant.session_workspace(text,bigint) FROM zerovant_runtime"))
+    try:
+        client = app.test_client()
+        assert client.get("/health", base_url=ORIGIN).status_code == 200
+        assert client.get("/ready", base_url=ORIGIN).json == {"status": "unavailable"}
+        assert client.get("/ready", base_url=ORIGIN).status_code == 503
+    finally:
+        with operator.begin() as conn:
+            conn.execute(text("GRANT EXECUTE ON FUNCTION zerovant.session_workspace(text,bigint) TO zerovant_runtime"))
 
 
 def test_role_gate_and_missing_membership(databases, actors):

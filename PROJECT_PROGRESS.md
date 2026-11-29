@@ -17,8 +17,8 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | --- | --- | --- |
 | 0. Permanent instructions | Complete | [AGENTS.md](AGENTS.md) records the roadmap, preservation requirements and zero-expenditure limits. |
 | 1. Existing project audit | Verified and refreshed | [Current architecture](docs/CURRENT_ARCHITECTURE.md), [readiness](docs/PRODUCTION_READINESS.md) and [test report](docs/TEST_REPORT.md). The refresh fixed successful-looking results from empty or invalid scan sources. |
-| 2. Zero-cost architecture | Refreshed and verified locally | [Architecture and recovery](docs/ZERO_COST_ARCHITECTURE.md) compares provider limits and specifies guest and authenticated paths, monitoring, remediation and deployment boundaries. Gunicorn, TLS readiness, SQLite volume persistence and the existing PostgreSQL scan adapter were exercised. Hosted startup rejects a database URL it cannot use. |
-| 3. PostgreSQL and private user records | Scan persistence verified locally | [Migration and isolation](docs/POSTGRESQL_MIGRATION.md) covers workspace-scoped scan records, enforced RLS, atomic SQLite import and the standard scanner writing directly to PostgreSQL behind verified membership. Hosted Flask and worker integration and the control-plane domain model remain pending. |
+| 2. Zero-cost architecture | Refreshed and verified locally | [Architecture and recovery](docs/ZERO_COST_ARCHITECTURE.md) compares provider limits and defines guest, authenticated, monitoring and deployment paths. |
+| 3. PostgreSQL and private user records | Implemented and tested locally | Hosted Flask uses PostgreSQL for accounts, tenant-scoped API queries, scans and monitoring. [Database design](docs/DATABASE_ARCHITECTURE.md) · [Isolation](docs/TENANT_ISOLATION.md) · [Migration](docs/DATABASE_MIGRATION.md) |
 | 4–10. Local implementation and security work | Pending | Follow each roadmap phase after Phase 3. Reuse the features already delivered below. |
 | 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
 
@@ -34,7 +34,7 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 ## Decisions
 
 - The existing `local` mode keeps its database, CLI, local files where explicitly configured, PAT and signed webhook. It remains on loopback by default.
-- `hosted` is an explicit mode. It requires an HTTPS origin and a separate private SQLite directory. Each account owns one workspace. Operator provisioning avoids dependence on an email provider or public sign-up.
+- `hosted` requires an HTTPS origin. Its independent SQLite setup uses a private data directory. The PostgreSQL setup requires a restricted runtime connection and current migrations. The operator provisions a personal workspace, and persistent identity references can map a verified provider subject to a membership.
 - Hosted mode begins with public repository ingestion and pasted YAML. It blocks the local filesystem, process-wide GitHub credentials and the legacy shared webhook. Host authentication and existing data safety checks apply independently.
 - Findings and remediation remain static suggestions. Scans never run repository code or require a paid inference service.
 - The owner's maximum authorised cost is zero. No paid plans, optional overages, payment details, paid CI execution or domain purchases.
@@ -79,13 +79,21 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 
 - The Windows suite reported `352 passed, 1 skipped in 56.17s`. The skip is the PostgreSQL module when the disposable database URLs are absent. Ruff passed and the workflow self-audit remained `0.0/100`.
 - The separate Linux integration suite ran against disposable PostgreSQL 17.12 and reported `5 passed in 1.07s`. It exercised Alembic upgrade, downgrade and upgrade, legitimate and denied membership, database-enforced cross-tenant access denial, viewer write denial, concurrent writes, and atomic SQLite import of existing scan IDs and fingerprints.
-- Regular Flask and CLI scans still use SQLite. A hosted PostgreSQL runtime, cloud database activation and live OAuth or App integration have not been verified.
+- At this checkpoint, regular Flask and CLI scans used SQLite. Hosted PostgreSQL, cloud database activation and live OAuth or App integration remained pending.
 
 ## Roadmap Phase 3 scan persistence verification
 
 - The full Windows suite reported `352 passed, 1 skipped in 56.48s`. Ruff passed and the self-audit stayed `0.0/100`. The Windows run intentionally excluded the optional database-dependent module, which ran separately below.
 - The local PostgreSQL 17.12 integration suite reported `7 passed in 1.29s`. It exercised two real scanner writes, the existing findings and comparison contract, paginated history, cross-account denial and concurrent creation of the same repository.
-- The PostgreSQL adapter is exercised through the real `run_scan` pipeline. The hosted Flask and worker configurations still use SQLite while their PostgreSQL control-plane state and limits are being developed.
+- This checkpoint exercised the PostgreSQL adapter through the real `run_scan` pipeline. Hosted PostgreSQL control-plane integration followed in the work below.
+
+## Roadmap Phase 3 hosted integration
+
+- Added a control-plane revision on top of the existing scan schema. It keeps scan records and IDs through upgrade and supports a clean, repeatable migration. The restricted web and worker runtime uses the same PostgreSQL repository and bounded pool.
+- Server-side session resolution selects the workspace. The application checks active membership and PostgreSQL enforces row-level policies. Transactional quotas, audit entries and a leased monitor schedule protect writes. The hosted guest endpoint supports public GitHub and pasted YAML with no retained records.
+- Before edits, the full suite reported `362 passed, 1 skipped in 53.78s`. After the changes, it reported `363 passed, 1 skipped in 53.99s`, including 14 Chromium tests. The PostgreSQL module ran separately against disposable PostgreSQL 17.12 and reported `13 passed in 6.53s`. Ruff passed, Compose config validated, and the workflow self-audit returned `0.0/100`.
+- Podman ran the Dockerfile image as UID 10001 in both modes. The local image retained one SQLite scan across restart. Hosted PostgreSQL gave HTTP 200 readiness over verified local TLS, migrated with a non-superuser schema owner, and retained an authenticated session and identical scan across restart.
+- The hosted application supports operator-managed test accounts and can resolve a provider-verified issuer and subject. OAuth, GitHub App enrollment, private hosted repository scans, automated remediation PRs, cloud provisioning and public deployment remain deferred.
 
 ## Deferred external verification
 

@@ -60,6 +60,11 @@ class ScanRepository:
             return self._conn
         return get_db_connection(self.db_path, hosted_workspace=self._hosted_workspace)
 
+    def close(self) -> None:
+        """Release the held connection used by an in-memory repository."""
+        if self._conn is not None:
+            self._conn.close()
+
     def _close_if_ephemeral(self, conn: sqlite3.Connection) -> None:
         """Close connection if it was opened ephemerally."""
         if self._conn is None:

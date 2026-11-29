@@ -1,6 +1,7 @@
 """Flask API route handlers."""
 
 import hashlib
+from contextlib import closing
 
 from flask import Blueprint, current_app, g, jsonify, request
 
@@ -39,8 +40,7 @@ def get_repository() -> ScanRepository:
     """Retrieve or initialize the ScanRepository instance tied to current_app."""
     if current_app.config["ZEROVANT_MODE"] == "hosted":
         if "scan_repository" not in g:
-            path = current_app.extensions["hosted_accounts"].workspace_path(g.account_id)
-            g.scan_repository = ScanRepository(path, hosted_workspace=True)
+            g.scan_repository = current_app.extensions["hosted_accounts"].repository_for(g.account_id)
         return g.scan_repository
     if "repository" not in current_app.extensions:
         db_path = current_app.config.get("DATABASE_PATH")
@@ -155,6 +155,20 @@ def get_stats():
 @api_bp.route("/scan", methods=["POST"])
 def trigger_scan():
     """Trigger a static audit scan (synchronous execution)."""
+    return _submit_scan()
+
+
+@api_bp.post("/guest/scan")
+def guest_scan():
+    """Return a one-time result without making it available through history APIs."""
+    if current_app.config["ZEROVANT_MODE"] != "hosted":
+        return jsonify({"error": {"code": "NOT_FOUND", "message": "Guest scanning requires hosted mode."}}), 404
+    request.max_content_length = 160 * 1024
+    with closing(ScanRepository(":memory:", hosted_workspace=True)) as repository:
+        return _submit_scan(guest_repository=repository)
+
+
+def _submit_scan(*, guest_repository=None):
     if not request.is_json:
         return jsonify({
             "error": {
@@ -172,11 +186,15 @@ def trigger_scan():
             }
         }), 400
 
+    if current_app.config["ZEROVANT_MODE"] == "hosted" and isinstance(data, dict):
+        if data.keys() - {"repo_url", "yaml", "ref", "local_path"}:
+            return jsonify({"error": {"code": "BAD_REQUEST", "message": "Unexpected scan field."}}), 400
+
     try:
         validated = validate_scan_request(
             data,
             allow_local_path=current_app.config.get("ALLOW_LOCAL_PATH", False),
-            max_yaml_size=current_app.config.get("MAX_YAML_SIZE", 1_048_576),
+            max_yaml_size=128 * 1024 if guest_repository else current_app.config["MAX_YAML_SIZE"],
             local_scan_root=current_app.config.get("LOCAL_SCAN_ROOT"),
         )
     except ValidationError as ve:
@@ -193,9 +211,11 @@ def trigger_scan():
             source_type=validated["source_type"],
             repo_url=validated.get("repo_url"),
             ref=validated.get("ref"),
-            repository=get_repository(),
+            repository=guest_repository or get_repository(),
             github_client=github_client,
         )
+        if guest_repository:
+            return jsonify({"status": "completed", "scan": guest_repository.get_scan(scan_id)}), 200
         return jsonify({
             "scan_id": scan_id,
             "status": "completed",
@@ -223,6 +243,8 @@ def trigger_scan():
             "error": {"code": "STORAGE_CAPACITY", "message": "The storage limit was reached. Contact the operator."},
         }), 507
     except StorageError:
+        if current_app.extensions.get("hosted_readiness"):
+            raise
         current_app.logger.error("Storage error during scan.")
         return jsonify({
             "error": {

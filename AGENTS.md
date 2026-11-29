@@ -24,8 +24,8 @@ Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/
 
 ## Current state (update this section at the end of each phase)
 - The roadmap Phase 1 audit refresh verified the current scan input paths and rejects empty or partially invalid workflows before creating scan history.
-- Roadmap Phase 3 has verified PostgreSQL migrations, import, tenant RLS and live scanner persistence in local tests. Flask and scheduled workers still use SQLite. See `PROJECT_PROGRESS.md` for the remaining control-plane and runtime work.
-- Roadmap Phase 2 refreshed the zero-cost provider comparison, documented the target service boundaries, and verified local Gunicorn/TLS, container persistence, and existing PostgreSQL scan support. Hosted startup rejects a PostgreSQL URL until the web runtime supports it. Public hosting and cloud provisioning remain deferred.
+- Roadmap Phase 3 integrates hosted Flask and scheduled monitoring with PostgreSQL, using server-resolved active workspaces, forced RLS, durable quotas and signed scheduling. SQLite remains available for standalone and local hosted use. Hosted guest scans retain no history. Live OAuth, GitHub App access and public deployment remain deferred.
+- Roadmap Phase 2 refreshed the zero-cost provider comparison, documented the target service boundaries, and verified local Gunicorn/TLS and container persistence. Public hosting and cloud provisioning remain deferred.
 - Roadmap Phase 1 completed the architecture and readiness audit, with a real SQLite restart regression and 346 passing tests. Public hosting remains deferred.
 - Platform upgrade phase 3 added independent signed HTTPS endpoints for public push notices and bounded monitor ticks. Hosted private repository access remains disabled.
 - Original ZEROVANT code is MIT-licensed with the owner's approval. Preserve the separately licensed assets and attributions in `THIRD_PARTY_NOTICES.md`.

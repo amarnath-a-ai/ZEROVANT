@@ -5,8 +5,12 @@ import uuid
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from app.storage.db import get_db_connection
+
+if TYPE_CHECKING:
+    from app.storage.postgres import WorkspacePrincipal
 
 MAX_MONITORS = 5
 LEASE_SECONDS = 300
@@ -53,7 +57,7 @@ commit_sha, repo_id, scan_id, prior_scan_id
 @dataclass(frozen=True)
 class MonitorClaim:
     id: str
-    account_id: str
+    account_id: "str | WorkspacePrincipal"
     repository: str
     interval_hours: int
     commit_sha: str | None

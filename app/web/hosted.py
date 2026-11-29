@@ -2,6 +2,7 @@
 
 import os
 import re
+from functools import partial
 from pathlib import Path
 from threading import BoundedSemaphore
 from urllib.parse import urlsplit
@@ -34,6 +35,7 @@ COOKIE = "__Host-zerovant_session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PUBLIC_ENDPOINTS = {"static", "health", "ready", "api.health_check"}
 SIGNED_ENDPOINTS = {"automation_api.github_push", "automation_api.worker_tick"}
+GUEST_SCAN_ENDPOINT = "api.guest_scan"
 LOCAL_GITHUB_ENDPOINTS = {
     "api.github_integration_status", "api.github_connect_token", "api.github_list_repos",
     "api.github_repo_branches", "api.github_webhook_receiver",
@@ -46,7 +48,7 @@ def _error(status: int, code: str, message: str):
     return jsonify({"error": {"code": code, "message": message}}), status
 
 
-def _account_store() -> AccountStore:
+def _account_store():
     return current_app.extensions["hosted_accounts"]
 
 
@@ -164,11 +166,58 @@ def register_hosted(app: Flask) -> None:
     """Fail closed when hosted mode cannot safely serve isolated workspaces."""
     origin = app.config["PUBLIC_ORIGIN"]
     hostname = _parse_origin(origin)
+    if app.config["HOSTED_GITHUB_EGRESS"] not in HOSTED_GITHUB_PROXIES:
+        raise RuntimeError("ZEROVANT_GITHUB_EGRESS must be direct or pythonanywhere.")
+    app.config.update(DEBUG=False, TRUSTED_HOSTS=[hostname], ALLOW_LOCAL_PATH=False, RATELIMIT_ENABLED=True)
+    storage = app.config["HOSTED_STORAGE"]
+    database_url = app.config.pop("HOSTED_DATABASE_URL")
+    if storage not in {"", "sqlite", "postgresql"}:
+        raise RuntimeError("ZEROVANT_HOSTED_STORAGE must be sqlite or postgresql.")
+    if storage == "sqlite" and database_url:
+        raise RuntimeError("SQLite hosted mode cannot be used with ZEROVANT_DATABASE_URL.")
+    if storage == "postgresql" or database_url:
+        _register_postgres(app, database_url)
+    else:
+        _register_sqlite(app)
+    app.extensions["hosted_login_limiter"] = InMemoryRateLimiter()
+    app.extensions["hosted_login_slots"] = BoundedSemaphore(1)
+    app.extensions["hosted_scan_slots"] = BoundedSemaphore(1)
+    app.extensions["hosted_scan_limiter"] = InMemoryRateLimiter()
+    app.extensions["hosted_guest_limiter"] = InMemoryRateLimiter(requests_per_minute=2)
+    app.register_blueprint(hosted)
+    app.register_blueprint(monitor_bp)
+    app.register_blueprint(automation_bp)
+    app.cli.add_command(monitor_due)
+    _protect_hosted(app, origin)
+
+
+def _register_postgres(app: Flask, database_url: str):
+    if not database_url:
+        raise RuntimeError("PostgreSQL hosted mode requires ZEROVANT_DATABASE_URL.")
+    try:
+        from app.storage.postgres import WorkspaceAccessError
+        from app.storage.postgres_hosted import (
+            PostgresAccounts,
+            check_postgres_ready,
+            start_postgres,
+        )
+        from app.storage.postgres_monitors import PostgresMonitorStore
+    except ImportError:
+        raise RuntimeError("Install the PostgreSQL extra to start hosted PostgreSQL mode.") from None
+    engine = start_postgres(database_url)
+    app.extensions["hosted_accounts"] = PostgresAccounts(engine)
+    app.extensions["hosted_monitors"] = PostgresMonitorStore(engine)
+    app.extensions["hosted_readiness"] = partial(check_postgres_ready, engine)
+
+    @app.errorhandler(WorkspaceAccessError)
+    def workspace_denied(_error_value):
+        return _error(403, "WORKSPACE_ACCESS_DENIED", "Workspace access denied.")
+
+
+def _register_sqlite(app: Flask):
     data_dir = app.config["HOSTED_DATA_DIR"]
     if not data_dir or not Path(data_dir).is_absolute():
         raise RuntimeError("Hosted mode requires ZEROVANT_DATA_DIR as an absolute private directory.")
-    if app.config["HOSTED_GITHUB_EGRESS"] not in HOSTED_GITHUB_PROXIES:
-        raise RuntimeError("ZEROVANT_GITHUB_EGRESS must be direct or pythonanywhere.")
     root = Path(data_dir)
     static_root = Path(app.static_folder).resolve()
     if root.is_symlink() or root.resolve().is_relative_to(static_root):
@@ -178,22 +227,15 @@ def register_hosted(app: Flask) -> None:
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     if os.name == "posix" and root.stat().st_mode & 0o077:
         raise RuntimeError("Hosted data directory must be private to the service account.")
-    app.config.update(DEBUG=False, TRUSTED_HOSTS=[hostname], ALLOW_LOCAL_PATH=False, RATELIMIT_ENABLED=True)
     accounts = AccountStore(root)
     app.extensions["hosted_accounts"] = accounts
     app.extensions["hosted_monitors"] = MonitorStore(accounts.db_path)
-    app.extensions["hosted_login_limiter"] = InMemoryRateLimiter()
-    app.extensions["hosted_login_slots"] = BoundedSemaphore(1)
-    app.extensions["hosted_scan_slots"] = BoundedSemaphore(1)
-    app.extensions["hosted_scan_limiter"] = InMemoryRateLimiter()
-    app.register_blueprint(hosted)
-    app.register_blueprint(monitor_bp)
-    app.register_blueprint(automation_bp)
     app.cli.add_command(accounts_cli)
-    app.cli.add_command(monitor_due)
     app.cli.add_command(hosted_backup)
     app.cli.add_command(hosted_restore)
 
+
+def _protect_hosted(app: Flask, origin: str):
     @app.before_request
     def protect_workspace():
         endpoint = request.endpoint
@@ -210,10 +252,20 @@ def register_hosted(app: Flask) -> None:
         if request.method not in SAFE_METHODS and request.headers.get("Origin") != origin:
             return _error(403, "ORIGIN_NOT_ALLOWED", "Send this request from the configured HTTPS origin.")
 
+        if endpoint == GUEST_SCAN_ENDPOINT:
+            allowed, retry_after = app.extensions["hosted_guest_limiter"].is_allowed(request.remote_addr or "unknown")
+            if not allowed:
+                response, status = _error(429, "SCAN_RATE_LIMIT", "Too many guest scans. Try again shortly.")
+                return response, status, {"Retry-After": str(retry_after)}
+            return reserve_hosted_scan_slot()
+
         g.account_id = _account_store().account_for_session(request.cookies.get(COOKIE, ""))
         if g.account_id and endpoint == "api.trigger_scan":
-            scan_limiter = app.extensions["hosted_scan_limiter"]
-            allowed, retry_after = scan_limiter.is_allowed(g.account_id, limit=3)
+            accounts = _account_store()
+            if hasattr(accounts, "admit_scan"):
+                allowed, retry_after = accounts.admit_scan(g.account_id)
+            else:
+                allowed, retry_after = app.extensions["hosted_scan_limiter"].is_allowed(g.account_id, limit=3)
             if not allowed:
                 response, status = _error(429, "SCAN_RATE_LIMIT", "Too many scan requests. Try again shortly.")
                 return response, status, {"Retry-After": str(retry_after)}

@@ -172,17 +172,41 @@ def test_wsgi_requires_explicit_mode(tmp_path, monkeypatch):
     assert application.test_client().get("/ready").status_code == 200
 
 
-def test_hosted_wsgi_rejects_postgres_before_creating_sqlite(tmp_path, monkeypatch):
+def test_hosted_wsgi_does_not_fall_back_to_sqlite(tmp_path, monkeypatch):
     data_dir = tmp_path / "hosted-state"
-    database_url = "postgresql://test-user:synthetic-secret@localhost/test-db"
+    database_url = "sqlite://synthetic-secret"
     monkeypatch.setenv("ZEROVANT_MODE", "hosted")
     monkeypatch.setenv("ZEROVANT_PUBLIC_ORIGIN", ORIGIN)
     monkeypatch.setenv("ZEROVANT_DATA_DIR", str(data_dir))
     monkeypatch.setenv("ZEROVANT_DATABASE_URL", database_url)
-    with pytest.raises(RuntimeError, match="Hosted web mode does not yet support ZEROVANT_DATABASE_URL") as error:
+    with pytest.raises(RuntimeError, match="PostgreSQL") as error:
         runpy.run_path("deploy/wsgi.py")
     assert "synthetic-secret" not in str(error.value)
     assert not data_dir.exists()
+    monkeypatch.setenv("ZEROVANT_HOSTED_STORAGE", "sqlite")
+    with pytest.raises(RuntimeError, match="cannot be used"):
+        runpy.run_path("deploy/wsgi.py")
+    monkeypatch.delenv("ZEROVANT_DATABASE_URL")
+    monkeypatch.setenv("ZEROVANT_HOSTED_STORAGE", "postgresql")
+    with pytest.raises(RuntimeError, match="requires ZEROVANT_DATABASE_URL"):
+        runpy.run_path("deploy/wsgi.py")
+
+
+def test_guest_scans_are_bounded_and_leave_no_workspace_records(platform):
+    client = platform.test_client()
+    path = "/api/guest/scan"
+    assert client.post(path, base_url=ORIGIN, json={"yaml": WORKFLOW}).status_code == 403
+    assert post(client, path, json={"yaml": "x" * (161 * 1024)}).status_code == 413
+    response = post(client, path, json={"yaml": WORKFLOW})
+    assert response.status_code == 200 and response.json["scan"]["finding_count"] == 0
+    ephemeral_id = response.json["scan"]["id"]
+    assert response.headers["Cache-Control"] == "no-store"
+    limited = post(client, path, json={"yaml": WORKFLOW})
+    assert limited.status_code == 429 and limited.headers["Retry-After"]
+    assert client.get(f"/api/scans/{ephemeral_id}", base_url=ORIGIN).status_code == 401
+    platform.extensions["hosted_accounts"].add("operator-test", PASSWORD)
+    assert login(client).status_code == 303
+    assert client.get(f"/api/scans/{ephemeral_id}", base_url=ORIGIN).status_code == 404
 
 
 def test_gunicorn_rejects_invalid_forwarded_peer_without_echoing_it(monkeypatch):

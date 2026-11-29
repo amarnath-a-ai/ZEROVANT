@@ -14,7 +14,7 @@ RUN groupadd --gid 10001 zerovant \
 COPY pyproject.toml README.md LICENSE THIRD_PARTY_NOTICES.md cli.py run.py ./
 COPY app ./app
 COPY deploy/gunicorn.conf.py deploy/requirements-wsgi.txt deploy/wsgi.py ./deploy/
-RUN python -m pip install --no-cache-dir . -r deploy/requirements-wsgi.txt
+RUN python -m pip install --no-cache-dir '.[postgres]' -r deploy/requirements-wsgi.txt
 
 USER 10001:10001
 EXPOSE 8000

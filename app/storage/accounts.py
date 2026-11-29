@@ -165,3 +165,8 @@ class AccountStore:
         if not re.fullmatch(r"[0-9a-f]{32}", account_id):
             raise ValueError("Invalid workspace identity.")
         return self.root / "workspaces" / (account_id + ".db")
+
+    def repository_for(self, account_id: str):
+        from app.storage.repository import ScanRepository
+
+        return ScanRepository(self.workspace_path(account_id), hosted_workspace=True)

@@ -10,6 +10,7 @@ from sqlalchemy import MetaData, Table
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.storage.errors import StorageError
 from app.storage.postgres import (
     DEFAULT_SCHEMA,
     WorkspacePrincipal,
@@ -32,7 +33,7 @@ def import_scan_database(engine: Engine, source: Path, principal: WorkspacePrinc
     with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as sqlite:
         sqlite.row_factory = sqlite3.Row
         sqlite.execute("BEGIN")
-        with workspace_transaction(engine, principal, require_write=True) as postgres:
+        with workspace_transaction(engine, principal, require_write=True, preserve_integrity_error=True) as postgres:
             for name in SCAN_TABLES:
                 table = Table(name, metadata, schema=DEFAULT_SCHEMA, autoload_with=postgres)
                 # Table names are fixed fields of the legacy format. Row values are bound.
@@ -59,7 +60,7 @@ def main(source, user_id, workspace_id):
     try:
         engine = create_postgres_engine(url)
         counts = import_scan_database(engine, source, WorkspacePrincipal(user_id, workspace_id))
-    except (OSError, ValueError, sqlite3.Error, SQLAlchemyError):
+    except (OSError, ValueError, sqlite3.Error, SQLAlchemyError, StorageError):
         raise click.ClickException("Import failed. Verify the snapshot, runtime role and workspace grant.") from None
     finally:
         if engine is not None:

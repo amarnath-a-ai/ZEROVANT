@@ -33,6 +33,8 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
         ZEROVANT_MODE=os.environ.get("ZEROVANT_MODE", "local"),
         PUBLIC_ORIGIN=os.environ.get("ZEROVANT_PUBLIC_ORIGIN", ""),
         HOSTED_DATA_DIR=os.environ.get("ZEROVANT_DATA_DIR", ""),
+        HOSTED_DATABASE_URL=os.environ.get("ZEROVANT_DATABASE_URL", ""),
+        HOSTED_STORAGE=os.environ.get("ZEROVANT_HOSTED_STORAGE", ""),
         HOSTED_GITHUB_EGRESS=os.environ.get("ZEROVANT_GITHUB_EGRESS", "direct"),
     )
     if test_config:
@@ -46,16 +48,15 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
     app.register_blueprint(api_bp, url_prefix="/api")
     mode = app.config["ZEROVANT_MODE"]
     if mode == "hosted":
-        if os.environ.get("ZEROVANT_DATABASE_URL"):
-            raise RuntimeError(
-                "Hosted web mode does not yet support ZEROVANT_DATABASE_URL. "
-                "Use a private persistent SQLite directory for local staging."
-            )
         from app.web.hosted import register_hosted
 
         register_hosted(app)
     elif mode != "local":
         raise RuntimeError("ZEROVANT_MODE must be local or hosted.")
+    else:
+        app.config.pop("HOSTED_DATABASE_URL")
+        if app.config["HOSTED_STORAGE"] == "postgresql":
+            raise RuntimeError("PostgreSQL web storage requires ZEROVANT_MODE=hosted.")
 
     @app.before_request
     def log_request_info():
@@ -135,6 +136,11 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
             }
         }), 500
 
+    @app.errorhandler(StorageError)
+    def storage_unavailable(_exc):
+        app.logger.warning("Storage operation failed.")
+        return jsonify({"error": {"code": "STORAGE_UNAVAILABLE", "message": "Storage is unavailable."}}), 503
+
     # Web UI Dashboard & Landing Page (Phase 8)
     @app.route("/")
     def index():
@@ -155,6 +161,12 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
 
     @app.route("/ready")
     def ready():
+        if probe := app.extensions.get("hosted_readiness"):
+            try:
+                probe()
+            except StorageError:
+                return jsonify({"status": "unavailable"}), 503
+            return jsonify({"status": "ready"}), 200
         accounts = app.extensions.get("hosted_accounts")
         database = accounts.db_path if accounts else app.config["DATABASE_PATH"]
         try:

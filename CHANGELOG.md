@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Hosted platform foundation
 
-- Documented the zero-cost cloud design and deployment gates. Hosted web startup fails before creating SQLite state if a PostgreSQL URL is supplied. Invalid Gunicorn proxy settings report the setting name without exposing its value.
+- Integrated PostgreSQL with hosted sign-in, private dashboards, scan history, quotas, and scheduled monitoring. Kept standalone and hosted SQLite paths. Hosted PostgreSQL validates the runtime role, TLS configuration and schema at startup.
+- Added a provider-neutral identity mapping, workspace audit events and an anonymous scan endpoint with request-only results.
+- Documented the zero-cost cloud design and deployment gates. Invalid Gunicorn proxy settings report the setting name without exposing its value.
 - Reject empty, malformed and partially malformed workflow sources before writing scan history. API and signed legacy webhook callers receive HTTP 422.
-- Added the optional PostgreSQL tenant schema, forced row-level policies and atomic SQLite scan import. The current web and CLI storage paths remain SQLite.
+- Added the optional PostgreSQL tenant schema, forced row-level policies and atomic SQLite scan import.
 - Verified that the existing scanner can write, retrieve and compare scans through a restricted PostgreSQL repository without changing the normal Flask or CLI entry points.
 - Added local Gunicorn and Compose staging, SQLite readiness and recovery commands, and hosted account, storage and scan limits. Public hosting remains deferred.
 - Completed the roadmap baseline audit and verified file-backed SQLite scan and history reads after a Flask restart.

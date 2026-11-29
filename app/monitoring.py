@@ -3,6 +3,7 @@
 import hashlib
 import time
 from collections import Counter
+from typing import TYPE_CHECKING
 
 import click
 from flask import current_app
@@ -13,17 +14,20 @@ from app.pipeline import IncompleteWorkflowScan, run_scan
 from app.storage.accounts import AccountStore
 from app.storage.errors import DatabaseIntegrityError, StorageError
 from app.storage.monitors import MonitorClaim, MonitorResult, MonitorStore
-from app.storage.repository import ScanRepository
+
+if TYPE_CHECKING:
+    from app.storage.postgres_hosted import PostgresAccounts
+    from app.storage.postgres_monitors import PostgresMonitorStore
 
 
-def _check_repository(accounts: AccountStore, claim: MonitorClaim, client: GitHubClient) -> MonitorResult:
+def _check_repository(accounts, claim: MonitorClaim, client: GitHubClient) -> MonitorResult:
     commit = client.fetch_default_branch_commit(claim.repository)
     if commit == claim.commit_sha:
         return MonitorResult("unchanged")
 
     fingerprint = hashlib.sha256(f"{claim.id}:{commit}".encode("ascii")).hexdigest()
     scan_id = "scan-" + fingerprint[:32]
-    repository = ScanRepository(accounts.workspace_path(claim.account_id), hosted_workspace=True)
+    repository = accounts.repository_for(claim.account_id)
     if repository.get_scan(scan_id) is None:
         try:
             run_scan(
@@ -40,7 +44,10 @@ def _check_repository(accounts: AccountStore, claim: MonitorClaim, client: GitHu
     return MonitorResult("scanned", commit, saved_scan["repo_id"], scan_id)
 
 
-def run_due_monitors(accounts: AccountStore, monitors: MonitorStore, limit: int, *, egress: str = "direct") -> Counter:
+def run_due_monitors(
+    accounts: "AccountStore | PostgresAccounts", monitors: "MonitorStore | PostgresMonitorStore",
+    limit: int, *, egress: str = "direct",
+) -> Counter:
     """Claim at most limit jobs and stop the batch when GitHub throttles the client."""
     results = Counter()
     client = GitHubClient.hosted_public(egress)
@@ -52,7 +59,14 @@ def run_due_monitors(accounts: AccountStore, monitors: MonitorStore, limit: int,
 
             reset_at = 0
             try:
-                result = _check_repository(accounts, claim, client)
+                allowed, delay = accounts.admit_scan(claim.account_id, manual=False) if hasattr(
+                    accounts, "admit_scan",
+                ) else (True, 0)
+                if allowed:
+                    result = _check_repository(accounts, claim, client)
+                else:
+                    result = MonitorResult("quota_exhausted")
+                    reset_at = int(time.time()) + delay
             except GitHubRateLimitError as exc:
                 result = MonitorResult("rate_limited")
                 reset_at = min(exc.reset_timestamp or 0, int(time.time()) + 86400)
@@ -63,7 +77,11 @@ def run_due_monitors(accounts: AccountStore, monitors: MonitorStore, limit: int,
             except StorageError:
                 result = MonitorResult("storage_error")
 
-            recorded = monitors.finish(claim, result, int(time.time()), not_before=reset_at)
+            try:
+                recorded = monitors.finish(claim, result, int(time.time()), not_before=reset_at)
+            except StorageError:
+                results["storage_error"] += 1
+                break
             results[result.status if recorded else "lease_expired"] += 1
             if result.status == "rate_limited":
                 break
@@ -77,10 +95,13 @@ def run_due_monitors(accounts: AccountStore, monitors: MonitorStore, limit: int,
 @with_appcontext
 def monitor_due(limit: int):
     """Process the next due hosted repository checks and exit."""
-    results = run_due_monitors(
-        current_app.extensions["hosted_accounts"], current_app.extensions["hosted_monitors"], limit,
-        egress=current_app.config["HOSTED_GITHUB_EGRESS"],
-    )
+    try:
+        results = run_due_monitors(
+            current_app.extensions["hosted_accounts"], current_app.extensions["hosted_monitors"], limit,
+            egress=current_app.config["HOSTED_GITHUB_EGRESS"],
+        )
+    except StorageError:
+        raise click.ClickException("Repository monitoring storage is unavailable.") from None
     if not results:
         click.echo("No due repository checks.")
         return

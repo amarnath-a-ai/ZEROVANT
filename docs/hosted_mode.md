@@ -2,7 +2,11 @@
 
 Hosted mode adds operator-provisioned accounts and separate scan workspaces to the existing Flask application. An account can scan public GitHub workflows or pasted YAML, then inspect findings, chains, risk and remediation. The local CLI and the original trusted loopback dashboard still support their existing sources and integrations.
 
-## Configure and test
+## PostgreSQL and guest access
+
+For PostgreSQL operator, web and worker configuration, follow the [database migration guide](DATABASE_MIGRATION.md). In either hosted mode guests can submit `POST /api/guest/scan` with the configured Origin and a JSON `yaml` or `repo_url` field. Results appear only in the response. All workspace endpoints still require authentication.
+
+## Configure and test with SQLite
 
 Use the existing Python installation instructions. Set the environment of the WSGI process to the canonical HTTPS origin and a private absolute data directory. For example, from PowerShell with a local TLS ingress on port 8443:
 
