@@ -18,7 +18,7 @@ Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/
 ## Current state (update this section at the end of each phase)
 - Phases 0–10 approved and committed. Phase 11 implemented the public workflow study and opt-in advisory enrichment. Final verification passed 303 tests and Ruff.
 - Rules: 30 (10 core + 20 extension). Chains: 10 (5 core + 5 extra), all data-driven.
-- UI: "Obsidian Liquid Glass" dashboard (adaptive light/dark, glass plus solid content panels). Keep it as is unless a phase says otherwise.
+- Phase 12 polished the Obsidian Liquid Glass dashboard with an adaptive light/dark theme, emerald, acid-lime and amber accents, glass chrome, and solid data panels. Dashboard results come from stored scans and the existing API.
 - GitHub integration was reviewed in Phase 10. The PAT is server-configured. Webhooks require raw-body HMAC, an explicit repository allowlist and durable replay protection.
 - Benchmark: Zizmor v1.32.0 ran; Poutine was skipped (no Windows binary), with documented commands. Never invent Poutine numbers.
 - The Phase 11 study scored 54 public repositories and 843 workflows. Its results and non-independent 40-finding source review are in `study/results/`. Advisory enrichment stays off by default and outside scoring.

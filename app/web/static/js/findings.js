@@ -3,64 +3,56 @@
  * Severity pill filters with counts, search, glass table, interactive detail drawer.
  */
 
-import { escapeHTML } from './api.js';
+import { api, escapeHTML } from './api.js';
+import { getStoredScan } from './presentation.js';
 
 let currentScan = null;
 let allFindings = [];
 let activeSeverity = 'all';
+let fetchVersion = 0;
 
 async function init(params) {
-  const scanId = params ? (params.get('scan_id') || params.get('scanId')) : null;
-
-  if (!scanId) {
-    const statsRes = await window.api.getStats();
-    if (statsRes.ok && statsRes.data.recent_scans && statsRes.data.recent_scans.length > 0) {
-      return loadScanDetails(statsRes.data.recent_scans[0].id);
-    }
-    showEmptyState('No scan selected or available. Run a scan to explore findings.');
-    return;
-  }
-
-  await loadScanDetails(scanId);
-}
-
-async function loadScanDetails(scanId) {
-  const res = await window.api.getScan(scanId);
-  if (!res.ok) {
-    showEmptyState(`Failed to load scan '${scanId}': ${res.message}`);
-    return;
-  }
-
-  currentScan = res.data;
-  allFindings = currentScan.findings || [];
-
-  // Update Severity Filter Counts
-  updateFilterCounts();
-
-  // Wire Filter Tab Buttons
+  const version = ++fetchVersion;
+  const search = document.getElementById('findings-search-input');
+  const drawer = document.getElementById('finding-detail-drawer');
+  const label = document.getElementById('findings-scan-label');
+  search.value = params?.get('search') || '';
+  label.textContent = '';
+  activeSeverity = 'all';
+  allFindings = [];
+  drawer.classList.add('hidden');
+  document.querySelectorAll('#findings-severity-filters .filter-tab').forEach((tab) => {
+    const active = tab.dataset.severity === 'all';
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-pressed', String(active));
+    tab.querySelector('span').textContent = '—';
+  });
+  showEmptyState('Loading findings…');
+  search.oninput = () => renderTable(filterFindings());
+  document.getElementById('btn-close-drawer').onclick = () => drawer.classList.add('hidden');
+  drawer.onkeydown = (event) => {
+    if (event.key === 'Escape') drawer.classList.add('hidden');
+  };
   setupFilters();
 
-  // Render Table
+  const result = await getStoredScan(api, params);
+  if (version !== fetchVersion || window.router.currentRoute !== 'findings') return;
+  if (!result.ok) {
+    showEmptyState(result.message);
+    return;
+  }
+  currentScan = result.data;
+  const graphLink = document.createElement('a');
+  graphLink.href = '#attack-graph?scan_id=' + encodeURIComponent(currentScan.id);
+  graphLink.textContent = 'Attack Graph';
+  label.append([currentScan.repo_name || currentScan.source_type, currentScan.scanned_at].filter(Boolean).join(' · ') + ' · ', graphLink);
+  allFindings = currentScan.findings || [];
+  updateFilterCounts();
   renderTable(filterFindings());
-
-  // Search input handling
-  const searchInput = document.getElementById('findings-search-input');
-  if (searchInput) {
-    searchInput.oninput = () => renderTable(filterFindings());
-  }
-
-  // Drawer Close Button
-  const btnCloseDrawer = document.getElementById('btn-close-drawer');
-  if (btnCloseDrawer) {
-    btnCloseDrawer.onclick = () => {
-      const drawer = document.getElementById('finding-detail-drawer');
-      if (drawer) drawer.classList.add('hidden');
-    };
-  }
 }
 
 function updateFilterCounts() {
-  const counts = { all: allFindings.length, critical: 0, high: 0, medium: 0, low: 0 };
+  const counts = { all: allFindings.length, critical: 0, high: 0, medium: 0, low: 0, info: 0 };
   allFindings.forEach((f) => {
     const sev = (f.severity || '').toLowerCase();
     if (counts[sev] !== undefined) counts[sev]++;
@@ -76,14 +68,17 @@ function updateFilterCounts() {
   setCount('findings-count-high', counts.high);
   setCount('findings-count-medium', counts.medium);
   setCount('findings-count-low', counts.low);
+  setCount('findings-count-info', counts.info);
 }
 
 function setupFilters() {
   const tabs = document.querySelectorAll('#findings-severity-filters .filter-tab');
   tabs.forEach((tab) => {
     tab.onclick = () => {
-      tabs.forEach((t) => t.classList.remove('active'));
-      tab.classList.add('active');
+      tabs.forEach((item) => {
+        item.classList.toggle('active', item === tab);
+        item.setAttribute('aria-pressed', String(item === tab));
+      });
       activeSeverity = tab.getAttribute('data-severity') || 'all';
       renderTable(filterFindings());
     };
@@ -118,7 +113,7 @@ function renderTable(findings) {
   if (!findings || findings.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" class="findings-empty">
+        <td colspan="6" class="findings-empty">
           No findings match the current filter criteria.
         </td>
       </tr>
@@ -127,23 +122,22 @@ function renderTable(findings) {
   }
 
   tbody.innerHTML = findings.map((f, idx) => {
-    const sev = (f.severity || 'low').toLowerCase();
+    const sev = (f.severity || 'unknown').toLowerCase();
     const badgeClass = `badge-${escapeHTML(sev)}`;
-    const location = `${f.file_path || '.github/workflows/pipeline.yml'}:${f.line_number || 1}`;
+    const location = `${[f.file_path, f.line_number].filter(Boolean).join(':') || '—'}`;
     const score = f.base_score !== undefined ? f.base_score : '—';
 
     return `
       <tr class="finding-row" data-index="${idx}">
-        <td><input type="checkbox" class="finding-checkbox"></td>
-        <td><span class="mono font-semibold text-accent">${escapeHTML(f.rule_id || 'RULE')}</span></td>
+        <td><span class="mono font-semibold text-accent">${escapeHTML(f.rule_id)}</span></td>
         <td class="font-medium">${escapeHTML(f.title || f.rule_id)}</td>
         <td>
           <span class="badge ${escapeHTML(badgeClass)}">
-            <span class="badge-dot"></span> ${escapeHTML((f.severity || 'LOW').toUpperCase())}
+            <span class="badge-dot"></span> ${escapeHTML((f.severity || 'Unknown'))}
           </span>
         </td>
         <td><span class="location-tag">${escapeHTML(location)}</span></td>
-        <td><span class="mono">${score}</span></td>
+        <td><span class="mono">${escapeHTML(score)}</span></td>
         <td>
           <button class="btn btn-outline btn-sm btn-inspect-finding" data-index="${idx}">
             Inspect &rarr;
@@ -176,23 +170,23 @@ function openDrawer(finding) {
 
   if (!drawer || !contentEl || !finding) return;
 
-  if (idEl) idEl.textContent = `${finding.rule_id} • Line ${Number(finding.line_number) || 1}`;
+  if (idEl) idEl.textContent = [finding.rule_id, finding.line_number && 'Line ' + finding.line_number].filter(Boolean).join(' · ');
 
-  const sev = (finding.severity || 'low').toLowerCase();
+  const sev = (finding.severity || 'unknown').toLowerCase();
   const expl = finding.explanation || {};
 
   contentEl.innerHTML = `
     <div class="mb-4">
       <span class="badge badge-${escapeHTML(sev)} mb-2">
-        <span class="badge-dot"></span> ${escapeHTML((finding.severity || 'LOW').toUpperCase())}
+        <span class="badge-dot"></span> ${escapeHTML((finding.severity || 'Unknown'))}
       </span>
       <h3 class="text-xl font-bold mb-2">${escapeHTML(finding.title || finding.rule_id)}</h3>
-      <p class="finding-description">${escapeHTML(finding.description || '')}</p>
+      <p class="finding-description">${escapeHTML(finding.evidence || '')}</p>
     </div>
 
     <div class="glass-card mb-4 pad-125">
       <div class="font-semibold text-xs text-muted uppercase tracking-wider mb-2">Location</div>
-      <div class="location-tag">${escapeHTML(finding.file_path || 'workflow.yml')}:${Number(finding.line_number) || 1}</div>
+      <div class="location-tag">${escapeHTML([finding.file_path, finding.line_number].filter(Boolean).join(':') || '—')}</div>
     </div>
 
     ${finding.raw_yaml ? `
@@ -227,11 +221,12 @@ function openDrawer(finding) {
   if (remediateBtn) {
     remediateBtn.onclick = () => {
       drawer.classList.add('hidden');
-      window.router.navigate(`remediation?rule_id=${encodeURIComponent(finding.rule_id)}`);
+      window.router.navigate(`remediation?scan_id=${encodeURIComponent(currentScan.id)}&finding_id=${encodeURIComponent(finding.id)}`);
     };
   }
 
   drawer.classList.remove('hidden');
+  document.getElementById('btn-close-drawer').focus();
 }
 
 function showEmptyState(msg) {
@@ -239,7 +234,7 @@ function showEmptyState(msg) {
   if (tbody) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" class="findings-empty">
+        <td colspan="6" class="findings-empty">
           ${escapeHTML(msg)}
         </td>
       </tr>

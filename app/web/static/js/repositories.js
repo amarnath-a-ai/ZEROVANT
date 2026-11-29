@@ -4,6 +4,7 @@
  */
 
 import { escapeHTML } from './api.js';
+import { displayScore } from './presentation.js';
 
 let allRepos = [];
 
@@ -48,7 +49,7 @@ function renderReposTable(repos) {
     tbody.innerHTML = `
       <tr>
         <td colspan="6" class="inventory-empty">
-          No repositories connected yet. Scan a GitHub repository to add it to your inventory.
+          No sources have been scanned yet.
         </td>
       </tr>
     `;
@@ -56,15 +57,14 @@ function renderReposTable(repos) {
   }
 
   tbody.innerHTML = repos.map((r) => {
-    const rawScore = r.latest_score !== undefined && r.latest_score !== null ? r.latest_score : 0;
-    const scoreVal = Math.max(0, Math.min(100, Math.round(100 - rawScore)));
-    const scansCount = r.scan_count || 1;
+    const scoreVal = displayScore(r.latest_score);
+    const scansCount = r.scan_count ?? '—';
     const repositoryURL = githubRepositoryURL(r.url);
-    const createdAt = r.created_at ? r.created_at.split('T')[0] : 'Recent';
+    const createdAt = r.created_at ? r.created_at.split(/[T ]/)[0] : '—';
 
-    let badgeClass = 'badge-low';
-    if (scoreVal < 50) badgeClass = 'badge-critical';
-    else if (scoreVal < 75) badgeClass = 'badge-medium';
+    const risk = r.latest_risk_level;
+    const validLevels = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+    const badgeClass = validLevels.includes(risk) ? 'badge-' + risk.toLowerCase() : '';
 
     return `
       <tr>
@@ -72,21 +72,17 @@ function renderReposTable(repos) {
           <span class="mono text-accent">${escapeHTML(r.name || 'Unnamed')}</span>
         </td>
         <td>
-          <a href="${escapeHTML(repositoryURL || '#')}" target="_blank" rel="noopener" class="truncate repo-url">
-            ${escapeHTML(r.url || 'Internal target')}
-          </a>
+          ${repositoryURL ? `<a href="${escapeHTML(repositoryURL)}" target="_blank" rel="noopener">${escapeHTML(r.url)}</a>` : escapeHTML(r.url || 'Local or pasted source')}
         </td>
-        <td><span class="mono font-semibold">${Number(scansCount)}</span></td>
+        <td><span class="mono font-semibold">${escapeHTML(scansCount)}</span></td>
         <td>
           <span class="badge ${escapeHTML(badgeClass)}">
-            <span class="badge-dot"></span> ${scoreVal} / 100
+            <span class="badge-dot"></span> ${scoreVal === '—' ? scoreVal : scoreVal + ' / 100 · ' + escapeHTML(risk || '')}
           </span>
         </td>
         <td class="repo-timestamp">${escapeHTML(createdAt)}</td>
         <td>
-          <button class="btn btn-outline btn-sm btn-audit-repo" data-url="${escapeHTML(repositoryURL)}">
-            Audit Now &rarr;
-          </button>
+          ${repositoryURL ? `<button class="btn btn-outline btn-sm btn-audit-repo" data-url="${escapeHTML(repositoryURL)}">Audit Now &rarr;</button>` : '—'}
         </td>
       </tr>
     `;

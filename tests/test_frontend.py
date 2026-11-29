@@ -1,6 +1,7 @@
 """Tests for Frontend Assets, Template Rendering, CSP, and XSS Sanitization (Phase 8)."""
 
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -50,14 +51,15 @@ def test_static_assets_served_with_correct_content_types(client):
         "/static/css/base.css",
         "/static/css/glass.css",
         "/static/css/components.css",
-        "/static/css/landing.css",
-        "/static/css/dashboard.css",
         "/static/css/pages.css",
-        "/static/css/responsive.css",
+        "/static/css/details.css",
         "/static/js/vendor/chart.min.js",
         "/static/js/vendor/cytoscape.min.js",
         "/static/js/api.js",
         "/static/js/theme.js",
+        "/static/js/charts.js",
+        "/static/js/presentation.js",
+        "/static/fonts/InterVariable.woff2",
         "/static/js/router.js",
         "/static/js/overview.js",
         "/static/js/scanner.js",
@@ -76,11 +78,14 @@ def test_static_assets_served_with_correct_content_types(client):
     expected_types = {
         ".css": {"text/css"},
         ".js": {"text/javascript", "application/javascript"},
+        ".woff2": {"font/woff2", "application/octet-stream"},
     }
     for path in assets:
         res = client.get(path)
         assert res.status_code == 200, f"Asset '{path}' returned status {res.status_code}"
         assert res.mimetype in expected_types[Path(path).suffix], f"{path} returned {res.content_type}"
+        if path.endswith(".woff2"):
+            assert res.get_data().startswith(b"wOF2"), path
         # Enforce CSP on static assets as well
         assert res.headers.get("Content-Security-Policy").startswith("default-src 'self';")
 
@@ -136,22 +141,61 @@ def test_xss_audit_no_forbidden_eval_or_unsafe_handlers():
             assert not pattern.search(content), f"Forbidden pattern '{name}' found in {fpath.name}"
 
 
-def test_html_template_has_no_inline_scripts_or_event_handlers():
-    """Verify HTML template adheres to strict CSP: no inline <script> blocks or inline on* attributes."""
-    template_path = Path(__file__).resolve().parent.parent / "app" / "web" / "templates" / "index.html"
-    content = template_path.read_text(encoding="utf-8")
+class StrictTemplateParser(HTMLParser):
+    """Enforce CSP-compatible source on each HTML template."""
 
-    # Reject inline script contents (only external <script src="..."> permitted)
-    inline_script_pattern = re.compile(r"<script(?![^>]*\bsrc\b)[^>]*>(.*?)</script>", re.DOTALL | re.IGNORECASE)
-    inline_scripts = inline_script_pattern.findall(content)
-    # Strip whitespace to check if any script tag contains executable inline body
-    executable_inline = [s.strip() for s in inline_scripts if s.strip()]
-    assert len(executable_inline) == 0, f"Found inline scripts in template: {executable_inline}"
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.in_script = False
 
-    # Reject inline event handlers (onclick=, onload=, onerror=, onsubmit=)
-    inline_handler_pattern = re.compile(r"\s+on[a-z]+\s*=", re.IGNORECASE)
-    handlers = inline_handler_pattern.findall(content)
-    assert len(handlers) == 0, f"Found inline event handlers in template: {handlers}"
+    def handle_starttag(self, tag, attrs):
+        assert tag != "style", self.getpos()
+        attributes = dict(attrs)
+        assert all(name != "style" and not name.startswith("on") for name in attributes), self.getpos()
+        if tag == "script":
+            assert (attributes.get("src") or "").startswith("/static/"), self.getpos()
+            self.in_script = True
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.in_script = False
+
+    def handle_data(self, data):
+        if self.in_script:
+            assert not data.strip(), self.getpos()
+
+
+def test_html_templates_have_no_inline_styles_scripts_or_handlers():
+    templates = Path(__file__).resolve().parents[1] / "app" / "web" / "templates"
+    paths = list(templates.rglob("*.html"))
+    assert paths
+    for path in paths:
+        try:
+            StrictTemplateParser().feed(path.read_text(encoding="utf-8"))
+        except AssertionError as error:
+            raise AssertionError(f"{path}:{error}") from error
+
+
+def test_theme_and_accent_tokens(client):
+    response = client.get("/static/css/tokens.css")
+    assert response.status_code == 200
+    source = response.get_data(as_text=True)
+    blocks = {
+        selector.strip(): declarations
+        for selector, declarations in re.findall(
+            r"([^{}]+)\{([^{}]+)\}", source
+        )
+        if not selector.startswith("@")
+    }
+    for theme in (":root", '[data-theme="light"]'):
+        for token in ("--glass-tint", "--border-solid", "--shadow-glass",
+                      "--severity-critical", "--chart-grid", "--text-primary"):
+            assert f"{token}:" in blocks[theme], (theme, token)
+    for accent in ("emerald", "lime", "amber"):
+        for prefix in ("", '[data-theme="light"]'):
+            selector = f'{prefix}[data-accent="{accent}"]'
+            for token in ("--accent-primary", "--accent-contrast", "--accent-rgb"):
+                assert f"{token}:" in blocks[selector], (selector, token)
 
 
 def test_xss_escape_helper_neutralizes_malicious_payloads():

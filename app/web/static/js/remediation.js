@@ -1,214 +1,107 @@
-/**
- * ZEROVANT — Screen 07: Remediation Centre (Explainability & YAML Fixes)
- * What/Why/How explanation tabs and side-by-side Before/After diffs with copy fix.
- */
+import { api } from './api.js';
+import { badge, getStoredScan, node, setStatus } from './presentation.js';
 
-import { escapeHTML } from './api.js';
+const select = document.getElementById('remediation-select');
+const content = document.getElementById('remediation-content');
+const copy = document.getElementById('btn-copy-fix');
+let findings = [];
+let currentDiff = '';
+let fetchVersion = 0;
 
-let currentFinding = null;
-let activeTab = 'fix';
+function splitPatch(patch) {
+  const before = [];
+  const after = [];
+  let inHunk = false;
+  for (const line of patch.split(/\r?\n/)) {
+    if (line.startsWith('@@')) {
+      inHunk = true;
+      before.push(line);
+      after.push(line);
+      continue;
+    }
+    if (!inHunk) continue;
+    if (line.startsWith('-') || line.startsWith(' ')) before.push(line.slice(1));
+    if (line.startsWith('+') || line.startsWith(' ')) after.push(line.slice(1));
+  }
+  return { before: before.join('\n'), after: after.join('\n'), unified: !inHunk };
+}
+
+function render() {
+  const item = findings[select.selectedIndex];
+  if (!item) return;
+  const explanation = item.explanation || {};
+  currentDiff = explanation.fix_diff || '';
+  const raw = document.getElementById('remediation-raw');
+  raw.open = false;
+  raw.classList.toggle('hidden', !currentDiff.trim());
+  document.getElementById('remediation-raw-patch').textContent = currentDiff;
+  document.getElementById('remediation-severity').replaceChildren(badge(item.severity));
+  document.getElementById('remediation-title').textContent = item.title;
+  document.getElementById('remediation-location').textContent = [item.rule_id, item.file_path, item.line_number].filter(Boolean).join(' · ');
+  copy.classList.toggle('hidden', !currentDiff);
+  document.getElementById('remediation-diff').classList.toggle('hidden', !currentDiff);
+  document.getElementById('remediation-no-diff').classList.toggle('hidden', Boolean(currentDiff));
+  const diff = splitPatch(currentDiff);
+  document.getElementById('remediation-before').textContent = diff.before;
+  document.getElementById('remediation-before').parentElement.classList.toggle('hidden', diff.unified);
+  document.getElementById('remediation-after').textContent = diff.unified ? currentDiff : diff.after;
+  const notes = [
+    ['What was detected', explanation.what || item.evidence],
+    ['Why it matters', explanation.why],
+    ['How to fix it', explanation.how],
+  ].filter(([, text]) => text);
+  document.getElementById('remediation-explanation').replaceChildren(...notes.map(([title, text]) => {
+    const block = node('section', '', 'explanation-block');
+    block.append(node('h4', title), node('p', text));
+    return block;
+  }));
+  content.classList.remove('hidden');
+}
+
+select.addEventListener('change', render);
+copy.addEventListener('click', async () => {
+  if (!currentDiff) return;
+  try {
+    await navigator.clipboard.writeText(currentDiff);
+    window.showToast('Suggested fix copied.', 'success');
+  } catch {
+    document.getElementById('remediation-raw').open = true;
+    window.showToast('Clipboard unavailable. Select the unified patch to copy it manually.', 'error');
+  }
+});
 
 async function init(params) {
-  const ruleId = params ? (params.get('rule_id') || params.get('ruleId')) : null;
-  const scanId = params ? (params.get('scan_id') || params.get('scanId')) : null;
-
-  // Setup tab switcher buttons
-  const tabs = document.querySelectorAll('.remediation-tab');
-  tabs.forEach((tab) => {
-    tab.onclick = () => {
-      tabs.forEach((t) => t.classList.remove('active'));
-      tab.classList.add('active');
-      activeTab = tab.getAttribute('data-tab') || 'fix';
-      renderTabContent();
-    };
-  });
-
-  if (scanId) {
-    const scanRes = await window.api.getScan(scanId);
-    if (scanRes.ok && scanRes.data.findings && scanRes.data.findings.length > 0) {
-      const match = ruleId 
-        ? scanRes.data.findings.find((f) => f.rule_id === ruleId) || scanRes.data.findings[0]
-        : scanRes.data.findings[0];
-      return loadRemediation(match);
-    }
+  const version = ++fetchVersion;
+  const status = document.getElementById('remediation-status');
+  const link = document.getElementById('remediation-findings-link');
+  link.href = '#findings';
+  select.replaceChildren();
+  select.disabled = true;
+  content.classList.add('hidden');
+  setStatus(status, 'Loading findings…');
+  const result = await getStoredScan(api, params, 'finding_count');
+  if (version !== fetchVersion || window.router.currentRoute !== 'remediation') return;
+  if (!result.ok) {
+    setStatus(status, result.message);
+    return;
   }
-
-  // Fallback to recent scan finding
-  const statsRes = await window.api.getStats();
-  if (statsRes.ok && statsRes.data.recent_scans && statsRes.data.recent_scans.length > 0) {
-    const firstScan = await window.api.getScan(statsRes.data.recent_scans[0].id);
-    if (firstScan.ok && firstScan.data.findings && firstScan.data.findings.length > 0) {
-      const match = ruleId 
-        ? firstScan.data.findings.find((f) => f.rule_id === ruleId) || firstScan.data.findings[0]
-        : firstScan.data.findings[0];
-      return loadRemediation(match);
-    }
+  findings = result.data.findings || [];
+  link.href = '#findings?scan_id=' + encodeURIComponent(result.data.id);
+  if (!findings.length) {
+    setStatus(status, 'This scan has no findings that need remediation.');
+    return;
   }
-
-  // Load default educational example
-  loadRemediation({
-    rule_id: 'CICD-001',
-    title: 'Hardcoded secret in workflow',
-    severity: 'CRITICAL',
-    description: 'Plaintext credentials or cloud keys embedded directly in workflow YAML.',
-    explanation: {
-      what: 'Workflow defines environment variable with literal credentials instead of referencing repository secrets context.',
-      why: 'Anyone with read access to repository or pipeline logs can exfiltrate production secrets and compromise downstream cloud environments.',
-      how: 'Migrate the plaintext credential to GitHub Repository Secrets and reference it using ${{ secrets.PROD_API_KEY }}.',
-      fix_diff: `--- a/deploy.yml
-+++ b/deploy.yml
-@@ -10,3 +10,3 @@
- env:
--  API_KEY: "sk_live_abc123"
-+  API_KEY: \${{ secrets.PROD_API_KEY }}
- steps:
-   - run: echo $API_KEY`,
-    },
-  });
+  select.replaceChildren(...findings.map((item) => {
+    const option = node('option', item.rule_id + ' · ' + item.title);
+    option.value = item.id;
+    return option;
+  }));
+  const index = findings.findIndex((item) =>
+    item.id === params?.get('finding_id') || item.rule_id === params?.get('rule_id'));
+  select.selectedIndex = Math.max(0, index);
+  select.disabled = false;
+  setStatus(status);
+  render();
 }
 
-function loadRemediation(finding) {
-  currentFinding = finding;
-
-  const badgeEl = document.getElementById('remediation-rule-badge');
-  const titleEl = document.getElementById('remediation-finding-title');
-  const descEl = document.getElementById('remediation-finding-desc');
-
-  if (badgeEl) {
-    const sev = (finding.severity || 'LOW').toLowerCase();
-    badgeEl.className = `badge badge-${escapeHTML(sev)} mb-2`;
-    badgeEl.innerHTML = `<span class="badge-dot"></span> ${escapeHTML((finding.severity || 'LOW').toUpperCase())}`;
-  }
-
-  if (titleEl) {
-    titleEl.textContent = `${finding.rule_id}: ${finding.title || finding.rule_id}`;
-  }
-
-  if (descEl) {
-    descEl.textContent = finding.description || 'Contextual remediation for detected security vulnerability.';
-  }
-
-  // Wire Copy Fix Button
-  const btnCopy = document.getElementById('btn-copy-fix');
-  if (btnCopy) {
-    btnCopy.onclick = () => {
-      const exp = finding.explanation || {};
-      const textToCopy = exp.fix_diff || finding.raw_yaml || '';
-      navigator.clipboard.writeText(textToCopy).then(() => {
-        window.showToast('Secure YAML fix copied to clipboard!', 'success');
-      });
-    };
-  }
-
-  // Wire Apply Suggestion Button
-  const btnApply = document.getElementById('btn-apply-suggestion');
-  if (btnApply) {
-    btnApply.onclick = () => {
-      window.showToast('Fix marked for implementation in CI/CD pipeline.', 'success');
-    };
-  }
-
-  renderTabContent();
-}
-
-function renderTabContent() {
-  const container = document.getElementById('remediation-tab-content');
-  if (!container || !currentFinding) return;
-
-  const exp = currentFinding.explanation || {};
-
-  if (activeTab === 'fix') {
-    const diff = exp.fix_diff || '';
-    const beforeLines = [];
-    const afterLines = [];
-
-    diff.split('\n').forEach((line) => {
-      if (line.startsWith('-') && !line.startsWith('---')) {
-        beforeLines.push(line.slice(1));
-      } else if (line.startsWith('+') && !line.startsWith('+++')) {
-        afterLines.push(line.slice(1));
-      } else if (!line.startsWith('@@') && !line.startsWith('---') && !line.startsWith('+++')) {
-        beforeLines.push(line);
-        afterLines.push(line);
-      }
-    });
-
-    const beforeText = beforeLines.join('\n') || '# Vulnerable snippet\nenv:\n  API_KEY: "sk_live_abc123"\nsteps:\n  - run: echo $API_KEY';
-    const afterText = afterLines.join('\n') || '# Remediated workflow\nenv:\n  API_KEY: ${{ secrets.PROD_API_KEY }}\nsteps:\n  - run: echo $API_KEY';
-
-    container.innerHTML = `
-      <div class="diff-split-container">
-        <div class="diff-panel">
-          <div class="diff-panel-header diff-before-header">
-            &times; Before (Vulnerable)
-          </div>
-          <pre id="remediation-diff-before" class="diff-code-body">${escapeHTML(beforeText)}</pre>
-        </div>
-
-        <div class="diff-panel">
-          <div class="diff-panel-header diff-after-header">
-            &#10003; After (Recommended Fix)
-          </div>
-          <pre id="remediation-diff-after" class="diff-code-body">${escapeHTML(afterText)}</pre>
-        </div>
-      </div>
-    `;
-  } else if (activeTab === 'overview') {
-    container.innerHTML = `
-      <div class="flex flex-col gap-4 py-2">
-        <div class="glass-card pad-150">
-          <h4 class="font-bold text-sm text-muted uppercase tracking-wider mb-2">Finding Overview</h4>
-          <p class="remediation-copy">
-            ${escapeHTML(exp.what || currentFinding.description || 'Vulnerability detected in workflow configuration.')}
-          </p>
-        </div>
-        <div class="glass-card pad-150">
-          <h4 class="font-bold text-sm text-muted uppercase tracking-wider mb-2">Recommended Action</h4>
-          <p class="remediation-copy">
-            ${escapeHTML(exp.how || 'Replace untrusted syntax with parameterized, hardened equivalents.')}
-          </p>
-        </div>
-      </div>
-    `;
-  } else if (activeTab === 'why') {
-    container.innerHTML = `
-      <div class="glass-card py-4 pad-150">
-        <h4 class="font-bold text-sm text-muted uppercase tracking-wider mb-3">Threat Model &amp; Exploit Vector</h4>
-        <p class="remediation-rationale">
-          ${escapeHTML(exp.why || 'Exploiting this misconfiguration enables an adversary to hijack execution flow or compromise pipeline integrity.')}
-        </p>
-        <div class="location-tag mt-2">
-          Severity Weight: ${escapeHTML((currentFinding.severity || 'CRITICAL').toUpperCase())} &bull; Exploitability: Direct
-        </div>
-      </div>
-    `;
-  } else if (activeTab === 'references') {
-    container.innerHTML = `
-      <div class="glass-card py-4 pad-150">
-        <h4 class="font-bold text-sm text-muted uppercase tracking-wider mb-3">Security Guidelines &amp; Citations</h4>
-        <ul class="reference-list">
-          <li>
-            <a href="https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions" target="_blank" rel="noopener" class="flex items-center gap-2">
-              GitHub Actions Security Hardening Guidelines &rarr;
-            </a>
-          </li>
-          <li>
-            <a href="https://cwe.mitre.org/data/definitions/798.html" target="_blank" rel="noopener" class="flex items-center gap-2">
-              CWE-798: Use of Hard-coded Credentials &rarr;
-            </a>
-          </li>
-          <li>
-            <a href="https://owasp.org/www-project-top-10-ci-cd-security-risks/" target="_blank" rel="noopener" class="flex items-center gap-2">
-              OWASP Top 10 CI/CD Security Risks &rarr;
-            </a>
-          </li>
-        </ul>
-      </div>
-    `;
-  }
-}
-
-export const RemediationModule = {
-  init,
-};
-window.RemediationModule = RemediationModule;
+window.RemediationModule = { init };

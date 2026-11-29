@@ -1,328 +1,183 @@
-/**
- * ZEROVANT — Screen 05: Attack Graph (Cytoscape.js DAG)
- * High-tech cybersecurity attack chain DAG with glowing nodes & bezier edges.
- */
+import { api } from './api.js';
+import { badge, displayScore, getStoredScan, node, setStatus } from './presentation.js';
 
-let cy = null;
-let currentScan = null;
-let currentChains = [];
+const select = document.getElementById('chain-select');
+const canvas = document.getElementById('cy');
+const graphButton = document.getElementById('btn-graph-view');
+const listButton = document.getElementById('btn-chain-list');
+const fitButton = document.getElementById('btn-reset-graph');
+const detail = document.getElementById('graph-node-detail');
+const list = document.getElementById('graph-chain-list');
+let chains = [];
+let cy;
+let graphMode = true;
+let fetchVersion = 0;
 
-async function init(params) {
-  const scanId = params ? (params.get('scan_id') || params.get('scanId')) : null;
-
-  if (!scanId) {
-    const statsRes = await window.api.getStats();
-    if (statsRes.ok && statsRes.data.recent_scans && statsRes.data.recent_scans.length > 0) {
-      return loadScanGraph(statsRes.data.recent_scans[0].id);
-    }
-    showEmptyGraph('No scan selected. Trigger an audit to visualize attack paths.');
-    return;
-  }
-
-  await loadScanGraph(scanId);
+function graphElements(chain) {
+  const { nodes = [], edges = [] } = chain?.graph || chain || {};
+  return { nodes, edges };
 }
 
-async function loadScanGraph(scanId) {
-  const res = await window.api.getScan(scanId);
-  if (!res.ok) {
-    showEmptyGraph(`Failed to load attack graph for scan '${scanId}'.`);
-    return;
-  }
-
-  currentScan = res.data;
-  currentChains = currentScan.chains || [];
-
-  // Populate Chain Selector Dropdown
-  const selectEl = document.getElementById('chain-filter-select');
-  if (selectEl) {
-    while (selectEl.firstChild) selectEl.removeChild(selectEl.firstChild);
-
-    if (currentChains.length === 0) {
-      const opt = document.createElement('option');
-      opt.value = '';
-      opt.textContent = 'No Attack Chains Correlated';
-      selectEl.appendChild(opt);
-    } else {
-      const optAll = document.createElement('option');
-      optAll.value = 'all';
-      optAll.textContent = `All Correlated Attack Chains (${currentChains.length})`;
-      selectEl.appendChild(optAll);
-
-      currentChains.forEach((c) => {
-        const opt = document.createElement('option');
-        opt.value = c.id;
-        opt.textContent = `${(c.name || c.chain_type).toUpperCase()} (Score: ${c.composite_score || c.score || 85})`;
-        selectEl.appendChild(opt);
-      });
-
-      selectEl.onchange = () => renderSelectedChain(selectEl.value);
-    }
-  }
-
-  renderSelectedChain(currentChains.length > 0 ? 'all' : '');
-
-  const btnFit = document.getElementById('btn-fit-graph');
-  if (btnFit) {
-    btnFit.onclick = () => {
-      if (cy) cy.fit(undefined, 40);
-    };
-  }
+function renderStats({ nodes, edges }) {
+  document.getElementById('graph-node-count').textContent = select.disabled ? '—' : nodes.length;
+  document.getElementById('graph-edge-count').textContent = select.disabled ? '—' : edges.length;
+  const degrees = new Map(nodes.map((item) => [item.id, { label: item.rule_id || item.label, in: 0, out: 0 }]));
+  edges.forEach((edge) => {
+    if (degrees.has(edge.source)) degrees.get(edge.source).out++;
+    if (degrees.has(edge.target)) degrees.get(edge.target).in++;
+  });
+  const ranked = [...degrees.values()].filter((item) => item.in && item.out)
+    .sort((a, b) => (b.in + b.out) - (a.in + a.out) || a.label.localeCompare(b.label));
+  document.getElementById('graph-chokepoints').replaceChildren(
+    ...(ranked.length ? ranked.slice(0, 3).map((item) => node('li', item.label + ' · ' + (item.in + item.out) + ' edges'))
+      : [node('li', 'No intermediate nodes for this path.')]),
+  );
 }
 
-function renderSelectedChain(chainChoice) {
-  const container = document.getElementById('cy-attack-graph');
-  if (!container || !window.cytoscape) return;
-
-  if (currentChains.length === 0) {
-    showEmptyGraph('Zero attack chains correlated for this repository. Secure posture verified!');
-    return;
-  }
-
-  let targetChains = currentChains;
-  if (chainChoice && chainChoice !== 'all') {
-    targetChains = currentChains.filter((c) => c.id === chainChoice);
-  }
-
-  const elements = buildCytoscapeElements(targetChains, currentScan.findings || []);
-
-  if (cy) {
-    cy.destroy();
-  }
-
+function renderCanvas({ nodes, edges }, chain) {
+  const tokens = getComputedStyle(document.documentElement);
+  const read = (name) => tokens.getPropertyValue(name).trim();
+  const accent = read('--chart-line');
+  const elements = [
+    ...nodes.map((item) => ({ group: 'nodes', data: { ...item, display: item.rule_id ? item.rule_id.replaceAll('-', ' ') + '\n' + (item.severity || '') : item.label } })),
+    ...edges.map((item) => ({ group: 'edges', data: item })),
+  ];
   cy = window.cytoscape({
-    container: container,
-    elements: elements,
+    container: canvas,
+    elements,
+    layout: {
+      name: 'breadthfirst', directed: true, spacingFactor: 0.9, padding: 34, animate: false,
+      boundingBox: { x1: 0, y1: 0, w: 520, h: Math.max(170, nodes.length * 95) },
+    },
     style: [
       {
         selector: 'node',
         style: {
-          'label': 'data(label)',
-          'color': '#F0F4F1',
-          'font-size': '12px',
-          'font-family': 'sans-serif',
-          'font-weight': '600',
-          'text-valign': 'center',
-          'text-halign': 'center',
-          'background-color': '#111815',
-          'border-width': 2,
-          'border-color': '#9BE5B5',
-          'width': 'data(width)',
-          'height': 'data(height)',
-          'shape': 'round-rectangle',
-          'corner-radius': '10px',
-          'text-wrap': 'wrap',
-          'text-max-width': '140px',
-          'shadow-blur': 16,
-          'shadow-color': 'rgba(155, 229, 181, 0.25)',
-          'shadow-opacity': 0.8,
+          label: 'data(display)', shape: 'round-rectangle', width: 198, height: 56,
+          'background-color': read('--surface-elevated'), 'border-color': accent, 'border-width': 2,
+          color: read('--text-primary'), 'font-family': 'Inter, sans-serif', 'font-size': 14,
+          'text-wrap': 'wrap', 'text-max-width': 179, 'text-halign': 'center', 'text-valign': 'center',
         },
       },
       {
-        selector: 'node[type="entry"]',
-        style: {
-          'border-color': '#2ECC71',
-          'background-color': 'rgba(46, 204, 113, 0.12)',
-          'shadow-color': 'rgba(46, 204, 113, 0.4)',
-        },
+        selector: 'node[category = "misconfiguration"]',
+        style: { 'border-color': accent },
       },
       {
-        selector: 'node[type="execution"]',
-        style: {
-          'shape': 'ellipse',
-          'border-color': '#A0ADA5',
-          'background-color': '#18211D',
-          'width': 60,
-          'height': 60,
-        },
+        selector: 'node[category = "privilege"]',
+        style: { 'border-style': 'dashed' },
       },
       {
-        selector: 'node[type="privilege"]',
-        style: {
-          'border-color': '#FFA94D',
-          'background-color': 'rgba(255, 169, 77, 0.12)',
-          'shadow-color': 'rgba(255, 169, 77, 0.4)',
-        },
+        selector: 'node[category = "impact"]',
+        style: { 'border-color': read('--severity-info') },
       },
-      {
-        selector: 'node[type="secret"]',
-        style: {
-          'border-color': '#FF5C5C',
-          'background-color': 'rgba(255, 92, 92, 0.14)',
-          'shadow-color': 'rgba(255, 92, 92, 0.4)',
-        },
-      },
-      {
-        selector: 'node[type="sink"]',
-        style: {
-          'border-color': '#9BE5B5',
-          'background-color': 'rgba(155, 229, 181, 0.18)',
-          'border-width': 3,
-          'shadow-color': 'rgba(155, 229, 181, 0.65)',
-        },
-      },
+      ...['critical', 'high', 'medium', 'low', 'info'].map((severity) => ({
+        selector: 'node[severity = "' + severity.toUpperCase() + '"]',
+        style: { 'border-color': read('--severity-' + severity) },
+      })),
+      { selector: 'node:selected', style: { 'border-width': 4 } },
       {
         selector: 'edge',
         style: {
-          'width': 2.5,
-          'line-color': 'rgba(160, 173, 165, 0.4)',
-          'curve-style': 'bezier',
-          'target-arrow-shape': 'triangle',
-          'target-arrow-color': '#9BE5B5',
-          'arrow-scale': 1.2,
-        },
-      },
-      {
-        selector: 'edge[severity="critical"]',
-        style: {
-          'line-color': 'rgba(255, 92, 92, 0.65)',
-          'target-arrow-color': '#FF5C5C',
-          'width': 3,
+          width: 2.5, 'line-color': accent, 'target-arrow-color': accent,
+          'target-arrow-shape': 'triangle', 'curve-style': 'bezier',
+          'underlay-color': accent, 'underlay-opacity': 0.17, 'underlay-padding': 4,
         },
       },
     ],
-    layout: {
-      name: 'breadthfirst',
-      directed: true,
-      padding: 50,
-      spacingFactor: 1.4,
-    },
+    minZoom: 0.1,
+    maxZoom: 2.5,
+    boxSelectionEnabled: false,
   });
-
-  cy.on('tap', 'node', (evt) => {
-    const node = evt.target;
-    const ruleId = node.data('ruleId');
-    if (ruleId) {
-      window.router.navigate(`remediation?rule_id=${encodeURIComponent(ruleId)}`);
-    }
+  canvas.setAttribute('aria-label', chain.chain_type + ' attack path topology. Use List for the text view.');
+  cy.on('tap', 'node', (event) => {
+    const info = event.target.data();
+    detail.replaceChildren(node('strong', info.label), node('p', info.job || ''));
+    if (info.severity) detail.append(badge(info.severity));
+    detail.classList.remove('hidden');
   });
 }
 
-function buildCytoscapeElements(chains, findings) {
-  const nodes = [];
-  const edges = [];
-  const nodeSet = new Set();
-
-  chains.forEach((chain, cIdx) => {
-    const members = chain.finding_ids || chain.findings || [];
-    const chainType = chain.chain_type || 'chain';
-
-    // 1. Entry Point Node
-    const entryId = `entry_${cIdx}`;
-    if (!nodeSet.has(entryId)) {
-      nodeSet.add(entryId);
-      nodes.push({
-        data: {
-          id: entryId,
-          label: chain.trigger_label || 'Untrusted Trigger',
-          type: 'entry',
-          width: 170,
-          height: 48,
-        },
-      });
-    }
-
-    // 2. Middle execution step
-    const execId = `exec_${cIdx}`;
-    if (!nodeSet.has(execId)) {
-      nodeSet.add(execId);
-      nodes.push({
-        data: {
-          id: execId,
-          label: 'Workflow\nExecution',
-          type: 'execution',
-          width: 65,
-          height: 65,
-        },
-      });
-      edges.push({
-        data: {
-          id: `edge_${entryId}_${execId}`,
-          source: entryId,
-          target: execId,
-        },
-      });
-    }
-
-    // 3. Vulnerability findings in the chain
-    members.forEach((mId, mIdx) => {
-      const fNodeId = `node_${mId}_${cIdx}`;
-      const fObj = findings.find((f) => f.id === mId || f.rule_id === mId) || {};
-      const ruleId = fObj.rule_id || mId;
-      const title = fObj.title || ruleId;
-      const sev = (fObj.severity || 'high').toLowerCase();
-
-      let nodeType = 'privilege';
-      if (ruleId.includes('SECRET') || ruleId.includes('CREDENTIAL')) nodeType = 'secret';
-
-      if (!nodeSet.has(fNodeId)) {
-        nodeSet.add(fNodeId);
-        nodes.push({
-          data: {
-            id: fNodeId,
-            label: `${title}\n(${ruleId})`,
-            type: nodeType,
-            ruleId: ruleId,
-            width: 180,
-            height: 52,
-          },
-        });
-        edges.push({
-          data: {
-            id: `edge_${execId}_${fNodeId}`,
-            source: execId,
-            target: fNodeId,
-            severity: sev,
-          },
-        });
-      }
-
-      // 4. Connect to Compromise Sink
-      const sinkId = `sink_${cIdx}`;
-      if (!nodeSet.has(sinkId)) {
-        nodeSet.add(sinkId);
-        nodes.push({
-          data: {
-            id: sinkId,
-            label: chain.impact_label || 'Supply-Chain\nCompromise',
-            type: 'sink',
-            width: 180,
-            height: 54,
-          },
-        });
-      }
-      edges.push({
-        data: {
-          id: `edge_${fNodeId}_${sinkId}`,
-          source: fNodeId,
-          target: sinkId,
-          severity: sev,
-        },
-      });
-    });
+function renderList(chain) {
+  const { nodes, edges } = graphElements(chain);
+  const heading = node('h3', chain.chain_type);
+  const score = node('p', 'Chain score ' + displayScore(chain.chain_score) + ' / 10', 'field-help');
+  const ordered = node('ol', '', 'path-node-list');
+  const byId = new Map(nodes.map((item) => [item.id, item.label]));
+  nodes.forEach((item) => {
+    const row = node('li');
+    row.append(node('strong', item.label));
+    if (item.severity) row.append(badge(item.severity));
+    const next = edges.filter((edge) => edge.source === item.id);
+    next.forEach((edge) => row.append(node('p', (edge.label || 'leads to').replaceAll('_', ' ') + ' → ' + byId.get(edge.target))));
+    ordered.append(row);
   });
-
-  return [...nodes, ...edges];
+  list.replaceChildren(heading, score, node('p', chain.narrative), ordered);
 }
 
-function showEmptyGraph(msg) {
-  const container = document.getElementById('cy-attack-graph');
-  if (container) {
-    container.innerHTML = `
-      <div class="graph-empty-state">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#9BE5B5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="graph-empty-icon">
-          <rect width="6" height="6" x="16" y="16" rx="1"/>
-          <rect width="6" height="6" x="2" y="16" rx="1"/>
-          <rect width="6" height="6" x="9" y="2" rx="1"/>
-          <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/>
-          <path d="M12 12V8"/>
-        </svg>
-        <p class="graph-empty-copy">${msg}</p>
-      </div>
-    `;
+function render() {
+  cy?.destroy();
+  cy = undefined;
+  const chain = select.disabled ? undefined : chains[select.selectedIndex];
+  const data = graphElements(chain);
+  renderStats(data);
+  canvas.classList.toggle('hidden', !graphMode || !chain);
+  list.classList.toggle('hidden', graphMode || !chain);
+  detail.classList.add('hidden');
+  fitButton.disabled = !graphMode || !chain;
+  if (!chain) return;
+  if (graphMode) renderCanvas(data, chain);
+  else renderList(chain);
+}
+
+function setMode(next) {
+  graphMode = next;
+  graphButton.classList.toggle('active', graphMode);
+  listButton.classList.toggle('active', !graphMode);
+  graphButton.setAttribute('aria-pressed', String(graphMode));
+  listButton.setAttribute('aria-pressed', String(!graphMode));
+  render();
+}
+
+select.addEventListener('change', render);
+graphButton.addEventListener('click', () => setMode(true));
+listButton.addEventListener('click', () => setMode(false));
+fitButton.addEventListener('click', () => cy?.fit(undefined, 34));
+window.addEventListener('themeChanged', () => {
+  if (cy && window.router?.currentRoute === 'attack-graph') render();
+});
+
+async function init(params) {
+  const version = ++fetchVersion;
+  const status = document.getElementById('graph-status');
+  chains = [];
+  select.replaceChildren();
+  select.disabled = true;
+  const critical = document.getElementById('graph-critical-count');
+  critical.textContent = '—';
+  const label = document.getElementById('graph-scan-label');
+  label.textContent = 'Correlated paths from a stored workflow scan.';
+  setMode(true);
+  setStatus(status, 'Loading attack paths…');
+  const result = await getStoredScan(api, params, 'chain_count');
+  if (version !== fetchVersion || window.router.currentRoute !== 'attack-graph') return;
+  if (!result.ok) {
+    setStatus(status, result.message);
+    return;
   }
+  const scan = result.data;
+  chains = scan.chains || [];
+  const criticalIds = new Set((scan.findings || []).filter((item) => item.severity === 'CRITICAL').map((item) => item.id));
+  critical.textContent = chains.filter((chain) => chain.finding_ids?.some((id) => criticalIds.has(id))).length;
+  label.textContent = [scan.repo_name || scan.source_type, scan.scanned_at].filter(Boolean).join(' · ');
+  if (!chains.length) {
+    setStatus(status, 'This scan found no correlated attack paths.');
+    return;
+  }
+  select.replaceChildren(...chains.map((chain) => node('option', chain.chain_type + ' · ' + (chain.job_id || chain.id))));
+  select.disabled = false;
+  setStatus(status);
+  render();
 }
 
-export const AttackGraphModule = {
-  init,
-};
-window.AttackGraphModule = AttackGraphModule;
+window.AttackGraphModule = { init };

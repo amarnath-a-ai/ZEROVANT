@@ -41,7 +41,13 @@ class Router {
     if (isLanding) {
       if (landingEl) landingEl.classList.remove('hidden');
       if (workspaceEl) workspaceEl.classList.add('hidden');
-      window.scrollTo(0, 0);
+      if (params.get('section') === 'capabilities') {
+        const capabilities = document.getElementById('capabilities');
+        capabilities.focus({ preventScroll: true });
+        capabilities.scrollIntoView();
+      } else {
+        window.scrollTo(0, 0);
+      }
       hydrateIcons();
       return;
     }
@@ -66,8 +72,10 @@ class Router {
       const target = link.getAttribute('data-route');
       if (target === path) {
         link.classList.add('active');
+        link.setAttribute('aria-current', 'page');
       } else {
         link.classList.remove('active');
+        link.removeAttribute('aria-current');
       }
     });
 

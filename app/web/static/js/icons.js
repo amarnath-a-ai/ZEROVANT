@@ -81,23 +81,11 @@ export function renderBrandMark(options = {}) {
   const size = options.size || 28;
   const className = options.className || "zerovant-brand-svg";
 
-  return `<svg class="${className}" width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="ZEROVANT Emblem">
-    <defs>
-      <linearGradient id="zv-grad-emerald" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#9BE5B5"/>
-        <stop offset="100%" stop-color="#326B4C"/>
-      </linearGradient>
-      <linearGradient id="zv-grad-stroke" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8"/>
-        <stop offset="100%" stop-color="#9BE5B5" stop-opacity="0.2"/>
-      </linearGradient>
-    </defs>
-    <!-- Faceted Cyber Shield Outer Boundary -->
-    <path d="M18 3L31 8V18C31 26 25 31.5 18 34C11 31.5 5 26 5 18V8L18 3Z" stroke="url(#zv-grad-stroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <!-- Stylized Pipeline 'Z' & Nodes -->
-    <path d="M11 12H25L13 23H25" stroke="url(#zv-grad-emerald)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="11" cy="12" r="2" fill="#9BE5B5"/>
-    <circle cx="25" cy="23" r="2" fill="#9BE5B5"/>
+  return `<svg class="${className}" width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+    <path d="M18 3L31 8V18C31 26 25 31.5 18 34C11 31.5 5 26 5 18V8L18 3Z" stroke="currentColor" stroke-width="1.6" stroke-opacity="0.72" stroke-linejoin="round"/>
+    <path d="M11 12H25L13 23H25" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="11" cy="12" r="2" fill="currentColor"/>
+    <circle cx="25" cy="23" r="2" fill="currentColor"/>
   </svg>`;
 }
 

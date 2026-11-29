@@ -50,8 +50,8 @@ document.addEventListener('DOMContentLoaded', () => {
     hydrateIcons();
   });
 
-  window.router.register('scanner', () => {
-    if (window.ScannerModule) window.ScannerModule.init();
+  window.router.register('scanner', (params) => {
+    if (window.ScannerModule) window.ScannerModule.init(params);
     hydrateIcons();
   });
 
@@ -109,9 +109,26 @@ document.addEventListener('DOMContentLoaded', () => {
   const sidebar = document.querySelector('.app-sidebar');
   if (mobileToggle && sidebar) {
     mobileToggle.addEventListener('click', () => {
-      sidebar.classList.toggle('open');
+      const open = sidebar.classList.toggle('open');
+      mobileToggle.setAttribute('aria-expanded', String(open));
     });
   }
+
+  // Close the mobile navigation after selection or Escape.
+  const closeMenu = () => {
+    sidebar.classList.remove('open');
+    mobileToggle.setAttribute('aria-expanded', 'false');
+  };
+  sidebar.addEventListener('click', (event) => {
+    if (event.target.closest('.sidebar-link')) closeMenu();
+  });
+  window.addEventListener('hashchange', closeMenu);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && sidebar.classList.contains('open')) {
+      closeMenu();
+      mobileToggle.focus();
+    }
+  });
 
   // 5. Global Topbar Search
   const topbarSearch = document.getElementById('global-search-input');

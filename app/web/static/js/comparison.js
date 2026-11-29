@@ -4,6 +4,7 @@
  */
 
 import { escapeHTML } from './api.js';
+import { displayScore } from './presentation.js';
 
 let activeRepoId = null;
 let repoScans = [];
@@ -23,7 +24,7 @@ async function init(params) {
   }
 
   repoSelect.innerHTML = repos.map((r) => `
-    <option value="${escapeHTML(r.id)}">${escapeHTML(r.name || 'Unnamed')} (${Number(r.scan_count) || 1} scans)</option>
+    <option value="${escapeHTML(r.id)}">${escapeHTML(r.name || 'Unnamed')} (${escapeHTML(r.scan_count ?? '—')} scans)</option>
   `).join('');
 
   activeRepoId = repoId || repos[0].id;
@@ -57,10 +58,8 @@ async function loadHistory(repoId) {
   }
 
   const optionsHTML = repoScans.map((s, idx) => {
-    const rawScore = s.repo_score !== undefined ? s.repo_score : 0;
-    const scoreVal = Math.max(0, Math.min(100, Math.round(100 - rawScore)));
-    const date = s.scanned_at ? s.scanned_at.split('T')[0] : `Scan #${idx + 1}`;
-    return `<option value="${escapeHTML(s.scan_id)}">Scan #${idx + 1} (${escapeHTML(date)}) — Posture: ${scoreVal}/100</option>`;
+    const date = s.scanned_at || '—';
+    return `<option value="${escapeHTML(s.scan_id)}">Scan #${idx + 1} (${escapeHTML(date)}) — Risk: ${displayScore(s.repo_score)} / 100</option>`;
   }).join('');
 
   selectA.innerHTML = optionsHTML;
@@ -145,7 +144,7 @@ async function runComparison() {
                 <tr>
                   <td><span class="mono text-accent">${escapeHTML(f.rule_id)}</span></td>
                   <td>${escapeHTML(f.title || f.rule_id)}</td>
-                  <td><span class="badge badge-low"><span class="badge-dot"></span> ${escapeHTML((f.severity || 'LOW').toUpperCase())}</span></td>
+                  <td><span class="badge badge-${escapeHTML(f.severity?.toLowerCase())}">${escapeHTML(f.severity || 'Unknown')}</span></td>
                   <td><span class="location-tag">${escapeHTML(f.file_path || '')}</span></td>
                 </tr>
               `).join('')}
@@ -168,7 +167,7 @@ async function runComparison() {
                 <tr>
                   <td><span class="mono text-critical">${escapeHTML(f.rule_id)}</span></td>
                   <td>${escapeHTML(f.title || f.rule_id)}</td>
-                  <td><span class="badge badge-critical"><span class="badge-dot"></span> ${escapeHTML((f.severity || 'CRITICAL').toUpperCase())}</span></td>
+                  <td><span class="badge badge-${escapeHTML(f.severity?.toLowerCase())}">${escapeHTML(f.severity || 'Unknown')}</span></td>
                   <td><span class="location-tag">${escapeHTML(f.file_path || '')}</span></td>
                 </tr>
               `).join('')}

@@ -171,4 +171,5 @@ def test_repository_links_validate_destination_before_html_rendering():
     asset = Path("app/web/static/js/repositories.js").read_text(encoding="utf-8")
     assert "url.origin === 'https://github.com'" in asset
     assert "const repositoryURL = githubRepositoryURL(r.url)" in asset
-    assert 'href="' + '$' + "{escapeHTML(repositoryURL || '#')}" in asset
+    assert 'repositoryURL ? `<a href="${escapeHTML(repositoryURL)}"' in asset
+    assert ": escapeHTML(r.url || 'Local or pasted source')" in asset

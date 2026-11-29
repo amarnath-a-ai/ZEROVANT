@@ -11,21 +11,11 @@
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/glass.css">
   <link rel="stylesheet" href="/static/css/components.css">
-  <link rel="stylesheet" href="/static/css/landing.css">
-  <link rel="stylesheet" href="/static/css/dashboard.css">
   <link rel="stylesheet" href="/static/css/pages.css">
   <!-- Cytoscape recognizes this ID and skips injecting its inline container stylesheet. -->
   <link id="__________cytoscape_stylesheet" rel="stylesheet" href="/static/css/details.css">
-  <link rel="stylesheet" href="/static/css/responsive.css">
 </head>
 <body>
-  <!-- Ambient Liquid Glow Spheres -->
-  <div class="liquid-glow-container" aria-hidden="true">
-    <div class="liquid-orb-1"></div>
-    <div class="liquid-orb-2"></div>
-    <div class="liquid-orb-3"></div>
-  </div>
-
   <!-- Toast Notification Container -->
   <div id="toast-container" aria-live="polite"></div>
 
@@ -33,151 +23,73 @@
   <!-- 1. PUBLIC LANDING VIEW                                                    -->
   <!-- ========================================================================= -->
   <div id="view-landing" class="landing-page">
-    <!-- Floating Translucent Navigation Bar -->
-    <header class="landing-nav">
-      <a href="#landing" class="brand-logo">
-        <span data-brand-mark="true" data-size="28"></span>
-        <span>ZEROVANT</span>
-      </a>
-
-      <ul class="nav-links">
-        <li><a href="#overview" data-route="overview" class="nav-link">Platform</a></li>
-        <li><a href="#scanner" data-route="scanner" class="nav-link">Scanner</a></li>
-        <li><a href="#policies" data-route="policies" class="nav-link">Rules &amp; Chains</a></li>
-        <li><a href="#analytics" data-route="analytics" class="nav-link">Risk Methodology</a></li>
-      </ul>
-
+    <header class="landing-nav glass glass-strong">
+      <a href="#landing" class="brand-logo"><span data-brand-mark data-size="30"></span> ZEROVANT</a>
+      <nav aria-label="Product">
+        <a class="nav-link" href="#overview">Product</a>
+        <a class="nav-link" href="#landing?section=capabilities">Solutions</a>
+        <a class="nav-link" href="#policies">Rules</a>
+        <a class="nav-link" href="https://github.com/amarnath-a-ai/ZEROVANT/tree/main/docs">Docs</a>
+      </nav>
       <div class="nav-actions">
-        <button class="btn-icon theme-toggle-btn" aria-label="Toggle Theme">
-          <span class="theme-icon-container"><i data-lucide="sun" data-size="18"></i></span>
-        </button>
-        <button class="btn btn-primary btn-sm" data-route="overview">
-          Launch App <i data-lucide="arrow-right" data-size="14"></i>
-        </button>
+        <button class="btn btn-icon theme-toggle-btn neo" type="button" aria-label="Toggle theme"><span class="theme-icon-container"></span></button>
+        <a class="btn btn-primary" href="#overview">Launch App <i data-lucide="arrow-right" data-size="16"></i></a>
       </div>
     </header>
-
-    <main>
-      <!-- Hero Section -->
-      <section class="landing-hero">
+    <main class="landing-main">
+      <section class="landing-hero" aria-labelledby="landing-title">
         <div class="hero-content">
-          <div class="hero-badge">
-            <i data-lucide="shield" data-size="14"></i>
-            <span>CI/CD Security Auditor</span>
-          </div>
-          <h1 class="hero-title">Defend Your<br><span>Software Pipeline.</span></h1>
-          <p class="hero-desc">
-            Discover hidden workflow vulnerabilities, correlate multi-step attack paths, and remediate supply-chain risks before malicious code reaches production.
-          </p>
-          <div class="hero-ctas">
-            <button class="btn btn-primary" data-route="scanner">
-              Scan Repository <i data-lucide="arrow-right" data-size="16"></i>
-            </button>
-            <button class="btn btn-secondary" data-route="overview">Explore Platform</button>
+          <p class="hero-kicker"><i data-lucide="shield" data-size="16"></i> GitHub Actions security auditor</p>
+          <h1 id="landing-title">Defend Your<br><span>Software Pipeline.</span></h1>
+          <p class="hero-description">Scan workflow YAML, see which findings connect into attack paths, and review fixes before changes reach production.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#scanner">Scan Repository <i data-lucide="arrow-right" data-size="16"></i></a>
+            <a class="btn glass" href="#overview">Explore Dashboard</a>
           </div>
         </div>
-
-        <!-- 3D Liquid-Glass Hero Centerpiece -->
-        <div class="hero-visual">
-          <div class="hero-emblem-container">
-            <div class="hero-emblem-glow"></div>
-            <div class="hero-emblem-ring"></div>
-            <div class="hero-glass-slab">
-              <div class="glass-slab-depth"></div>
-              <div class="glass-slab-face">
-                <div class="emblem-mark" data-brand-mark="true" data-size="84"></div>
-                <div class="landing-terminal-status">
-                  30 RULES &bull; 10 ATTACK CHAINS
-                </div>
-              </div>
-            </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-halo"></div>
+          <div class="hero-orbit"></div>
+          <div class="hero-crystal">
+            <div class="crystal-depth"></div>
+            <div class="crystal-inset"></div>
+            <div class="crystal-face"><span data-brand-mark data-size="148"></span></div>
           </div>
+          <div class="hero-orbit hero-orbit-front"></div>
         </div>
       </section>
-
-      <!-- Bottom Floating Capabilities Dock (matching reference) -->
-      <div class="landing-capabilities-dock-container">
-        <div class="capabilities-dock">
-          <div class="dock-item">
-            <i data-lucide="code-2" data-size="18"></i>
-            <span>Workflow Analysis</span>
-          </div>
-          <div class="dock-item">
-            <i data-lucide="shield-alert" data-size="18"></i>
-            <span>Vulnerability Detection</span>
-          </div>
-          <div class="dock-item">
-            <i data-lucide="network" data-size="18"></i>
-            <span>Attack-Chain Correlation</span>
-          </div>
-          <div class="dock-item">
-            <i data-lucide="terminal" data-size="18"></i>
-            <span>Explainable Remediation</span>
-          </div>
-        </div>
+      <div class="feature-strip glass" aria-label="Explore ZEROVANT">
+        <a href="#scanner"><i data-lucide="code-2" data-size="19"></i> Workflow Analysis</a>
+        <a href="#findings"><i data-lucide="shield-alert" data-size="19"></i> Findings Explorer</a>
+        <a href="#attack-graph"><i data-lucide="network" data-size="19"></i> Attack Graph</a>
+        <a href="#remediation"><i data-lucide="wrench" data-size="19"></i> Remediation</a>
       </div>
-
-      <!-- Capabilities Detailed Section -->
-      <section class="landing-capabilities-detailed">
-        <div class="section-header">
-          <h2>Core Security Capabilities</h2>
-          <p>Engineered for deterministic static analysis of GitHub Actions workflows.</p>
-        </div>
-
-        <div class="capabilities-grid">
-          <div class="glass-card capability-card glass-card-hover">
-            <div class="capability-icon-wrap">
-              <i data-lucide="code-2" data-size="22"></i>
-            </div>
-            <h4>Workflow Analysis</h4>
-            <p>AST line-preserving parser that inspects jobs, triggers, permissions, steps, and expressions without code execution.</p>
-          </div>
-
-          <div class="glass-card capability-card glass-card-hover">
-            <div class="capability-icon-wrap">
-              <i data-lucide="shield-alert" data-size="22"></i>
-            </div>
-            <h4>Vulnerability Detection</h4>
-            <p>Comprehensive rule engine scanning for 30 static misconfigurations across credentials, injections, and excessive scopes.</p>
-          </div>
-
-          <div class="glass-card capability-card glass-card-hover">
-            <div class="capability-icon-wrap">
-              <i data-lucide="network" data-size="22"></i>
-            </div>
-            <h4>Attack-Chain Correlation</h4>
-            <p>Contextual graph correlation matching isolated findings into 10 composite attack paths like Pwn-Request and OIDC Abuse.</p>
-          </div>
-
-          <div class="glass-card capability-card glass-card-hover">
-            <div class="capability-icon-wrap">
-              <i data-lucide="terminal" data-size="22"></i>
-            </div>
-            <h4>Explainable Remediation</h4>
-            <p>Deterministic What / Why / How guidance accompanied by unified-diff YAML patches for immediate developer remediation.</p>
-          </div>
+      <section class="landing-capabilities" id="capabilities" tabindex="-1" aria-labelledby="capabilities-title">
+        <h2 id="capabilities-title">From workflow YAML to a fix</h2>
+        <div class="capability-grid">
+          <article class="glass capability-card">
+            <i data-lucide="code-2" data-size="24"></i><h3>Inspect workflows</h3>
+            <p>Scan GitHub Actions workflows from a repository, pasted YAML, or a permitted local directory.</p>
+          </article>
+          <article class="glass capability-card">
+            <i data-lucide="shield-alert" data-size="24"></i><h3>Review the evidence</h3>
+            <p>Find source locations and trace related misconfigurations through the attack graph.</p>
+          </article>
+          <article class="glass capability-card">
+            <i data-lucide="wrench" data-size="24"></i><h3>Plan the remediation</h3>
+            <p>Read why a finding matters, copy a suggested fix, and compare scans after making changes.</p>
+          </article>
         </div>
       </section>
     </main>
-
     <footer class="landing-footer">
-      <div class="footer-inner">
-        <div>&copy; 2026 ZEROVANT. Final-year CSE Capstone Project.</div>
-        <div class="flex gap-4">
-          <a href="/api/health" target="_blank" rel="noopener">API Health</a>
-          <a href="#overview" data-route="overview">Dashboard</a>
-          <a href="#policies" data-route="policies">Security Policies</a>
-        </div>
-      </div>
+      <div><span>ZEROVANT</span><a href="/api/health">API Health</a><a href="#policies">Rules</a></div>
     </footer>
   </div>
 
-  <!-- ========================================================================= -->
-  <!-- 2. AUTHENTICATED WORKSPACE SHELL                                         -->
-  <!-- ========================================================================= -->
   <div id="view-workspace" class="app-workspace hidden">
     <!-- Left Translucent Sidebar -->
-    <aside class="app-sidebar">
+    <aside class="app-sidebar glass" id="workspace-navigation">
       <div class="sidebar-header">
         <a href="#landing" class="brand-logo" data-route="landing">
           <span data-brand-mark="true" data-size="26"></span>
@@ -185,42 +97,42 @@
         </a>
       </div>
 
-      <nav class="sidebar-nav">
+      <nav class="sidebar-nav" aria-label="Workspace">
         <div class="nav-section-title">Navigation</div>
-        <a class="sidebar-link active" data-route="overview">
+        <a class="sidebar-link active" href="#overview" data-route="overview">
           <span class="sidebar-icon"><i data-lucide="layout-dashboard"></i></span> Overview
         </a>
-        <a class="sidebar-link" data-route="scanner">
+        <a class="sidebar-link" href="#scanner" data-route="scanner">
           <span class="sidebar-icon"><i data-lucide="radar"></i></span> Scan Repository
         </a>
-        <a class="sidebar-link" data-route="repositories">
+        <a class="sidebar-link" href="#repositories" data-route="repositories">
           <span class="sidebar-icon"><i data-lucide="folder-git-2"></i></span> Repositories
         </a>
-        <a class="sidebar-link" data-route="findings">
+        <a class="sidebar-link" href="#findings" data-route="findings">
           <span class="sidebar-icon"><i data-lucide="shield-alert"></i></span> Findings
-          <span class="sidebar-badge" id="sidebar-findings-count">0</span>
+
         </a>
-        <a class="sidebar-link" data-route="attack-graph">
+        <a class="sidebar-link" href="#attack-graph" data-route="attack-graph">
           <span class="sidebar-icon"><i data-lucide="network"></i></span> Attack Graph
         </a>
-        <a class="sidebar-link" data-route="analytics">
+        <a class="sidebar-link" href="#analytics" data-route="analytics">
           <span class="sidebar-icon"><i data-lucide="trending-up"></i></span> Risk Analytics
         </a>
-        <a class="sidebar-link" data-route="remediation">
+        <a class="sidebar-link" href="#remediation" data-route="remediation">
           <span class="sidebar-icon"><i data-lucide="wrench"></i></span> Remediation
         </a>
 
         <div class="nav-section-title">Governance</div>
-        <a class="sidebar-link" data-route="policies">
-          <span class="sidebar-icon"><i data-lucide="file-check-2"></i></span> Security Policies
+        <a class="sidebar-link" href="#policies" data-route="policies">
+          <span class="sidebar-icon"><i data-lucide="file-check-2"></i></span> Rules
         </a>
-        <a class="sidebar-link" data-route="comparison">
+        <a class="sidebar-link" href="#comparison" data-route="comparison">
           <span class="sidebar-icon"><i data-lucide="git-compare-arrows"></i></span> Scan Comparison
         </a>
       </nav>
 
       <div class="sidebar-footer">
-        <a class="sidebar-link" data-route="settings">
+        <a class="sidebar-link" href="#settings" data-route="settings">
           <span class="sidebar-icon"><i data-lucide="settings"></i></span> Settings
         </a>
       </div>
@@ -229,25 +141,22 @@
     <!-- Main Workspace Application -->
     <div class="app-main">
       <!-- Topbar -->
-      <header class="app-topbar">
+      <header class="app-topbar glass">
         <div class="topbar-left">
-          <button id="btn-mobile-menu" class="btn btn-icon hidden mobile-menu-btn" aria-label="Toggle menu">
+          <button id="btn-mobile-menu" aria-expanded="false" aria-controls="workspace-navigation" class="btn btn-icon hidden mobile-menu-btn" aria-label="Toggle menu">
             <i data-lucide="sliders" data-size="18"></i>
           </button>
           <div class="global-search-container">
             <span class="global-search-icon"><i data-lucide="search" data-size="16"></i></span>
-            <input type="text" id="global-search-input" class="global-search-input" placeholder="Search repositories, findings, rules...">
+            <input type="text" id="global-search-input" aria-label="Search findings" class="global-search-input" placeholder="Search findings…">
           </div>
         </div>
 
         <div class="topbar-right">
-          <button class="btn btn-icon" id="topbar-notifications-btn" aria-label="Notifications" title="Notifications">
-            <i data-lucide="bell" data-size="18"></i>
-          </button>
-          <button class="btn btn-icon theme-toggle-btn" aria-label="Toggle Theme" title="Toggle Theme">
+          <button class="btn btn-icon theme-toggle-btn neo" aria-label="Toggle Theme" title="Toggle Theme">
             <span class="theme-icon-container"><i data-lucide="sun" data-size="18"></i></span>
           </button>
-          <div class="user-avatar" title="Security Auditor Session">Z</div>
+          <a class="btn btn-primary topbar-scan" href="#scanner"><i data-lucide="plus" data-size="16"></i> New Scan</a>
         </div>
       </header>
 
@@ -259,309 +168,77 @@
         <!-- ================================================================= -->
         <section id="screen-overview" class="app-screen">
           <div class="page-header">
-            <div>
-              <h2 class="page-title">Command Overview</h2>
-              <p class="page-desc">Security posture across your CI/CD pipelines</p>
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="glass-pill"><i data-lucide="calendar" data-size="14"></i> Last 30 days <i data-lucide="chevron-down" data-size="14"></i></span>
-              <button class="btn btn-primary btn-sm" data-route="scanner">
-                <i data-lucide="play" data-size="14"></i> Run Scan
-              </button>
-            </div>
+            <div><h2 class="page-title">Command Overview</h2><p class="page-desc">Risk and findings across stored workflow scans.</p></div>
+            <a class="btn btn-primary" href="#scanner"><i data-lucide="play" data-size="16"></i> Run Scan</a>
           </div>
-
-          <!-- Top Row: Security Score Arc Gauge & 5-Metric Strip -->
-          <div class="overview-top-grid">
-            <!-- Score Card with Radial Arc Gauge -->
-            <div class="glass-card score-card">
-              <div class="metric-strip-header w-full">
-                <span>Security Score</span>
-                <i data-lucide="shield-check" data-size="16"></i>
-              </div>
-              <div class="radial-gauge-container">
-                <svg class="radial-gauge-svg" viewBox="0 0 200 110">
-                  <path class="radial-gauge-track" d="M 20 100 A 80 80 0 0 1 180 100"/>
-                  <path id="overview-radial-fill" class="radial-gauge-fill" d="M 20 100 A 80 80 0 0 1 180 100" stroke-dasharray="251.2" stroke-dashoffset="32.6"/>
+          <p id="overview-status" class="page-status hidden" role="status"></p>
+          <div class="posture-grid">
+            <article class="solid score-panel">
+              <div class="panel-heading"><h3>Average risk score</h3><i data-lucide="shield-check" data-size="20"></i></div>
+              <div class="risk-gauge">
+                <svg viewBox="0 0 160 92" aria-hidden="true">
+                  <path class="gauge-track" d="M14 80a66 66 0 0 1 132 0" pathLength="100"/>
+                  <path class="gauge-value hidden" d="M14 80a66 66 0 0 1 132 0" pathLength="100"/>
                 </svg>
-                <div class="score-value-wrap">
-                  <div class="score-big-num" id="overview-score-value">87</div>
-                  <div class="score-max-num">/100</div>
-                </div>
+                <div class="gauge-reading"><strong id="overview-score">—</strong><span>/ 100</span></div>
               </div>
-              <div class="score-delta-badge">
-                <i data-lucide="trending-up" data-size="14"></i>
-                <span id="overview-score-status">+12 pts &bull; Healthy</span>
-              </div>
-            </div>
-
-            <!-- 5-Metric Strip -->
-            <div class="overview-metrics-strip">
-              <div class="glass-card metric-strip-card">
-                <div class="metric-strip-header">
-                  <span>Total Findings</span>
-                  <i data-lucide="layers" data-size="16"></i>
-                </div>
-                <div class="metric-strip-value" id="overview-stat-total">0</div>
-                <div class="metric-strip-footer text-accent">&darr; 36% vs last week</div>
-              </div>
-
-              <div class="glass-card metric-strip-card border-critical">
-                <div class="metric-strip-header">
-                  <span>Critical</span>
-                  <i data-lucide="shield-alert" data-size="16" class="text-critical"></i>
-                </div>
-                <div class="metric-strip-value text-critical" id="overview-stat-critical">0</div>
-                <div class="metric-strip-footer">Requires immediate action</div>
-              </div>
-
-              <div class="glass-card metric-strip-card border-high">
-                <div class="metric-strip-header">
-                  <span>High</span>
-                  <i data-lucide="alert-triangle" data-size="16" class="text-high"></i>
-                </div>
-                <div class="metric-strip-value text-high" id="overview-stat-high">0</div>
-                <div class="metric-strip-footer">Priority remediation</div>
-              </div>
-
-              <div class="glass-card metric-strip-card border-medium">
-                <div class="metric-strip-header">
-                  <span>Medium</span>
-                  <i data-lucide="info" data-size="16" class="text-medium"></i>
-                </div>
-                <div class="metric-strip-value text-medium" id="overview-stat-medium">0</div>
-                <div class="metric-strip-footer">Policy compliance</div>
-              </div>
-
-              <div class="glass-card metric-strip-card border-low">
-                <div class="metric-strip-header">
-                  <span>Low</span>
-                  <i data-lucide="check" data-size="16" class="text-low"></i>
-                </div>
-                <div class="metric-strip-value text-low" id="overview-stat-low">0</div>
-                <div class="metric-strip-footer">Informational &amp; hygiene</div>
-              </div>
-            </div>
+              <p class="score-note">Lower is safer</p>
+            </article>
+            <div class="stat-grid" id="overview-metrics"></div>
           </div>
-
-          <!-- Bottom Row: Risk Trend Area Chart & Findings Donut -->
-          <div class="overview-charts-grid">
-            <div class="glass-card chart-card">
-              <div class="chart-card-header">
-                <div>
-                  <h3 class="chart-card-title">Risk Trend</h3>
-                  <p class="secondary-note-compact">Aggregate pipeline risk exposure</p>
-                </div>
-                <span class="glass-pill text-accent"><i data-lucide="trending-up" data-size="14"></i> +12.4%</span>
+          <div class="chart-grid">
+            <article class="solid chart-panel">
+              <div class="panel-heading"><div><h3>Risk trend</h3><p>Recent scans, oldest to newest</p></div><i data-lucide="trending-up" data-size="20"></i></div>
+              <div class="chart-frame"><canvas id="overview-trend" aria-label="Risk score per recent scan" role="img"></canvas></div>
+              <p class="chart-empty hidden" id="overview-trend-empty">Run a scan to populate the risk trend.</p>
+            </article>
+            <article class="solid chart-panel">
+              <div class="panel-heading"><div><h3>Findings by severity</h3><p>Counts across stored scans</p></div></div>
+              <div class="severity-chart-layout">
+                <div class="chart-frame donut-frame"><canvas id="overview-donut" aria-label="Findings by severity" role="img"></canvas></div>
+                <ul id="overview-severities" class="severity-key"></ul>
               </div>
-              <div class="chart-canvas-container">
-                <canvas id="overview-trend-chart"></canvas>
-              </div>
-            </div>
-
-            <div class="glass-card chart-card">
-              <div class="chart-card-header">
-                <h3 class="chart-card-title">Findings by Severity</h3>
-              </div>
-              <div class="donut-legend-wrap">
-                <div class="donut-canvas-wrap">
-                  <canvas id="overview-donut-chart"></canvas>
-                  <div class="donut-center-text">
-                    <span class="donut-center-num" id="donut-center-total">0</span>
-                    <span class="donut-center-label">Total</span>
-                  </div>
-                </div>
-                <div class="donut-legend-list">
-                  <div class="donut-legend-item">
-                    <div class="legend-label-group">
-                      <span class="legend-color-dot fill-critical"></span>
-                      <span>Critical</span>
-                    </div>
-                    <span class="mono" id="legend-count-critical">0</span>
-                  </div>
-                  <div class="donut-legend-item">
-                    <div class="legend-label-group">
-                      <span class="legend-color-dot fill-high"></span>
-                      <span>High</span>
-                    </div>
-                    <span class="mono" id="legend-count-high">0</span>
-                  </div>
-                  <div class="donut-legend-item">
-                    <div class="legend-label-group">
-                      <span class="legend-color-dot fill-medium"></span>
-                      <span>Medium</span>
-                    </div>
-                    <span class="mono" id="legend-count-medium">0</span>
-                  </div>
-                  <div class="donut-legend-item">
-                    <div class="legend-label-group">
-                      <span class="legend-color-dot fill-low"></span>
-                      <span>Low</span>
-                    </div>
-                    <span class="mono" id="legend-count-low">0</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            </article>
           </div>
-
-          <!-- Recent Scans Table -->
-          <div class="glass-card pad-150">
-            <div class="flex items-center justify-between mb-4">
-              <div>
-                <h3 class="chart-card-title">Recent Pipeline Audits</h3>
-                <p class="settings-subtitle">Latest static security assessments</p>
-              </div>
-              <button class="btn btn-outline btn-sm" data-route="repositories">View Repositories</button>
-            </div>
+          <article class="solid table-panel">
+            <div class="panel-heading"><div><h3>Recent pipeline audits</h3><p>Open a scan to inspect its findings</p></div><a class="btn btn-outline" href="#repositories">Repositories</a></div>
             <div class="table-responsive">
-              <table class="glass-table">
-                <thead>
-                  <tr>
-                    <th>Repository / Source</th>
-                    <th>Branch / Ref</th>
-                    <th>Security Score</th>
-                    <th>Findings</th>
-                    <th>Chains</th>
-                    <th>Audited At</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody id="overview-recent-scans-tbody">
-                  <tr>
-                    <td colspan="7" class="policy-empty">
-                      No scans executed yet. Launch your first pipeline audit from the Scanner.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <table class="glass-table"><thead><tr><th scope="col">Repository / source</th><th scope="col">Risk score</th><th scope="col">Findings</th><th scope="col">Chains</th><th scope="col">Scanned at</th><th scope="col">Action</th></tr></thead>
+              <tbody id="overview-audits"><tr><td colspan="6">Loading scans…</td></tr></tbody></table>
             </div>
-          </div>
+          </article>
         </section>
 
         <!-- ================================================================= -->
         <!-- SCREEN 02 — SCAN REPOSITORY                                       -->
         <!-- ================================================================= -->
         <section id="screen-scanner" class="app-screen hidden">
-          <div class="page-header">
-            <div>
-              <h2 class="page-title">Scan Repository</h2>
-              <p class="page-desc">Analyze a GitHub repository or CI/CD workflow</p>
+          <div class="page-header"><div><h2 class="page-title">Scan Repository</h2><p class="page-desc">Inspect GitHub Actions workflows from a repository, YAML, or a local directory.</p></div></div>
+          <div class="solid scan-panel">
+            <div class="panel-heading"><h3>Workflow source</h3><i data-lucide="radar" data-size="22"></i></div>
+            <div class="segmented neo" id="scan-source-controls" role="group" aria-label="Workflow source">
+              <button class="filter-tab active" type="button" data-source="repo_url" aria-pressed="true">GitHub URL</button>
+              <button class="filter-tab" type="button" data-source="yaml" aria-pressed="false">Pasted YAML</button>
+              <button class="filter-tab" type="button" data-source="local_path" aria-pressed="false">Local directory</button>
             </div>
-          </div>
-
-          <div class="scanner-container">
-            <div class="glass-card scanner-card">
-              <!-- Provider Ingestion Tabs -->
-              <div class="provider-tabs-bar">
-                <button class="provider-tab-btn active" data-source-type="github">
-                  <i data-lucide="github" data-size="16"></i> GitHub
-                </button>
-                <button class="provider-tab-btn" data-source-type="gitlab">
-                  <i data-lucide="gitlab" data-size="16"></i> GitLab
-                </button>
-                <button class="provider-tab-btn" data-source-type="bitbucket">
-                  <i data-lucide="bitbucket" data-size="16"></i> Bitbucket
-                </button>
-                <button class="provider-tab-btn" data-source-type="local">
-                  <i data-lucide="folder" data-size="16"></i> Local Directory
-                </button>
+            <form id="workflow-scan-form" method="post">
+              <div class="scan-source" data-scan-field="repo_url">
+                <label class="input-label" for="scan-repo-url">GitHub repository URL</label>
+                <input type="url" id="scan-repo-url" name="repo_url" class="input-field" placeholder="https://github.com/owner/repository" required>
+                <p class="field-help">Use a GitHub repository URL. The scanner reads its workflow files.</p>
               </div>
-
-              <!-- Main Repository URL Input -->
-              <div class="input-group">
-                <label class="input-label" for="scan-repo-url">Repository URL</label>
-                <div class="input-with-icon">
-                  <i data-lucide="github" data-size="18"></i>
-                  <input type="text" id="scan-repo-url" class="input-field" placeholder="https://github.com/owner/repository" value="https://github.com/amarnath-e-ai/fnflow">
-                </div>
+              <div class="scan-source hidden" data-scan-field="yaml">
+                <label class="input-label" for="scan-yaml">GitHub Actions YAML</label>
+                <textarea id="scan-yaml" name="yaml" class="input-field mono" rows="11" required disabled spellcheck="false"></textarea>
               </div>
-
-              <!-- Options Row: Branch, Depth, Includes -->
-              <div class="scan-options-row">
-                <div class="input-group mb-zero">
-                  <label class="input-label" for="scan-branch-select">Branch</label>
-                  <select id="scan-branch-select" class="select-field">
-                    <option value="main" selected>main</option>
-                    <option value="master">master</option>
-                    <option value="develop">develop</option>
-                    <option value="staging">staging</option>
-                  </select>
-                </div>
-
-                <div class="input-group mb-zero">
-                  <label class="input-label" for="scan-depth-select">Scan Depth</label>
-                  <select id="scan-depth-select" class="select-field">
-                    <option value="standard" selected>Standard (Workflows)</option>
-                    <option value="deep">Deep (+ Actions &amp; OIDC)</option>
-                    <option value="full">Full Supply-Chain Audit</option>
-                  </select>
-                </div>
-
-                <div class="checkboxes-group">
-                  <label class="custom-checkbox">
-                    <input type="checkbox" id="check-include-yaml" checked>
-                    <span>Workflows (YAML)</span>
-                  </label>
-                  <label class="custom-checkbox">
-                    <input type="checkbox" id="check-include-actions">
-                    <span>Actions</span>
-                  </label>
-                </div>
+              <div class="scan-source hidden" data-scan-field="local_path">
+                <label class="input-label" for="scan-local-path">Directory path</label>
+                <input type="text" id="scan-local-path" name="local_path" class="input-field" required disabled>
+                <p class="field-help">Local scanning requires a server-configured scan root. Use a directory inside that root.</p>
               </div>
-
-              <!-- Start Scan CTA Button -->
-              <button id="btn-trigger-scan" class="btn btn-primary btn-start-scan">
-                <i data-lucide="radar" data-size="18"></i> Start Scan &rarr;
-              </button>
-
-              <!-- Live Scan Progress Box -->
-              <div id="scan-progress-box" class="scan-progress-box hidden">
-                <div class="flex items-center justify-between">
-                  <span class="font-semibold text-accent">Scanning in Progress</span>
-                  <span id="scan-progress-pct" class="mono text-xs">0%</span>
-                </div>
-                <div class="progress-stages-list">
-                  <div class="progress-stage-item" id="stage-ingest">
-                    <span class="stage-spinner"></span>
-                    <span>1. Ingesting workflows &amp; validating SSRF boundaries...</span>
-                  </div>
-                  <div class="progress-stage-item" id="stage-parse">
-                    <i data-lucide="check" data-size="14" class="hidden text-emerald-400"></i>
-                    <span>2. AST line-accurate YAML model parsing...</span>
-                  </div>
-                  <div class="progress-stage-item" id="stage-rules">
-                    <i data-lucide="check" data-size="14" class="hidden text-emerald-400"></i>
-                    <span>3. Evaluating 30 static rules across security domains...</span>
-                  </div>
-                  <div class="progress-stage-item" id="stage-chains">
-                    <i data-lucide="check" data-size="14" class="hidden text-emerald-400"></i>
-                    <span>4. Correlating attack chains &amp; computing risk scores...</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Direct YAML Paste Section -->
-              <div class="yaml-editor-wrap">
-                <div class="flex items-center justify-between mb-2">
-                  <label class="input-label" for="scan-yaml-textarea">Direct YAML Workflow Inspection</label>
-                  <div class="flex gap-2">
-                    <button id="btn-load-vulnerable-demo" class="btn btn-outline btn-sm">Load Vulnerable Demo</button>
-                    <button id="btn-load-safe-demo" class="btn btn-outline btn-sm">Load Hardened Demo</button>
-                  </div>
-                </div>
-                <div class="yaml-line-editor">
-                  <div id="yaml-line-numbers" class="yaml-line-numbers">1</div>
-                  <textarea id="scan-yaml-textarea" class="yaml-textarea" placeholder="# Paste GitHub Actions workflow YAML here..."></textarea>
-                </div>
-                <div class="flex justify-between items-center mt-3">
-                  <span class="secondary-note">AST parser supports .github/workflows/*.yml definitions</span>
-                  <button id="btn-scan-pasted-yaml" class="btn btn-secondary btn-sm">
-                    <i data-lucide="play" data-size="14"></i> Audit Pasted YAML
-                  </button>
-                </div>
-              </div>
-            </div>
+              <button class="btn btn-primary scan-submit" type="submit"><i data-lucide="play" data-size="16"></i> Start Scan</button>
+              <p id="workflow-scan-status" class="page-status hidden" role="status"></p>
+            </form>
           </div>
         </section>
 
@@ -571,11 +248,11 @@
         <section id="screen-repositories" class="app-screen hidden">
           <div class="page-header">
             <div>
-              <h2 class="page-title">Monitored Repositories</h2>
-              <p class="page-desc">Tracked CI/CD workflows and historical audit records.</p>
+              <h2 class="page-title">Repositories</h2>
+              <p class="page-desc">Repositories and other sources from stored scans.</p>
             </div>
             <button class="btn btn-primary btn-sm" data-route="scanner">
-              <i data-lucide="plus" data-size="14"></i> Connect Repository
+              <i data-lucide="plus" data-size="14"></i> New Scan
             </button>
           </div>
 
@@ -587,7 +264,7 @@
                     <th>Repository</th>
                     <th>Target URL</th>
                     <th>Total Scans</th>
-                    <th>Latest Score</th>
+                    <th>Latest Risk · Lower Is Safer</th>
                     <th>First Added</th>
                     <th>Actions</th>
                   </tr>
@@ -611,22 +288,24 @@
           <div class="page-header">
             <div>
               <h2 class="page-title">Findings</h2>
-              <p class="page-desc">Detected security issues in your workflows and configurations</p>
+              <p class="page-desc">Detected security issues in a stored scan.</p>
+              <p id="findings-scan-label" class="field-help"></p>
             </div>
           </div>
 
           <!-- Filter Pills & Search Bar -->
           <div class="findings-filter-header">
             <div class="filter-tabs-bar" id="findings-severity-filters">
-              <button class="filter-tab active" data-severity="all">All (<span id="findings-count-all">0</span>)</button>
-              <button class="filter-tab" data-severity="critical">Critical (<span id="findings-count-critical">0</span>)</button>
-              <button class="filter-tab" data-severity="high">High (<span id="findings-count-high">0</span>)</button>
-              <button class="filter-tab" data-severity="medium">Medium (<span id="findings-count-medium">0</span>)</button>
-              <button class="filter-tab" data-severity="low">Low (<span id="findings-count-low">0</span>)</button>
+              <button class="filter-tab active" data-severity="all">All (<span id="findings-count-all">—</span>)</button>
+              <button class="filter-tab" data-severity="critical">Critical (<span id="findings-count-critical">—</span>)</button>
+              <button class="filter-tab" data-severity="high">High (<span id="findings-count-high">—</span>)</button>
+              <button class="filter-tab" data-severity="medium">Medium (<span id="findings-count-medium">—</span>)</button>
+              <button class="filter-tab" data-severity="low">Low (<span id="findings-count-low">—</span>)</button>
+              <button class="filter-tab" data-severity="info">Info (<span id="findings-count-info">—</span>)</button>
             </div>
 
             <div class="findings-search-wrap">
-              <input type="text" id="findings-search-input" class="input-field" placeholder="Search by rule, title, or file...">
+              <input type="text" id="findings-search-input" aria-label="Filter findings" class="input-field" placeholder="Search by rule, title, or file...">
             </div>
           </div>
 
@@ -636,18 +315,17 @@
               <table class="glass-table">
                 <thead>
                   <tr>
-                    <th class="gauge-width"><input type="checkbox" id="check-select-all-findings"></th>
                     <th>ID</th>
                     <th>Finding</th>
                     <th>Severity</th>
                     <th>Location</th>
-                    <th>Risk Weight</th>
+                    <th>Finding Score</th>
                     <th>Action</th>
                   </tr>
                 </thead>
                 <tbody id="findings-tbody">
                   <tr>
-                    <td colspan="7" class="policy-empty">
+                    <td colspan="6" class="policy-empty">
                       No scan findings to display. Execute a scan to populate results.
                     </td>
                   </tr>
@@ -660,7 +338,7 @@
           <div id="finding-detail-drawer" class="drawer-slide hidden">
             <div class="flex items-center justify-between pb-3 border-b border-glass-subtle mb-4">
               <span id="drawer-finding-id" class="mono font-semibold text-accent">FINDING</span>
-              <button id="btn-close-drawer" class="btn-icon"><i data-lucide="x" data-size="16"></i></button>
+              <button id="btn-close-drawer" aria-label="Close finding details" class="btn-icon"><i data-lucide="x" data-size="16"></i></button>
             </div>
             <div id="drawer-finding-content"></div>
           </div>
@@ -671,51 +349,34 @@
         <!-- ================================================================= -->
         <section id="screen-attack-graph" class="app-screen hidden">
           <div class="page-header">
-            <div>
-              <h2 class="page-title">Attack Graph</h2>
-              <p class="page-desc">Correlated attack path from detected vulnerabilities</p>
-            </div>
-            <div class="flex items-center gap-3">
-              <div class="filter-tabs-bar">
-                <button class="filter-tab active" id="graph-view-btn"><i data-lucide="network" data-size="14"></i> Graph</button>
-                <button class="filter-tab" id="list-view-btn"><i data-lucide="layers" data-size="14"></i> List</button>
-              </div>
+            <div><h2 class="page-title">Attack Graph</h2><p class="page-desc" id="graph-scan-label">Correlated paths from a stored workflow scan.</p></div>
+            <div class="segmented neo" id="graph-view-controls" role="group" aria-label="Attack path view">
+              <button class="filter-tab active" id="btn-graph-view" type="button" aria-pressed="true">Graph</button>
+              <button class="filter-tab" id="btn-chain-list" type="button" aria-pressed="false">List</button>
             </div>
           </div>
-
-          <div class="attack-graph-container">
-            <!-- Graph Top Controls -->
-            <div class="graph-top-controls">
-              <select id="chain-filter-select" class="select-field chain-filter">
-                <option value="all">All Correlated Attack Chains</option>
-              </select>
-              <div class="flex gap-2">
-                <button id="btn-fit-graph" class="btn btn-secondary btn-sm"><i data-lucide="refresh-cw" data-size="14"></i> Reset View</button>
+          <div class="attack-layout">
+            <div class="solid graph-workspace">
+              <div class="graph-toolbar">
+                <div><label class="input-label" for="chain-select">Attack path</label><select id="chain-select" class="select-field" disabled></select></div>
+                <button class="btn btn-outline" id="btn-reset-graph" type="button" disabled><i data-lucide="refresh-cw" data-size="16"></i> Fit graph</button>
               </div>
+              <p class="page-status" id="graph-status" role="status">Loading attack paths…</p>
+              <div id="cy" class="graph-canvas hidden" role="img" aria-label="Attack path topology"></div>
+              <div id="graph-node-detail" class="graph-node-detail hidden"></div>
+              <div id="graph-chain-list" class="hidden"></div>
             </div>
-
-            <!-- Cytoscape Canvas -->
-            <div id="cy-attack-graph"></div>
-
-            <!-- Graph Bottom Legend -->
-            <div class="graph-bottom-legend">
-              <div class="graph-legend-item">
-                <span class="legend-color-dot legend-trigger"></span>
-                <span>Entry Point (Trigger / Untrusted)</span>
-              </div>
-              <div class="graph-legend-item">
-                <span class="legend-color-dot legend-misconfiguration"></span>
-                <span>Privilege Escalation</span>
-              </div>
-              <div class="graph-legend-item">
-                <span class="legend-color-dot legend-privilege"></span>
-                <span>Secret Exfiltration / Sink</span>
-              </div>
-              <div class="graph-legend-item">
-                <span class="legend-color-dot legend-impact"></span>
-                <span>Compromise Target</span>
-              </div>
-            </div>
+            <aside class="solid graph-inspector">
+              <div class="panel-heading"><h3>Graph statistics</h3><i data-lucide="network" data-size="20"></i></div>
+              <dl class="graph-metrics">
+                <div><dt>Nodes in selected path</dt><dd id="graph-node-count">—</dd></div>
+                <div><dt>Edges in selected path</dt><dd id="graph-edge-count">—</dd></div>
+                <div><dt>Critical paths in scan</dt><dd id="graph-critical-count">—</dd></div>
+              </dl>
+              <p class="field-help">Critical paths contain a Critical finding.</p>
+              <h4>Top chokepoints</h4>
+              <ol class="graph-chokepoints" id="graph-chokepoints"></ol>
+            </aside>
           </div>
         </section>
 
@@ -723,57 +384,24 @@
         <!-- SCREEN 06 — RISK ANALYTICS                                        -->
         <!-- ================================================================= -->
         <section id="screen-analytics" class="app-screen hidden">
-          <div class="page-header">
-            <div>
-              <h2 class="page-title">Risk Analytics</h2>
-              <p class="page-desc">Security trends, exposure and actionable insights</p>
-            </div>
-            <span class="glass-pill"><i data-lucide="calendar" data-size="14"></i> Last 30 days <i data-lucide="chevron-down" data-size="14"></i></span>
-          </div>
-
-          <!-- Top 4 KPI Metrics -->
-          <div class="overview-metrics-strip mb-6">
-            <div class="glass-card metric-strip-card">
-              <div class="metric-strip-header">Avg. Risk Score</div>
-              <div class="metric-strip-value" id="analytics-avg-score">81<span class="score-unit">/100</span></div>
-              <div class="metric-strip-footer text-accent">&uarr; 9% improvement</div>
-            </div>
-            <div class="glass-card metric-strip-card">
-              <div class="metric-strip-header">Total Scans</div>
-              <div class="metric-strip-value" id="analytics-total-scans">14</div>
-              <div class="metric-strip-footer">Across monitored repositories</div>
-            </div>
-            <div class="glass-card metric-strip-card">
-              <div class="metric-strip-header">Issues Fixed</div>
-              <div class="metric-strip-value text-accent" id="analytics-issues-fixed">28</div>
-              <div class="metric-strip-footer text-accent">&uarr; +56% remediation rate</div>
-            </div>
-            <div class="glass-card metric-strip-card">
-              <div class="metric-strip-header">Open Issues</div>
-              <div class="metric-strip-value text-high" id="analytics-open-issues">24</div>
-              <div class="metric-strip-footer">Active vulnerability backlog</div>
-            </div>
-          </div>
-
-          <!-- Charts Grid -->
-          <div class="overview-charts-grid">
-            <div class="glass-card chart-card">
-              <div class="chart-card-header">
-                <h3 class="chart-card-title">Risk Trend Over Time</h3>
-              </div>
-              <div class="chart-canvas-container">
-                <canvas id="analytics-trend-chart"></canvas>
-              </div>
-            </div>
-
-            <div class="glass-card chart-card">
-              <div class="chart-card-header">
-                <h3 class="chart-card-title">Findings Distribution</h3>
-              </div>
-              <div class="chart-canvas-container">
-                <canvas id="analytics-dist-chart"></canvas>
-              </div>
-            </div>
+          <div class="page-header"><div><h2 class="page-title">Risk Analytics</h2><p class="page-desc">Risk history and finding distribution from stored scans.</p></div></div>
+          <p id="analytics-status" class="page-status hidden" role="status"></p>
+          <div class="stat-grid analytics-stats" id="analytics-metrics"></div>
+          <div class="chart-grid analytics-charts">
+            <article class="solid chart-panel">
+              <div class="panel-heading"><div><h3>Risk trend over time</h3><p>Recent scans. Lower is safer.</p></div><i data-lucide="trending-up" data-size="20"></i></div>
+              <div class="chart-frame"><canvas id="analytics-trend" role="img" aria-label="Recent scan risk trend"></canvas></div>
+              <p id="analytics-trend-empty" class="chart-empty hidden">Run a scan to populate the risk trend.</p>
+            </article>
+            <article class="solid chart-panel">
+              <div class="panel-heading"><div><h3>Findings by severity</h3><p>Counts across stored scans</p></div></div>
+              <div class="chart-frame"><canvas id="analytics-severity" role="img" aria-label="Finding counts by severity"></canvas></div>
+            </article>
+            <article class="solid chart-panel analytics-wide">
+              <div class="panel-heading"><div><h3>Findings per scan</h3><p>Recent audits in chronological order</p></div></div>
+              <div class="chart-frame"><canvas id="analytics-findings" role="img" aria-label="Finding counts per recent scan"></canvas></div>
+              <p id="analytics-findings-empty" class="chart-empty hidden">Run a scan to populate the finding history.</p>
+            </article>
           </div>
         </section>
 
@@ -781,84 +409,33 @@
         <!-- SCREEN 07 — REMEDIATION CENTRE                                    -->
         <!-- ================================================================= -->
         <section id="screen-remediation" class="app-screen hidden">
-          <div class="page-header">
-            <div>
-              <h2 class="page-title">Remediation Centre</h2>
-              <p class="page-desc">Contextual fixes and secure workflow recommendations</p>
-            </div>
-          </div>
-
-          <!-- Active Finding Context Header -->
-          <div class="glass-card remediation-header-card">
-            <div>
-              <span id="remediation-rule-badge" class="badge badge-critical mb-2">CRITICAL</span>
-              <h3 id="remediation-finding-title" class="font-bold text-lg mb-1">CICD-001: Hardcoded secret in workflow</h3>
-              <p id="remediation-finding-desc" class="remediation-description">
-                Plaintext API keys, passwords, or cloud tokens detected in workflow YAML definition.
-              </p>
-            </div>
-            <div class="flex gap-2">
-              <button id="btn-copy-fix" class="btn btn-secondary btn-sm">
-                <i data-lucide="copy" data-size="14"></i> Copy Fix
-              </button>
-              <button id="btn-apply-suggestion" class="btn btn-primary btn-sm">
-                <i data-lucide="check" data-size="14"></i> Apply Suggestion
-              </button>
-            </div>
-          </div>
-
-          <!-- Remediation Tabs: Overview, Fix, Why Risky, References -->
-          <div class="glass-card pad-175">
-            <div class="remediation-tabs-bar">
-              <button class="remediation-tab active" data-tab="overview">Overview</button>
-              <button class="remediation-tab" data-tab="fix">Fix (YAML)</button>
-              <button class="remediation-tab" data-tab="why">Why It's Risky</button>
-              <button class="remediation-tab" data-tab="references">References</button>
-            </div>
-
-            <div id="remediation-tab-content">
-              <!-- Split Side-by-Side Diff Display -->
-              <div class="diff-split-container">
-                <div class="diff-panel">
-                  <div class="diff-panel-header diff-before-header">
-                    <i data-lucide="x-circle" data-size="14"></i> &times; Before
-                  </div>
-                  <pre id="remediation-diff-before" class="diff-code-body"># Vulnerable workflow snippet
-env:
-  API_KEY: "sk_live_abc123"
-steps:
-  - run: echo $API_KEY</pre>
-                </div>
-
-                <div class="diff-panel">
-                  <div class="diff-panel-header diff-after-header">
-                    <i data-lucide="check-circle-2" data-size="14"></i> &#10003; After (Recommended)
-                  </div>
-                  <pre id="remediation-diff-after" class="diff-code-body"># Remediated secure workflow
-env:
-  {% raw %}API_KEY: ${{ secrets.PROD_API_KEY }}{% endraw %}
-steps:
-  - run: echo $API_KEY</pre>
-                </div>
+          <div class="page-header"><div><h2 class="page-title">Remediation Centre</h2><p class="page-desc">Review a finding and copy a suggested change for manual application.</p></div><a class="btn btn-outline" id="remediation-findings-link" href="#findings">View Findings</a></div>
+          <article class="solid remediation-panel">
+            <label class="input-label" for="remediation-select">Finding</label>
+            <select id="remediation-select" class="select-field" disabled></select>
+            <p class="page-status" id="remediation-status" role="status">Loading findings…</p>
+            <div id="remediation-content" class="hidden">
+              <div class="panel-heading remediation-heading"><div><span id="remediation-severity"></span><h3 id="remediation-title"></h3><p id="remediation-location"></p></div><button class="btn btn-primary" type="button" id="btn-copy-fix"><i data-lucide="copy" data-size="16"></i> Copy fix</button></div>
+              <div class="diff-grid" id="remediation-diff">
+                <div class="solid diff-block diff-before"><h4>Before</h4><pre id="remediation-before"></pre></div>
+                <div class="solid diff-block diff-after"><h4>After · suggested</h4><pre id="remediation-after"></pre></div>
               </div>
+              <p id="remediation-no-diff" class="page-status hidden">There is no patch for this finding. Follow the guidance below.</p>
+              <details id="remediation-raw"><summary>View unified patch</summary><pre class="diff-code-body" id="remediation-raw-patch"></pre></details>
+              <div class="explanation-grid" id="remediation-explanation"></div>
             </div>
-          </div>
+          </article>
         </section>
 
         <!-- ================================================================= -->
         <!-- SCREEN 08 — SECURITY POLICIES                                     -->
         <!-- ================================================================= -->
         <section id="screen-policies" class="app-screen hidden">
-          <div class="page-header">
-            <div>
-              <h2 class="page-title">Security Policies</h2>
-              <p class="page-desc">Rules and controls for secure CI/CD workflows</p>
-            </div>
-          </div>
-
-          <div class="policies-list" id="policies-catalog-list">
-            <!-- Dynamically populated 30 rules and 10 attack chains -->
-          </div>
+          <div class="page-header"><div><h2 class="page-title">Rules</h2><p class="page-desc">Read-only catalogue of the checks the scanner runs.</p></div></div>
+          <article class="solid table-panel">
+            <div class="panel-heading"><div><h3>Detection catalogue</h3><p id="rules-count" role="status">Loading rules…</p></div><input type="search" id="rules-search" class="input-field table-search" aria-label="Filter rules" placeholder="Filter by ID, category, or description"></div>
+            <div class="table-responsive"><table class="glass-table"><thead><tr><th scope="col">Rule ID</th><th scope="col">Category</th><th scope="col">Tier</th><th scope="col">Severity</th><th scope="col">Detection</th></tr></thead><tbody id="policies-catalog-list"></tbody></table></div>
+          </article>
         </section>
 
         <!-- ================================================================= -->
@@ -868,21 +445,21 @@ steps:
           <div class="page-header">
             <div>
               <h2 class="page-title">Scan Comparison</h2>
-              <p class="page-desc">Compare two pipeline scans to evaluate vulnerability remediation delta.</p>
+              <p class="page-desc">Compare new, fixed, and persisting findings between stored scans. Lower risk is safer.</p>
             </div>
           </div>
 
           <div class="glass-card mb-6 pad-150">
             <div class="flex items-center gap-4 flex-wrap">
-              <div class="flex-1 min-w-[240px]">
+              <div class="flex-1">
                 <label class="input-label" for="compare-repo-select">Repository</label>
                 <select id="compare-repo-select" class="select-field"></select>
               </div>
-              <div class="flex-1 min-w-[200px]">
+              <div class="flex-1">
                 <label class="input-label" for="compare-scan-a-select">Baseline Scan (A)</label>
                 <select id="compare-scan-a-select" class="select-field"></select>
               </div>
-              <div class="flex-1 min-w-[200px]">
+              <div class="flex-1">
                 <label class="input-label" for="compare-scan-b-select">Target Scan (B)</label>
                 <select id="compare-scan-b-select" class="select-field"></select>
               </div>
@@ -901,64 +478,33 @@ steps:
         <!-- SCREEN 10 — SETTINGS                                              -->
         <!-- ================================================================= -->
         <section id="screen-settings" class="app-screen hidden">
-          <div class="page-header">
-            <div>
-              <h2 class="page-title">Settings</h2>
-              <p class="page-desc">System configuration, integrations, and preferences.</p>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <!-- GitHub Integration Card (Section 9) -->
-            <div class="glass-card pad-175">
-              <div class="flex items-center gap-3 mb-4">
-                <i data-lucide="github" data-size="24" class="text-accent"></i>
-                <div>
-                  <h3 class="font-bold text-base">GitHub Integration</h3>
-                  <p class="settings-subtitle">Fine-grained PAT / GitHub App</p>
-                </div>
+          <div class="page-header"><div><h2 class="page-title">Settings</h2><p class="page-desc">Appearance and server integration status.</p></div></div>
+          <div class="settings-grid">
+            <article class="solid settings-panel">
+              <div class="panel-heading"><h3>Appearance</h3><i data-lucide="sun" data-size="20"></i></div>
+              <p>Follow your device setting or choose a theme for this browser.</p>
+              <div class="segmented neo" role="group" aria-label="Color scheme">
+                <button class="filter-tab" type="button" data-theme-choice="system" aria-pressed="false">System</button>
+                <button class="filter-tab" type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+                <button class="filter-tab" type="button" data-theme-choice="light" aria-pressed="false">Light</button>
               </div>
-              <div class="input-group">
-                <span class="input-label">Personal Access Token (PAT)</span>
-                <span class="settings-help">Set GITHUB_TOKEN in the server environment.</span>
+              <h4>Accent</h4>
+              <div class="segmented neo" role="group" aria-label="Accent">
+                <button class="filter-tab" type="button" data-accent-choice="emerald" aria-pressed="false">Emerald</button>
+                <button class="filter-tab" type="button" data-accent-choice="lime" aria-pressed="false">Acid-lime</button>
+                <button class="filter-tab" type="button" data-accent-choice="amber" aria-pressed="false">Amber</button>
               </div>
-              <div class="flex justify-between items-center mt-4">
-                <span id="github-connection-status" class="mono text-xs text-muted">Status: Unconfigured</span>
-                <button id="btn-save-github-token" class="btn btn-primary btn-sm">Test Connection</button>
-              </div>
-            </div>
-
-            <!-- AI Explainer Integration Card -->
-            <div class="glass-card pad-175">
-              <div class="flex items-center gap-3 mb-4">
-                <i data-lucide="sparkles" data-size="24" class="text-accent"></i>
-                <div>
-                  <h3 class="font-bold text-base">AI Remediation Explainer</h3>
-                  <p class="settings-subtitle">Anthropic Claude API Key</p>
-                </div>
-              </div>
-              <div class="input-group">
-                <label class="input-label" for="settings-anthropic-key">Anthropic API Key (Optional)</label>
-                <input type="password" id="settings-anthropic-key" class="input-field" placeholder="sk-ant-api03-...">
-                <span class="settings-help">When omitted, ZEROVANT falls back seamlessly to deterministic security templates.</span>
-              </div>
-              <div class="flex justify-between items-center mt-4">
-                <span class="mono text-xs text-accent">Deterministic templates: Active</span>
-                <button id="btn-save-anthropic-key" class="btn btn-secondary btn-sm">Save Key</button>
-              </div>
-            </div>
-
-            <!-- Appearance & Theme Card -->
-            <div class="glass-card pad-175">
-              <h3 class="font-bold text-base mb-2">Appearance &amp; Theme</h3>
-              <p class="theme-preference-help">
-                Select between Obsidian Dark Glass and Frosted Light Glass.
-              </p>
-              <div class="flex gap-3">
-                <button class="filter-tab active" id="btn-theme-dark"><i data-lucide="moon" data-size="14"></i> Obsidian Dark</button>
-                <button class="filter-tab" id="btn-theme-light"><i data-lucide="sun" data-size="14"></i> Frosted Light</button>
-              </div>
-            </div>
+            </article>
+            <article class="solid settings-panel">
+              <div class="panel-heading"><h3>GitHub integration</h3><i data-lucide="github" data-size="20"></i></div>
+              <p>Set <code>GITHUB_TOKEN</code> in the server environment to configure GitHub access.</p>
+              <p id="github-connection-status" class="page-status" role="status">Checking configuration…</p>
+              <button id="btn-save-github-token" type="button" class="btn btn-outline">Test Connection</button>
+            </article>
+            <article class="solid settings-panel">
+              <div class="panel-heading"><h3>Explanation provider</h3><i data-lucide="sparkles" data-size="20"></i></div>
+              <p>Template explanations are available by default. Configure <code>ANTHROPIC_API_KEY</code> on the server to opt in to assisted explanations.</p>
+            </article>
           </div>
         </section>
 

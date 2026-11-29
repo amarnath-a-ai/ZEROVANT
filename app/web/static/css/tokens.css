@@ -1,133 +1,118 @@
-/* ZEROVANT Design Tokens — Obsidian Liquid Glass Design System */
-
-:root {
-  /* Color Palette — Dark Theme (Default) */
-  --bg-primary: #0B100E;
-  --bg-secondary: #111815;
-  --surface-elevated: #18211D;
-  --surface-solid: #151D19;
-  --surface-card: #141B18;
-  --surface-glass: rgba(210, 230, 218, 0.075);
-  --surface-glass-card: rgba(24, 33, 29, 0.65);
-  --surface-glass-hover: rgba(210, 230, 218, 0.12);
-  --surface-glass-strong: rgba(17, 24, 21, 0.88);
-  
-  /* Glass Borders */
-  --border-glass: rgba(225, 240, 230, 0.18);
-  --border-glass-subtle: rgba(225, 240, 230, 0.08);
-  --border-glass-hover: rgba(155, 229, 181, 0.38);
-  --border-glass-focus: rgba(155, 229, 181, 0.65);
-  --border-solid: #222E28;
-  
-  /* Typography Colors */
-  --text-primary: #F0F4F1;
-  --text-secondary: #A0ADA5;
-  --text-muted: #6B7B72;
-  --text-inverse: #0B100E;
-
-  /* Brand & Accents */
-  --accent-primary: #9BE5B5;       /* Glowing Emerald */
-  --accent-secondary: #326B4C;     /* Deep Emerald */
-  --accent-glow: rgba(155, 229, 181, 0.22);
-  --accent-glow-strong: rgba(155, 229, 181, 0.45);
-  --accent-glass: rgba(155, 229, 181, 0.10);
-  --accent-glass-hover: rgba(155, 229, 181, 0.18);
-
-  /* Security Severity Colors */
-  --severity-critical: #FF5C5C;
-  --severity-critical-bg: rgba(255, 92, 92, 0.14);
-  --severity-critical-border: rgba(255, 92, 92, 0.38);
-  --severity-high: #FFA94D;
-  --severity-high-bg: rgba(255, 169, 77, 0.14);
-  --severity-high-border: rgba(255, 169, 77, 0.38);
-  --severity-medium: #F1C40F;
-  --severity-medium-bg: rgba(241, 196, 15, 0.14);
-  --severity-medium-border: rgba(241, 196, 15, 0.38);
-  --severity-low: #2ECC71;
-  --severity-low-bg: rgba(46, 204, 113, 0.14);
-  --severity-low-border: rgba(46, 204, 113, 0.38);
-  --severity-info: #A0ADA5;
-  --severity-info-bg: rgba(160, 173, 165, 0.12);
-  --severity-info-border: rgba(160, 173, 165, 0.30);
-
-  /* Elevation Shadows & Blurs */
-  --blur-glass: 20px;
-  --blur-strong: 32px;
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.45);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.55);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.65);
-  --shadow-glow: 0 0 24px var(--accent-glow);
-  --shadow-glow-strong: 0 0 40px var(--accent-glow-strong);
-  --shadow-card: 0 12px 36px -8px rgba(0, 0, 0, 0.60);
-  --shadow-inner-bevel: inset 0 1px 1px rgba(255, 255, 255, 0.12);
-
-  /* Spacing & Radii */
-  --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
-  --radius-pill: 9999px;
-
-  /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-
-  /* Transitions */
-  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
+@font-face {
+  font-family: Inter;
+  src: url("../fonts/InterVariable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
 }
 
-/* Light Theme Variables */
+:root {
+  color-scheme: dark;
+  --font-sans: Inter, "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --radius: 20px;
+  --accent-primary: #91eac3;
+  --accent-contrast: #06271c;
+  --accent-rgb: 145, 234, 195;
+  --bg-primary: #080d10;
+  --surface-solid: #111a1b;
+  --surface-elevated: #1b282a;
+  --surface-inset: #0d1516;
+  --chrome-base: #182324;
+  --glass-tint: rgba(23, 36, 37, 0.83);
+  --glass-strong-tint: rgba(24, 39, 40, 0.72);
+  --border-solid: #324343;
+  --text-primary: #eff7f4;
+  --text-secondary: #bfcec8;
+  --text-muted: #a5b8b2;
+  --aurora-cool: rgba(63, 108, 134, 0.2);
+  --aurora-silver: rgba(181, 213, 217, 0.11);
+  --aurora-strength: 0.15;
+  --specular: rgba(226, 255, 249, 0.58);
+  --specular-soft: rgba(231, 255, 249, 0.12);
+  --shadow-panel: 0 14px 32px -24px #000;
+  --shadow-glass: 0 18px 42px -20px rgba(0, 0, 0, 0.8);
+  --neo-inset: inset 0 1px 3px rgba(0, 0, 0, 0.37), 0 1px 0 rgba(223, 255, 244, 0.08);
+  --severity-critical: #ff98a6;
+  --severity-high: #ffbd85;
+  --severity-medium: #ebd38b;
+  --severity-low: #92e0af;
+  --severity-info: #a1cefb;
+  --chart-grid: #3d5050;
+  --graph-dots: #344646;
+  --glass-blur: 13px;
+  --accent-tint: rgba(var(--accent-rgb), 0.11);
+  --accent-border: rgba(var(--accent-rgb), 0.34);
+  --chart-line: var(--accent-primary);
+  --chart-fill: rgba(var(--accent-rgb), 0.14);
+  --aurora-accent: rgba(var(--accent-rgb), var(--aurora-strength));
+}
+
 [data-theme="light"] {
-  --bg-primary: #F1F3F1;
-  --bg-secondary: #E7ECE8;
-  --surface-elevated: #FFFFFF;
-  --surface-solid: #FFFFFF;
-  --surface-card: #F8FAF8;
-  --surface-glass: rgba(255, 255, 255, 0.68);
-  --surface-glass-card: rgba(255, 255, 255, 0.85);
-  --surface-glass-hover: rgba(255, 255, 255, 0.92);
-  --surface-glass-strong: rgba(248, 250, 248, 0.95);
-  
-  --border-glass: rgba(40, 60, 48, 0.14);
-  --border-glass-subtle: rgba(40, 60, 48, 0.08);
-  --border-glass-hover: rgba(57, 123, 88, 0.38);
-  --border-glass-focus: rgba(57, 123, 88, 0.65);
-  --border-solid: #D5DED7;
+  color-scheme: light;
+  --accent-primary: #126547;
+  --accent-contrast: #ffffff;
+  --accent-rgb: 18, 101, 71;
+  --bg-primary: #edf3f5;
+  --surface-solid: #fbfdfc;
+  --surface-elevated: #f0f6f4;
+  --surface-inset: #ecf3f1;
+  --chrome-base: #eef5f3;
+  --glass-tint: rgba(247, 251, 250, 0.77);
+  --glass-strong-tint: rgba(249, 253, 252, 0.64);
+  --border-solid: #cbd9d6;
+  --text-primary: #122724;
+  --text-secondary: #354e48;
+  --text-muted: #4c625c;
+  --aurora-cool: rgba(164, 194, 238, 0.56);
+  --aurora-silver: rgba(255, 255, 255, 0.77);
+  --aurora-strength: 0.17;
+  --specular: rgba(255, 255, 255, 0.98);
+  --specular-soft: rgba(255, 255, 255, 0.9);
+  --shadow-panel: 0 12px 28px -24px #48645d;
+  --shadow-glass: 0 14px 38px -23px rgba(37, 78, 73, 0.45);
+  --neo-inset: inset 0 1px 3px rgba(43, 81, 77, 0.15), 0 1px 0 #ffffff;
+  --severity-critical: #a4203c;
+  --severity-high: #954416;
+  --severity-medium: #725100;
+  --severity-low: #09613c;
+  --severity-info: #255887;
+  --chart-grid: #cddcda;
+  --graph-dots: #cbdad7;
+}
 
-  --text-primary: #19231D;
-  --text-secondary: #6B776F;
-  --text-muted: #8E9B93;
-  --text-inverse: #FFFFFF;
+[data-accent="emerald"] {
+  --accent-primary: #91eac3;
+  --accent-contrast: #06271c;
+  --accent-rgb: 145, 234, 195;
+}
 
-  --accent-primary: #397B58;
-  --accent-secondary: #6AA681;
-  --accent-glow: rgba(57, 123, 88, 0.18);
-  --accent-glow-strong: rgba(57, 123, 88, 0.35);
-  --accent-glass: rgba(57, 123, 88, 0.08);
-  --accent-glass-hover: rgba(57, 123, 88, 0.14);
+[data-accent="lime"] {
+  --accent-primary: #d5ee88;
+  --accent-contrast: #232e0b;
+  --accent-rgb: 213, 238, 136;
+}
 
-  --severity-critical: #D32F2F;
-  --severity-critical-bg: rgba(211, 47, 47, 0.12);
-  --severity-critical-border: rgba(211, 47, 47, 0.35);
-  --severity-high: #E65100;
-  --severity-high-bg: rgba(230, 81, 0, 0.12);
-  --severity-high-border: rgba(230, 81, 0, 0.35);
-  --severity-medium: #F57F17;
-  --severity-medium-bg: rgba(245, 127, 23, 0.12);
-  --severity-medium-border: rgba(245, 127, 23, 0.35);
-  --severity-low: #2E7D32;
-  --severity-low-bg: rgba(46, 125, 50, 0.12);
-  --severity-low-border: rgba(46, 125, 50, 0.35);
-  --severity-info: #546E7A;
-  --severity-info-bg: rgba(84, 110, 122, 0.10);
-  --severity-info-border: rgba(84, 110, 122, 0.30);
+[data-accent="amber"] {
+  --accent-primary: #ffc881;
+  --accent-contrast: #351f08;
+  --accent-rgb: 255, 200, 129;
+}
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.09);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.12);
-  --shadow-card: 0 10px 30px -8px rgba(0, 0, 0, 0.08);
-  --shadow-inner-bevel: inset 0 1px 1px rgba(255, 255, 255, 0.85);
+[data-theme="light"][data-accent="emerald"] {
+  --accent-primary: #126547;
+  --accent-contrast: #ffffff;
+  --accent-rgb: 18, 101, 71;
+}
+
+[data-theme="light"][data-accent="lime"] {
+  --accent-primary: #4c621c;
+  --accent-contrast: #ffffff;
+  --accent-rgb: 76, 98, 28;
+}
+
+[data-theme="light"][data-accent="amber"] {
+  --accent-primary: #865019;
+  --accent-contrast: #ffffff;
+  --accent-rgb: 134, 80, 25;
 }

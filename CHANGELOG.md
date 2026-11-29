@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Phase 12
+
+- Reworked landing and workspace chrome with a CSS glass crystal, system-aware light/dark themes, three accents, and bundled Inter.
+- Used stored scan data for overview and analytics, added a graph/list view with computed path statistics, and presented only supported scan sources and copyable remediation suggestions.
+- Verified local assets, strict CSP, and theme tokens with frontend regression tests.
+
 ### Phase 11
 
 - Added a reproducible, anonymous public workflow study and offline SQLite replay. The measured run scored 54 repositories and 843 workflows from 60 attempted listings.
