@@ -65,7 +65,7 @@
           <span class="sidebar-icon"><i data-lucide="file-check-2"></i></span> Rules
         </a>
         <a class="sidebar-link" href="#comparison" data-route="comparison">
-          <span class="sidebar-icon"><i data-lucide="git-compare-arrows"></i></span> Scan Comparison
+          <span class="sidebar-icon"><i data-lucide="git-compare-arrows"></i></span> History &amp; Compare
         </a>
       </nav>
 
@@ -159,7 +159,7 @@
         <!-- ================================================================= -->
         <section id="screen-scanner" class="app-screen hidden">
           <div class="page-header"><div><h2 class="page-title">Scan Repository</h2><p class="page-desc">Inspect GitHub Actions workflows from a repository, YAML, or a local directory.</p></div></div>
-          <div class="solid scan-panel">
+          <div class="glass scan-frame"><div class="solid scan-panel">
             <div class="panel-heading"><h3>Workflow source</h3><i data-lucide="radar" data-size="22"></i></div>
             <div class="segmented neo" id="scan-source-controls" role="group" aria-label="Workflow source">
               <button class="filter-tab active" type="button" data-source="repo_url" aria-pressed="true">GitHub URL</button>
@@ -184,7 +184,7 @@
               <button class="btn btn-primary scan-submit" type="submit"><i data-lucide="play" data-size="16"></i> Start Scan</button>
               <p id="workflow-scan-status" class="page-status hidden" role="status"></p>
             </form>
-          </div>
+          </div></div>
         </section>
 
         <!-- ================================================================= -->
@@ -291,32 +291,43 @@
         <section id="screen-attack-graph" class="app-screen hidden">
           <div class="page-header">
             <div><h2 class="page-title">Attack Graph</h2><p class="page-desc" id="graph-scan-label">Correlated paths from a stored workflow scan.</p></div>
-            <div class="segmented neo" id="graph-view-controls" role="group" aria-label="Attack path view">
-              <button class="filter-tab active" id="btn-graph-view" type="button" aria-pressed="true">Graph</button>
-              <button class="filter-tab" id="btn-chain-list" type="button" aria-pressed="false">List</button>
-            </div>
           </div>
+          <div class="segmented neo graph-view-switch" id="graph-view-controls" role="group" aria-label="Attack path view">
+            <button class="filter-tab active" id="btn-graph-view" type="button" aria-pressed="true">Graph</button>
+            <button class="filter-tab" id="btn-chain-list" type="button" aria-pressed="false">List</button>
+          </div>
+          <p class="page-status" id="graph-status" role="status">Loading attack paths…</p>
           <div class="attack-layout">
+            <aside class="solid graph-paths">
+              <div class="panel-heading"><h3>Attack chains</h3><p id="graph-chain-count"></p></div>
+              <label class="input-label graph-mobile-choice" for="chain-select">Attack path</label>
+              <select id="chain-select" class="select-field graph-mobile-choice" disabled></select>
+              <div id="graph-path-choices"></div>
+            </aside>
             <div class="solid graph-workspace">
               <div class="graph-toolbar">
-                <div><label class="input-label" for="chain-select">Attack path</label><select id="chain-select" class="select-field" disabled></select></div>
-                <button class="btn btn-outline" id="btn-reset-graph" type="button" disabled><i data-lucide="refresh-cw" data-size="16"></i> Fit graph</button>
+                <div><h3 id="graph-path-title">Attack path</h3><p class="field-help" id="graph-path-score"></p></div>
+                <button class="btn btn-outline btn-sm" id="btn-reset-graph" type="button" disabled><i data-lucide="refresh-cw" data-size="15"></i> Fit graph</button>
               </div>
-              <p class="page-status" id="graph-status" role="status">Loading attack paths…</p>
               <div id="cy" class="graph-canvas hidden" role="img" aria-label="Attack path topology"></div>
-              <div id="graph-node-detail" class="graph-node-detail hidden"></div>
+              <div class="graph-legend hidden" id="graph-legend"><span>Trigger</span><span>Misconfiguration</span><span>Privilege / credential</span><span>Impact</span></div>
               <div id="graph-chain-list" class="hidden"></div>
+              <p id="graph-narrative" class="graph-narrative hidden"></p>
             </div>
             <aside class="solid graph-inspector">
-              <div class="panel-heading"><h3>Graph statistics</h3><i data-lucide="network" data-size="20"></i></div>
-              <dl class="graph-metrics">
-                <div><dt>Nodes in selected path</dt><dd id="graph-node-count">—</dd></div>
-                <div><dt>Edges in selected path</dt><dd id="graph-edge-count">—</dd></div>
-                <div><dt>Critical paths in scan</dt><dd id="graph-critical-count">—</dd></div>
-              </dl>
-              <p class="field-help">Critical paths contain a Critical finding.</p>
-              <h4>Top chokepoints</h4>
-              <ol class="graph-chokepoints" id="graph-chokepoints"></ol>
+              <div class="panel-heading"><h3>Selected node</h3></div>
+              <p class="field-help" id="graph-node-prompt">Select a node to see its details.</p>
+              <div id="graph-node-detail" class="graph-node-detail hidden"></div>
+              <details class="graph-statistics" open>
+                <summary>Graph statistics</summary>
+                <dl class="graph-metrics">
+                  <div><dt>Nodes in selected path</dt><dd id="graph-node-count">—</dd></div>
+                  <div><dt>Edges in selected path</dt><dd id="graph-edge-count">—</dd></div>
+                  <div><dt>Paths with Critical findings</dt><dd id="graph-critical-count">—</dd></div>
+                </dl>
+                <h4>Top chokepoints</h4>
+                <ol class="graph-chokepoints" id="graph-chokepoints"></ol>
+              </details>
             </aside>
           </div>
         </section>
@@ -403,7 +414,7 @@
         <section id="screen-comparison" class="app-screen hidden">
           <div class="page-header">
             <div>
-              <h2 class="page-title">Scan Comparison</h2>
+              <h2 class="page-title">History &amp; Compare</h2>
               <p class="page-desc">Compare new, fixed, and persisting findings between stored scans. Lower risk is safer.</p>
             </div>
           </div>

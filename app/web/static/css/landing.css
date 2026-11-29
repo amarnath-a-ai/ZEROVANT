@@ -59,6 +59,14 @@ h1,h2,h3,p{margin:0}
 @media (prefers-reduced-transparency:reduce){
   .glass{background:color-mix(in srgb,var(--bg) 88%,var(--text) 12%);-webkit-backdrop-filter:none;backdrop-filter:none}}
 
+/* Keep small action labels readable in the light reference palette. */
+:scope:is(html[data-theme="light"] *) .btn-primary {
+  background: linear-gradient(180deg, #0d7958, #0b704f);
+}
+:scope:is(html[data-theme="light"] *) .pill-stat b { color: #096449; }
+
+:scope:is(html[data-theme="light"] *) .hero h1 .g { background-image: linear-gradient(100deg, #086c4c, #087e58 45%, #647985); }
+
 /* ---- nav ---- */
 .nav{position:sticky;top:16px;z-index:20;margin:16px auto 0;max-width:1240px;padding:0 32px}
 .nav-in{display:flex;align-items:center;gap:28px;height:64px;padding:0 12px 0 18px;border-radius:22px}
@@ -145,7 +153,7 @@ h1,h2,h3,p{margin:0}
 .card h3{font-size:21px;letter-spacing:-.01em;margin:34px 0 8px}
 .card p{color:var(--muted);font-size:15.5px;max-width:460px}
 .c7{grid-column:span 7}.c5{grid-column:span 5}
-.foot{padding:70px 0 50px;color:var(--faint);font-size:13px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.foot{padding:70px 0 50px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 
 /* ---- responsive ---- */
 @media (max-width:980px){

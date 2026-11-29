@@ -7,6 +7,7 @@ import pytest
 from werkzeug.serving import make_server
 
 from app import create_app
+from app.api import routes
 from app.ingest import GitHubClient
 from app.pipeline import run_scan
 
@@ -35,7 +36,7 @@ def server(tmp_path, monkeypatch):
     monkeypatch.setattr(GitHubClient, "fetch_workflows", lambda *_a, **_kw: [("check.yml", CLEAN)])
     fixtures = [
         FIXTURES / "vulnerable" / "chain_pwn_request.yml",
-        FIXTURES / "vulnerable" / "chain_oidc_abuse.yml",
+        FIXTURES / "extension" / "chains" / "chain_oidc_abuse.yml",
     ]
     local = tmp_path / "workflow"
     local.mkdir()
@@ -43,7 +44,11 @@ def server(tmp_path, monkeypatch):
     database = tmp_path / "browser.db"
     first = run_scan(fixtures[0], repo_name="Browser demo", repo_url="local://browser-demo", db_path=database)
     run_scan(CLEAN, "pasted_yaml", "Browser demo", "local://browser-demo", db_path=database)
-    second = run_scan(fixtures[1], repo_name="Other demo", repo_url="local://other-demo", db_path=database)
+    alternate = tmp_path / "multiple-chains"
+    alternate.mkdir()
+    for path in fixtures:
+        (alternate / path.name).write_bytes(path.read_bytes())
+    second = run_scan(alternate, repo_name="Other demo", repo_url="local://other-demo", db_path=database)
     application = create_app(test_config={
         "DATABASE_PATH": str(database),
         "ALLOW_LOCAL_PATH": True,
@@ -133,6 +138,12 @@ def test_launch_sidebar_search_and_saved_theme(server, tab):
         sidebar.locator(f'[data-route="{route}"]').click()
         expect(tab.locator(f"#screen-{route}")).to_be_visible()
         expect(sidebar.locator(f'[data-route="{route}"]')).to_have_attribute("aria-current", "page")
+    tab.locator(".app-topbar").get_by_role("link", name="New Scan").click()
+    expect(tab.locator("#screen-scanner")).to_be_visible()
+    toggle = tab.locator(".app-topbar .theme-toggle-btn")
+    toggle.click()
+    expect(tab.locator("html")).to_have_attribute("data-theme", "dark")
+    toggle.click()
     search = tab.locator("#global-search-input")
     search.fill("R001")
     search.press("Enter")
@@ -175,6 +186,9 @@ def test_scan_source_tabs_and_submission(server, tab):
         expect(tab.locator("#screen-findings")).to_be_visible()
         if label == "Pasted YAML":
             expect(tab.locator(".finding-row").first).to_be_visible()
+    tab.locator('.app-sidebar [data-route="repositories"]').click()
+    tab.get_by_role("button", name="Audit Now").click()
+    expect(tab.locator("#scan-repo-url")).to_have_value("https://github.com/example/project")
 
 
 def test_findings_filters_sort_and_expand(server, tab):
@@ -183,13 +197,17 @@ def test_findings_filters_sort_and_expand(server, tab):
     rows = tab.locator(".finding-row")
     expect(rows.first).to_be_visible()
     total = rows.count()
-    tab.locator('[data-severity="critical"]').click()
-    assert 0 < rows.count() < total
+    source_findings = tab.request.get(f"{origin}/api/scans/{scan}").json()["findings"]
+    for severity in ("critical", "high", "medium", "low", "info"):
+        tab.locator(f'[data-severity="{severity}"]').click()
+        expect(rows).to_have_count(sum(item["severity"].lower() == severity for item in source_findings))
     tab.locator('[data-severity="all"]').click()
     expect(rows).to_have_count(total)
     tab.locator("#findings-sort").select_option("location")
     first_position = rows.first.locator("td").nth(3).inner_text()
     assert first_position.endswith(":7")
+    tab.locator("#findings-sort").select_option("severity")
+    expect(rows.first.locator("td").nth(2)).to_have_text("Critical")
     tab.locator("#findings-sort").select_option("score")
     assert rows.first.locator("td").nth(4).inner_text() == "10"
     tab.locator("#findings-category").select_option("Privilege Escalation")
@@ -214,7 +232,7 @@ def test_findings_filters_sort_and_expand(server, tab):
 
 
 def test_graph_switch_node_and_fit(server, tab):
-    origin, scan, _ = server
+    origin, scan, multiple = server
     open_screen(tab, origin, "attack-graph", scan)
     canvas = tab.locator("#cy")
     expect(canvas).to_be_visible()
@@ -225,6 +243,20 @@ def test_graph_switch_node_and_fit(server, tab):
     point = canvas.evaluate("(el) => { const p = el._cyreg.cy.nodes()[0].renderedPosition(); return {x: p.x, y: p.y}; }")
     canvas.click(position=point)
     expect(tab.locator("#graph-node-detail")).to_contain_text("pull_request_target")
+    position = canvas.evaluate("(el) => { const p = el._cyreg.cy.nodes().find((node) => node.data('finding_id')).renderedPosition(); return {x: p.x, y: p.y}; }")
+    canvas.click(position=position)
+    tab.get_by_role("link", name="Go to finding").click()
+    expect(tab.locator(".finding-detail-row:visible")).to_be_visible()
+    open_screen(tab, origin, "attack-graph", multiple)
+    paths = tab.locator("#graph-path-choices button")
+    expect(paths.nth(1)).to_be_visible()
+    paths.nth(1).click()
+    expect(paths.nth(1)).to_have_attribute("aria-pressed", "true")
+    tab.locator(".graph-statistics summary").click()
+    expect(tab.locator(".graph-statistics")).not_to_have_attribute("open", "")
+    tab.set_viewport_size({"width": 390, "height": 844})
+    tab.locator("#chain-select").select_option(index=0)
+    expect(tab.locator("#cy")).to_be_visible()
 
 
 def test_remediation_copy_fix_and_copy_diff(server, tab):
@@ -270,6 +302,14 @@ def test_history_comparison_and_rule_catalogue(server, tab):
     with tab.expect_response(lambda response: "/compare?" in response.url and response.ok):
         button.click()
     expect(tab.locator("#comparison-results-container")).to_contain_text("Newly Introduced")
+    repository = tab.locator("#compare-repo-select")
+    current = repository.input_value()
+    other = repository.locator("option").filter(has_text="Other demo").get_attribute("value")
+    repository.select_option(value=other)
+    expect(tab.locator("#history-tbody tr")).to_have_count(1)
+    expect(baseline).to_be_disabled()
+    repository.select_option(value=current)
+    expect(tab.locator("#history-tbody tr")).to_have_count(2)
     tab.locator("#history-tbody a").first.click()
     expect(tab.locator("#screen-findings")).to_be_visible()
     tab.locator('.app-sidebar [data-route="policies"]').click()
@@ -284,6 +324,11 @@ def test_settings_accents_and_mobile_menu(server, tab):
     for accent in ("lime", "amber", "emerald"):
         tab.locator(f'[data-accent-choice="{accent}"]').click()
         expect(tab.locator("html")).to_have_attribute("data-accent", accent)
+    tab.get_by_role("button", name="Light", exact=True).click()
+    for choice in ("lime", "amber"):
+        tab.locator(f'[data-accent-choice="{choice}"]').click()
+        panel = tab.locator(".settings-panel").first
+        expect(panel).to_have_css("background-color", "rgb(251, 253, 252)")
     tab.get_by_role("button", name="System", exact=True).click()
     expect(tab.locator('[data-theme-choice="system"]')).to_have_attribute("aria-pressed", "true")
     expect(tab.locator("#github-connection-status")).to_have_text("Public GitHub API limits apply.")
@@ -323,3 +368,21 @@ def test_landing_navigation_and_responsive_layout(server, tab, width):
         tab.goto(origin)
     landing.get_by_role("link", name="Scan Repository", exact=True).click()
     expect(tab.locator("#screen-scanner")).to_be_visible()
+
+
+
+def test_overview_audit_link_and_github_connection(server, tab, monkeypatch):
+    origin, _, _ = server
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    monkeypatch.setattr(routes, "verify_github_token", lambda: {"login": "browser-fixture", "type": "User"})
+    open_screen(tab, origin, "overview")
+    tab.locator("#overview-audits").get_by_role("link", name="View audit").first.click()
+    expect(tab.locator("#screen-findings")).to_be_visible()
+    open_screen(tab, origin, "overview")
+    tab.locator("#screen-overview").get_by_role("link", name="Repositories").click()
+    expect(tab.locator("#screen-repositories")).to_be_visible()
+    open_screen(tab, origin, "settings")
+    button = tab.get_by_role("button", name="Test Connection")
+    expect(button).to_be_enabled()
+    button.click()
+    expect(tab.locator("#github-connection-status")).to_have_text("Connected as @browser-fixture (User).")

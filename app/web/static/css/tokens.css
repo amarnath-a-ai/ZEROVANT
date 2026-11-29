@@ -189,6 +189,10 @@
 }
 
 [data-theme="light"][data-accent="lime"] {
+  --bg: #e7edeb;
+  --panel: #fbfdfc;
+  --silver: #7c8f9b;
+  --aurora: radial-gradient(680px 460px at 8% 0%, rgba(184, 214, 94, .42), transparent 66%), radial-gradient(760px 540px at 96% 8%, rgba(140, 175, 225, .50), transparent 62%), radial-gradient(860px 580px at 70% 104%, rgba(255, 222, 165, .50), transparent 62%);
   --accent: #91ac3b;
   --accent-t: #44581a;
   --accent-primary: var(--accent-t);
@@ -199,6 +203,10 @@
 }
 
 [data-theme="light"][data-accent="amber"] {
+  --bg: #e7edeb;
+  --panel: #fbfdfc;
+  --silver: #7c8f9b;
+  --aurora: radial-gradient(680px 460px at 8% 0%, rgba(230, 173, 90, .42), transparent 66%), radial-gradient(760px 540px at 96% 8%, rgba(140, 175, 225, .50), transparent 62%), radial-gradient(860px 580px at 70% 104%, rgba(255, 222, 165, .50), transparent 62%);
   --accent: #d9973e;
   --accent-t: #78451a;
   --accent-primary: var(--accent-t);
