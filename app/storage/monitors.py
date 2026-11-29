@@ -10,6 +10,10 @@ from app.storage.db import get_db_connection
 
 MAX_MONITORS = 5
 LEASE_SECONDS = 300
+WAKE_INTERVAL = 900
+RECEIPT_TTL = 7 * 86400
+MAX_RECEIPTS = 10000
+TICK_COOLDOWN = 300
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS monitors (
     id TEXT PRIMARY KEY,
@@ -29,6 +33,16 @@ CREATE TABLE IF NOT EXISTS monitors (
     UNIQUE (account_id, repository)
 );
 CREATE INDEX IF NOT EXISTS idx_monitor_schedule ON monitors (enabled, next_check);
+CREATE TABLE IF NOT EXISTS monitor_webhook_receipts (
+    digest TEXT PRIMARY KEY,
+    received_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_monitor_receipt_expiry ON monitor_webhook_receipts (received_at);
+CREATE TABLE IF NOT EXISTS monitor_tick_gate (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    issued_at INTEGER NOT NULL,
+    accepted_at INTEGER NOT NULL
+);
 """
 PUBLIC_FIELDS = """
 id, repository, interval_hours, enabled, next_check, last_checked, last_status,
@@ -145,3 +159,40 @@ class MonitorStore:
                  claim.id, claim.lease_id),
             )
             return cursor.rowcount == 1
+
+    def accept_push(self, digest: str, repository: str, now: int) -> str:
+        """Deduplicate a signed push and advance idle public monitors in one transaction."""
+        with closing(get_db_connection(self.db_path)) as conn, conn:
+            conn.execute("DELETE FROM monitor_webhook_receipts WHERE received_at <= ?", (now - RECEIPT_TTL,))
+            if conn.execute("SELECT 1 FROM monitor_webhook_receipts WHERE digest = ?", (digest,)).fetchone():
+                return "duplicate"
+            if conn.execute("SELECT COUNT(*) FROM monitor_webhook_receipts").fetchone()[0] >= MAX_RECEIPTS:
+                return "full"
+            conn.execute("INSERT INTO monitor_webhook_receipts VALUES (?, ?)", (digest, now))
+            conn.execute(
+                """
+                UPDATE monitors SET next_check = MIN(next_check, MAX(?, COALESCE(last_checked, 0) + ?))
+                WHERE repository = ? AND enabled = 1 AND (lease_until IS NULL OR lease_until <= ?)
+                  AND EXISTS (SELECT 1 FROM accounts WHERE id = monitors.account_id AND active = 1)
+                """,
+                (now, WAKE_INTERVAL, repository, now),
+            )
+            return "accepted"
+
+    def accept_tick(self, issued_at: int, now: int) -> str:
+        """Persist the scheduler's replay and rate limits across processes and restarts."""
+        with closing(get_db_connection(self.db_path)) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT issued_at, accepted_at FROM monitor_tick_gate WHERE id = 1").fetchone()
+            if row and issued_at <= row["issued_at"]:
+                return "duplicate"
+            if row and now - row["accepted_at"] < TICK_COOLDOWN:
+                return "busy"
+            conn.execute(
+                """
+                INSERT INTO monitor_tick_gate (id, issued_at, accepted_at) VALUES (1, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET issued_at = excluded.issued_at, accepted_at = excluded.accepted_at
+                """,
+                (issued_at, now),
+            )
+            return "accepted"

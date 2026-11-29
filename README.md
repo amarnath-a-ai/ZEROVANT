@@ -45,6 +45,7 @@ Open [the local dashboard](http://127.0.0.1:5000). Select Scanner to paste a wor
 By default the dashboard is a local, single-operator application. Keep local mode on loopback or behind trusted access control. A read-scoped `GITHUB_TOKEN` in the server environment enables authenticated GitHub requests in local mode. The Settings page can test this credential. See the usage guide for configuration and webhook details.
 
 The opt-in hosted mode adds account sign-in and isolated workspaces for public GitHub scans and pasted YAML. See [hosted configuration](docs/hosted_mode.md) and [release progress](PROJECT_PROGRESS.md) before exposing it.
+Hosted workspaces can track public repositories on a schedule and review remediation across scans. See [monitoring](docs/monitoring.md) and [signed automation](docs/monitoring_automation.md).
 
 ## Documentation
 

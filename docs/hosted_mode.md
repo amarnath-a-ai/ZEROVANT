@@ -26,7 +26,7 @@ Use [Monitoring](monitoring.md) to track a public repository's default branch an
 - Each signed-in account resolves to an internal random identifier. Stats, repository lists, individual scans, histories and comparisons use that workspace's SQLite file. User-supplied identifiers never select a database file.
 - The control database stores scrypt password hashes and SHA-256 digests of random session identifiers. Sessions expire after eight hours and are revocable. The login route limits attempts and concurrent password verification.
 - Cookie-authenticated writes, sign-in and sign-out require the exact configured `Origin` header. An authenticated API client using cookies must include the same value on writes. Responses containing workspace data use `Cache-Control: no-store`. The app retains its self-only CSP.
-- Hosted mode ignores the process PAT for scan requests and blocks the legacy GitHub PAT and webhook endpoints. Use the unauthenticated GitHub content path for public repositories. Local-path HTTP scans are unavailable in hosted mode.
+- Hosted mode ignores the process PAT for scan requests and blocks the legacy GitHub PAT and webhook endpoints. Use the unauthenticated GitHub content path for public repositories. Local-path HTTP scans are unavailable in hosted mode. Optional public push and scheduler callbacks have their own HMAC secrets and limits. [Monitoring automation](monitoring_automation.md)
 - Only the login page, health endpoints and static assets are available before sign-in. The server does not support open registration.
 
 ## Stage privately before exposure

@@ -10,7 +10,7 @@ Use the same private data directory and hosted environment as the web process. R
 python -m flask --app run monitor-due --limit 3
 ```
 
-The command checks due repositories and exits. Run it from an existing trusted system scheduler for recurring monitoring. The web process does not start a background thread or a paid task. Checking intervals are eligibility windows. Observed cadence also depends on when the worker runs and on GitHub availability.
+The command checks due repositories and exits. Run it from an existing trusted system scheduler for recurring monitoring, or use the signed callback in the [automation guide](monitoring_automation.md). The web process does not start a background thread or a paid task. Checking intervals are eligibility windows. Observed cadence also depends on when the worker runs and on GitHub availability.
 
 ## How it works
 
@@ -33,4 +33,4 @@ Monitoring reports incomplete inputs and upstream failures separately from a com
 | `PATCH /api/monitors/<id>` | Send `{"enabled": false}` to pause or `{"enabled": true}` to resume. |
 | `DELETE /api/monitors/<id>` | Remove a monitor. Saved scans remain available in the workspace. A currently leased monitor can be removed when its lease is clear or expires. |
 
-Hosted authentication and exact-origin protection also apply to these routes. Another account's monitor IDs return 404. A hosted deployment still needs an operator-configured worker trigger, quota controls and a tested backup and restore procedure. [Hosted mode](hosted_mode.md) · [Release progress](../PROJECT_PROGRESS.md)
+Hosted authentication and exact-origin protection also apply to these routes. Another account's monitor IDs return 404. A hosted deployment needs an operator-configured worker trigger, quota controls and a tested backup and restore procedure. [Hosted mode](hosted_mode.md) · [Release progress](../PROJECT_PROGRESS.md)

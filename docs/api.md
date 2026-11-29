@@ -1,5 +1,7 @@
 # REST API Specification
 
+The original endpoints below describe local mode. Hosted mode requires HTTPS, sign-in and an exact origin on workspace writes. It scopes persisted results to the signed-in workspace and disables the legacy GitHub integration endpoints. See [hosted mode](hosted_mode.md), [monitor APIs](monitoring.md#api) and [signed automation callbacks](monitoring_automation.md).
+
 **CI/CD Pipeline Security Auditor for Misconfiguration Detection and Explainable Supply-Chain Risk Remediation**  
 *Document Version:* 1.0.0  
 *Base URL:* `/api`  

@@ -20,6 +20,7 @@ from flask import (
 )
 from flask.cli import with_appcontext
 
+from app.api.automation import automation_bp
 from app.api.limiter import InMemoryRateLimiter
 from app.api.monitors import monitor_bp
 from app.monitoring import monitor_due
@@ -29,6 +30,7 @@ from app.storage.monitors import MonitorStore
 COOKIE = "__Host-zerovant_session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PUBLIC_ENDPOINTS = {"static", "health", "api.health_check"}
+SIGNED_ENDPOINTS = {"automation_api.github_push", "automation_api.worker_tick"}
 LOCAL_GITHUB_ENDPOINTS = {
     "api.github_integration_status", "api.github_connect_token", "api.github_list_repos",
     "api.github_repo_branches", "api.github_webhook_receiver",
@@ -170,6 +172,7 @@ def register_hosted(app: Flask) -> None:
     app.extensions["hosted_login_slots"] = BoundedSemaphore(1)
     app.register_blueprint(hosted)
     app.register_blueprint(monitor_bp)
+    app.register_blueprint(automation_bp)
     app.cli.add_command(accounts_cli)
     app.cli.add_command(monitor_due)
 
@@ -180,7 +183,7 @@ def register_hosted(app: Flask) -> None:
             return None
         if not request.is_secure:
             return _error(400, "HTTPS_REQUIRED", "Hosted mode requires HTTPS.")
-        if endpoint in PUBLIC_ENDPOINTS:
+        if endpoint in PUBLIC_ENDPOINTS or endpoint in SIGNED_ENDPOINTS:
             return None
 
         if endpoint in LOCAL_GITHUB_ENDPOINTS:

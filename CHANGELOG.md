@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Hosted platform foundation
 
+- Added opt-in signed public push scheduling and a signed, replay-protected monitor worker callback with an inactive public-runner example.
 - Applied the approved MIT license to original ZEROVANT code and recorded its SPDX package expression and third-party notices.
 - Added workspace-scoped public repository monitoring with a bounded worker, crash recovery, commit-pinned scans and direct links to remediation comparisons.
 - Added opt-in HTTPS hosted mode with operator-provisioned accounts, revocable sessions and separate SQLite workspaces. Hosted access uses public GitHub scans or pasted YAML.

@@ -16,7 +16,7 @@ This is the handoff record for the upgrade on the dedicated development branch. 
 | 1. Identities and isolated workspaces | Verified on the development branch | Separate opt-in hosted mode, operator-provisioned accounts, revocable sessions, exact-origin protection, public-only GitHub reads and a separate scan database per account. See [hosted mode](docs/hosted_mode.md). |
 | 2. Monitoring and remediation tracking | Verified on the development branch | The hosted monitor worker checks public default branches. Durable leases and commit-bound scans support retry and two-scan remediation comparisons. See [monitoring](docs/monitoring.md). |
 | Repository licensing | Verified on the development branch | The original code uses MIT. A built and installed wheel exposed `License-Expression: MIT` and carried the license, third-party notices, and vendor assets. |
-| 3. GitHub authorization and event delivery | Pending | Bind read-only repository access and webhook deliveries to an explicitly authorised account or installation. Verify permissions, replay protection and access revocation before exposing private repository data. |
+| 3. Signed monitoring automation | Verified on the development branch | Signed allowlisted public pushes advance matching monitors. A separate signed worker checks one due monitor. Hosted private access remains disabled until an installation and revocation boundary is verified. See [automation](docs/monitoring_automation.md). |
 | 4. Operations and zero-cost deployment | Pending | Verify quota, TLS, credential handling, backups and restore, deployment rollback and production smoke checks on the chosen free service. Publish an operator runbook and validate the public endpoint before announcing it. |
 
 ## Decisions
@@ -43,6 +43,12 @@ This is the handoff record for the upgrade on the dedicated development branch. 
 
 - `python -m pytest -q --tb=short` reported `341 passed in 48.15s` and Ruff passed. Git confirmed no vendor JS or font changes.
 - Built and installed `zerovant-1.0.0-py3-none-any.whl` in scratch. Its package metadata reported `License-Expression: MIT`. The wheel contained notices and served the dashboard, SQLite stats and a bundled chart asset.
+
+## Phase 3 verification
+
+- `python -m pytest -q --tb=short` reported `345 passed in 53.06s`. Ruff passed. Both the repository's workflow and the inactive scheduler example passed the ZEROVANT self-audit at `0.0/100`.
+- The standard-library scheduler sender returned `Monitor worker HTTP 200` over a local TLS endpoint and caused a live anonymous scan of the public ZEROVANT commit. Regression tests cover raw-byte signatures, private repository denial, isolation, capacity input limits, replay, and persisted scheduler cooldown.
+- The example workflow is deliberately outside `.github/workflows`. No live webhook or scheduled runner is activated.
 
 ## Deployment blockers
 

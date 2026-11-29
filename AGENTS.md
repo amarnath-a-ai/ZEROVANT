@@ -22,6 +22,7 @@ Ingest (GitHub API / local loader) -> YAML parser (line numbers preserved) -> wo
 Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/vanilla JS, Chart.js, Cytoscape.js. Optional Anthropic API with a template fallback. No new frameworks unless genuinely necessary.
 
 ## Current state (update this section at the end of each phase)
+- Platform upgrade phase 3 added independent signed HTTPS endpoints for public push notices and bounded monitor ticks. Hosted private repository access remains disabled.
 - Original ZEROVANT code is MIT-licensed with the owner's approval. Preserve the separately licensed assets and attributions in `THIRD_PARTY_NOTICES.md`.
 - Platform upgrade phase 2 added public repository monitoring with durable leases, commit-pinned scanning, and links to verified scan comparisons. Scheduling is operated separately from the web process.
 - Platform upgrade phase 1 added opt-in hosted sign-in, revocable sessions and isolated account workspaces. The local dashboard and CLI remain available. See `PROJECT_PROGRESS.md` for release blockers.

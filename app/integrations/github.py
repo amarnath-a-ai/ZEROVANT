@@ -130,15 +130,15 @@ def _webhook_slug(owner: Any, name: Any) -> str:
     return slug
 
 
-def authorize_webhook_repository(payload: dict[str, Any]) -> str:
+def authorize_webhook_repository(payload: dict[str, Any], *, setting: str = "ZEROVANT_ALLOWED_REPOS") -> str:
     """Resolve a validated slug and enforce the server's exact repository allowlist."""
     repo = payload.get("repository")
     if not isinstance(repo, dict) or not isinstance(repo.get("owner"), dict):
         raise ValueError("Missing webhook repository.")
     slug = _webhook_slug(repo["owner"].get("login"), repo.get("name"))
-    configured = os.environ.get("ZEROVANT_ALLOWED_REPOS", "").strip()
+    configured = os.environ.get(setting, "").strip()
     if not configured:
-        raise WebhookRepositoryDenied("Webhook scan refused. Set ZEROVANT_ALLOWED_REPOS on the server.")
+        raise WebhookRepositoryDenied(f"Webhook scan refused. Set {setting} on the server.")
     try:
         allowed = {
             _webhook_slug(*entry.strip().split("/", maxsplit=1)).lower()
@@ -146,10 +146,10 @@ def authorize_webhook_repository(payload: dict[str, Any]) -> str:
         }
     except (TypeError, ValueError):
         raise WebhookRepositoryDenied(
-            "Webhook scan refused. ZEROVANT_ALLOWED_REPOS must contain comma-separated owner/name entries."
+            f"Webhook scan refused. {setting} must contain comma-separated owner/name entries."
         ) from None
     if slug.lower() not in allowed:
-        raise WebhookRepositoryDenied("Webhook scan refused. Repository is not in ZEROVANT_ALLOWED_REPOS.")
+        raise WebhookRepositoryDenied(f"Webhook scan refused. Repository is not in {setting}.")
     return slug
 
 
