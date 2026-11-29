@@ -18,7 +18,8 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | 0. Permanent instructions | Complete | [AGENTS.md](AGENTS.md) records the roadmap, preservation requirements and zero-expenditure limits. |
 | 1. Existing project audit | Verified | [Current architecture](docs/CURRENT_ARCHITECTURE.md), [readiness](docs/PRODUCTION_READINESS.md) and [test report](docs/TEST_REPORT.md). A clean committed baseline and the separate operations changes were verified independently. |
 | 2. Zero-cost architecture | Verified locally | [Architecture and recovery](docs/ZERO_COST_ARCHITECTURE.md). Gunicorn, TLS readiness, a non-root image, SQLite volume persistence, quota rollback and backup/restore were exercised. |
-| 3–10. Local implementation and security work | Pending | Follow each roadmap phase. Reuse the features already delivered below. |
+| 3. PostgreSQL and private user records | Foundation verified locally | [Migration and isolation](docs/POSTGRESQL_MIGRATION.md) creates workspace-scoped scan records with database RLS, verifies runtime roles and imports existing SQLite records. PostgreSQL runtime integration and the rest of the domain model are pending. |
+| 4–10. Local implementation and security work | Pending | Follow each roadmap phase after Phase 3. Reuse the features already delivered below. |
 | 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
 
 ## Earlier platform milestones
@@ -67,6 +68,12 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - Podman built the Dockerfile and ran the image as UID 10001. A fresh process on the same local volume reported `Retained 1 scan across container restart` after readiness and a scan.
 - Gunicorn 27.0.1 passed configuration checks, an HTTP liveness check and a scan. Hosted staging rejected an untrusted forwarded scheme with HTTP 400 and returned HTTP 200 over verified local TLS.
 - Hosted operations tests verified SQLite page-limit rollback, account and request limits, generic readiness failures, and backup and restore with scan and monitor records intact and previous sessions revoked.
+
+## Roadmap Phase 3 foundation verification
+
+- The Windows suite reported `352 passed, 1 skipped in 56.17s`. The skip is the PostgreSQL module when the disposable database URLs are absent. Ruff passed and the workflow self-audit remained `0.0/100`.
+- The separate Linux integration suite ran against disposable PostgreSQL 17.12 and reported `5 passed in 1.07s`. It exercised Alembic upgrade, downgrade and upgrade, legitimate and denied membership, database-enforced cross-tenant access denial, viewer write denial, concurrent writes, and atomic SQLite import of existing scan IDs and fingerprints.
+- Regular Flask and CLI scans still use SQLite. A hosted PostgreSQL runtime, cloud database activation and live OAuth or App integration have not been verified.
 
 ## Deferred external verification
 
