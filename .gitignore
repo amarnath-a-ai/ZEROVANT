@@ -69,3 +69,6 @@ Thumbs.db
 *.swp
 *.swo
 
+
+# Local study snapshots and advisory cache
+study/cache/

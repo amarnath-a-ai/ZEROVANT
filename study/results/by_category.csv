@@ -1,0 +1,15 @@
+key,repos_affected,repo_percent,workflows_affected,workflow_percent
+Access Control,42,77.78,252,29.89
+Authentication Bypass,2,3.7,2,0.24
+Code Injection,14,25.93,28,3.32
+Credential Management,3,5.56,17,2.02
+Environment Protection,10,18.52,12,1.42
+Information Disclosure,6,11.11,7,0.83
+Infrastructure Security,0,0.0,0,0.0
+Injection,14,25.93,44,5.22
+Permissions,49,90.74,361,42.82
+Privilege Escalation,9,16.67,14,1.66
+Reliability Hygiene,52,96.3,632,74.97
+Secrets Management,0,0.0,0,0.0
+Supply Chain,52,96.3,645,76.51
+credentials,46,85.19,338,40.09

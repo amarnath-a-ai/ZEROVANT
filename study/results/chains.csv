@@ -1,0 +1,11 @@
+chain_type,repositories
+pwn-request,1
+injection-to-exfil,7
+supply-chain-takeover,29
+deploy-blast-radius,6
+runner-persistence,0
+artifact-poisoning,9
+comment-trigger-takeover,12
+credential-persistence,44
+cache-poisoning-escalation,13
+oidc-abuse,12

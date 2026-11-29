@@ -1,0 +1,75 @@
+{
+  "api_version": "2026-03-10",
+  "authenticated": false,
+  "bias": "Uniform within top-star slices by language. Highly popular projects are overrepresented.",
+  "date_utc": "2026-11-29",
+  "initial_core_remaining": 60,
+  "queries": [
+    {
+      "incomplete": false,
+      "order": "desc",
+      "page": 1,
+      "per_page": 50,
+      "pool_size": 50,
+      "q": "language:Python stars:>=1000 is:public fork:false archived:false",
+      "selected": 24,
+      "sort": "stars"
+    },
+    {
+      "incomplete": false,
+      "order": "desc",
+      "page": 1,
+      "per_page": 50,
+      "pool_size": 50,
+      "q": "language:JavaScript stars:>=1000 is:public fork:false archived:false",
+      "selected": 24,
+      "sort": "stars"
+    },
+    {
+      "incomplete": false,
+      "order": "desc",
+      "page": 1,
+      "per_page": 50,
+      "pool_size": 50,
+      "q": "language:Go stars:>=1000 is:public fork:false archived:false",
+      "selected": 24,
+      "sort": "stars"
+    },
+    {
+      "incomplete": false,
+      "order": "desc",
+      "page": 1,
+      "per_page": 50,
+      "pool_size": 50,
+      "q": "language:Rust stars:>=1000 is:public fork:false archived:false",
+      "selected": 24,
+      "sort": "stars"
+    },
+    {
+      "incomplete": false,
+      "order": "desc",
+      "page": 1,
+      "per_page": 50,
+      "pool_size": 50,
+      "q": "language:TypeScript stars:>=1000 is:public fork:false archived:false",
+      "selected": 24,
+      "sort": "stars"
+    }
+  ],
+  "repositories_scanned": 54,
+  "repository_listing_statuses": {
+    "listed": 54,
+    "no_workflows": 6
+  },
+  "seed": 20261129,
+  "selected": 120,
+  "source_statuses": {
+    "cached": 843,
+    "credential_withheld": 15
+  },
+  "unattempted": 60,
+  "validation_sample_size": 40,
+  "validation_seed": 20261129,
+  "workflow_parse_failures": 0,
+  "workflows_scanned": 843
+}
