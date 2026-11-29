@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### UI follow-up
 
+- Ported the supplied landing design and connected it to the real app routes, engine counts, and saved theme.
+
 - Kept the local template synchronized with its static assets and isolated dashboard screen startup so a failing screen cannot disable navigation.
 - Added inline finding details and sorting, copy controls for suggested snippets and unified patches, and scan history links and comparison guards.
 - Added Chromium interaction and CSP checks to development requirements and CI.

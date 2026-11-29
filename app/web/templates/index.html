@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/static/css/glass.css">
   <link rel="stylesheet" href="/static/css/components.css">
   <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/landing.css">
   <!-- Cytoscape recognizes this ID and skips injecting its inline container stylesheet. -->
   <link id="__________cytoscape_stylesheet" rel="stylesheet" href="/static/css/details.css">
 </head>
@@ -23,68 +24,7 @@
   <!-- 1. PUBLIC LANDING VIEW                                                    -->
   <!-- ========================================================================= -->
   <div id="view-landing" class="landing-page">
-    <header class="landing-nav glass glass-strong">
-      <a href="#landing" class="brand-logo"><span data-brand-mark data-size="30"></span> ZEROVANT</a>
-      <nav aria-label="Product">
-        <a class="nav-link" href="#overview">Product</a>
-        <a class="nav-link" href="#landing?section=capabilities">Solutions</a>
-        <a class="nav-link" href="#policies">Rules</a>
-        <a class="nav-link" href="https://github.com/amarnath-a-ai/ZEROVANT/tree/main/docs">Docs</a>
-      </nav>
-      <div class="nav-actions">
-        <button class="btn btn-icon theme-toggle-btn neo" type="button" aria-label="Toggle theme"><span class="theme-icon-container"></span></button>
-        <a class="btn btn-primary" href="#overview">Launch App <i data-lucide="arrow-right" data-size="16"></i></a>
-      </div>
-    </header>
-    <main class="landing-main">
-      <section class="landing-hero" aria-labelledby="landing-title">
-        <div class="hero-content">
-          <p class="hero-kicker"><i data-lucide="shield" data-size="16"></i> GitHub Actions security auditor</p>
-          <h1 id="landing-title">Defend Your<br><span>Software Pipeline.</span></h1>
-          <p class="hero-description">Scan workflow YAML, see which findings connect into attack paths, and review fixes before changes reach production.</p>
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="#scanner">Scan Repository <i data-lucide="arrow-right" data-size="16"></i></a>
-            <a class="btn glass" href="#overview">Explore Dashboard</a>
-          </div>
-        </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="hero-halo"></div>
-          <div class="hero-orbit"></div>
-          <div class="hero-crystal">
-            <div class="crystal-depth"></div>
-            <div class="crystal-inset"></div>
-            <div class="crystal-face"><span data-brand-mark data-size="148"></span></div>
-          </div>
-          <div class="hero-orbit hero-orbit-front"></div>
-        </div>
-      </section>
-      <div class="feature-strip glass" aria-label="Explore ZEROVANT">
-        <a href="#scanner"><i data-lucide="code-2" data-size="19"></i> Workflow Analysis</a>
-        <a href="#findings"><i data-lucide="shield-alert" data-size="19"></i> Findings Explorer</a>
-        <a href="#attack-graph"><i data-lucide="network" data-size="19"></i> Attack Graph</a>
-        <a href="#remediation"><i data-lucide="wrench" data-size="19"></i> Remediation</a>
-      </div>
-      <section class="landing-capabilities" id="capabilities" tabindex="-1" aria-labelledby="capabilities-title">
-        <h2 id="capabilities-title">From workflow YAML to a fix</h2>
-        <div class="capability-grid">
-          <article class="glass capability-card">
-            <i data-lucide="code-2" data-size="24"></i><h3>Inspect workflows</h3>
-            <p>Scan GitHub Actions workflows from a repository, pasted YAML, or a permitted local directory.</p>
-          </article>
-          <article class="glass capability-card">
-            <i data-lucide="shield-alert" data-size="24"></i><h3>Review the evidence</h3>
-            <p>Find source locations and trace related misconfigurations through the attack graph.</p>
-          </article>
-          <article class="glass capability-card">
-            <i data-lucide="wrench" data-size="24"></i><h3>Plan the remediation</h3>
-            <p>Read why a finding matters, copy a suggested fix, and compare scans after making changes.</p>
-          </article>
-        </div>
-      </section>
-    </main>
-    <footer class="landing-footer">
-      <div><span>ZEROVANT</span><a href="/api/health">API Health</a><a href="#policies">Rules</a></div>
-    </footer>
+    {% include "landing.html" %}
   </div>
 
   <div id="view-workspace" class="app-workspace hidden">
@@ -520,5 +460,6 @@
   <!-- Application Modular Scripts -->
   <script type="module" src="/static/js/icons.js"></script>
   <script type="module" src="/static/js/app.js"></script>
+  <script type="module" src="/static/js/landing.js"></script>
 </body>
 </html>

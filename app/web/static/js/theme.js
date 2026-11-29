@@ -59,8 +59,12 @@ systemTheme.addEventListener('change', () => {
   if (themeChoice === 'system') renderTheme();
 });
 
+export function toggleTheme() {
+  setTheme(window.getCurrentTheme() === 'light' ? 'dark' : 'light');
+}
+
 document.querySelectorAll('.theme-toggle-btn').forEach((button) => {
-  button.addEventListener('click', () => setTheme(window.getCurrentTheme() === 'light' ? 'dark' : 'light'));
+  button.addEventListener('click', toggleTheme);
 });
 document.querySelectorAll('[data-theme-choice]').forEach((button) => {
   button.addEventListener('click', () => setTheme(button.dataset.themeChoice));

@@ -290,3 +290,28 @@ def test_settings_accents_and_mobile_menu(server, tab):
     tab.locator('.app-sidebar [data-route="overview"]').click()
     expect(menu).to_have_attribute("aria-expanded", "false")
     expect(tab.locator("#screen-overview")).to_be_visible()
+
+
+
+@pytest.mark.parametrize("width", [1440, 820, 390])
+def test_landing_navigation_and_responsive_layout(server, tab, width):
+    origin, _, _ = server
+    tab.set_viewport_size({"width": width, "height": 900})
+    tab.emulate_media(reduced_motion="reduce")
+    tab.goto(origin)
+    landing = tab.locator("#view-landing")
+    expect(landing).to_be_visible()
+    expect(landing.locator(".slab")).to_be_visible()
+    assert not tab.evaluate("document.documentElement.scrollWidth > window.innerWidth")
+    landing.get_by_role("link", name="Explore Platform").click()
+    expect(landing.locator("#platform")).to_be_focused()
+    if width == 1440:
+        nav = landing.get_by_role("navigation")
+        for name, target in [("Platform", "platform"), ("Rules & Chains", "rules"), ("Risk Methodology", "risk")]:
+            nav.get_by_role("link", name=name, exact=True).click()
+            expect(landing.locator("#" + target)).to_be_focused()
+        nav.get_by_role("link", name="Scanner", exact=True).click()
+        expect(tab.locator("#screen-scanner")).to_be_visible()
+        tab.goto(origin)
+    landing.get_by_role("link", name="Scan Repository", exact=True).click()
+    expect(tab.locator("#screen-scanner")).to_be_visible()

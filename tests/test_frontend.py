@@ -49,6 +49,20 @@ def test_index_template_rendering_and_security_headers(client):
     assert 'src="/static/js/app.js"' in html
 
 
+def test_landing_uses_current_catalogues_and_real_routes(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["Content-Security-Policy"].startswith("default-src 'self';")
+    html = response.get_data(as_text=True)
+    rules = client.get("/api/rules").get_json()["total"]
+    chains = len(client.get("/api/chains").get_json()["chains"])
+    assert f"<b>{rules}</b> rules" in html
+    assert f"<b>{chains}</b> attack chains" in html
+    assert 'href="#overview">Launch App' in html
+    assert 'href="#scanner">Scan Repository' in html
+    assert 'href="/app' not in html
+
+
 def test_running_server_reloads_the_template_after_a_checkout(tmp_path):
     application = create_app("production")
     application.jinja_loader = FileSystemLoader(str(tmp_path))
@@ -72,6 +86,8 @@ def test_static_assets_served_with_correct_content_types(client):
         "/static/css/glass.css",
         "/static/css/components.css",
         "/static/css/pages.css",
+        "/static/css/landing.css",
+        "/static/js/landing.js",
         "/static/css/details.css",
         "/static/js/vendor/chart.min.js",
         "/static/js/vendor/cytoscape.min.js",

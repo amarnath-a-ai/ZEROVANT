@@ -30,6 +30,9 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
 
     # Register blueprints
     from app.api.routes import api_bp
+    from app.correlation.chains import CHAIN_DEFINITIONS
+    from app.rules import default_registry
+
     app.register_blueprint(api_bp, url_prefix="/api")
 
     @app.before_request
@@ -119,7 +122,9 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
                 "status": "online",
                 "api_documentation": "/api/health",
             }), 200
-        return render_template("index.html")
+        return render_template(
+            "index.html", rule_count=len(default_registry.list_rules()), chain_count=len(CHAIN_DEFINITIONS)
+        )
 
     @app.route("/health")
     def health():

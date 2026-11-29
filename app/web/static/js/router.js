@@ -4,6 +4,8 @@
 
 import { hydrateIcons } from './icons.js';
 
+const landingSections = ['top', 'platform', 'capabilities', 'rules', 'risk'];
+
 class Router {
   constructor() {
     this.routes = {};
@@ -31,6 +33,9 @@ class Router {
     const path = Object.hasOwn(this.routes, requested) ? requested : this.defaultRoute;
     const params = new URLSearchParams(queryString || '');
 
+    if (path === this.defaultRoute && landingSections.includes(requested)) {
+      params.set('section', requested);
+    }
     this.currentRoute = path;
     this.currentParams = params;
     this.renderRoute(path, params);
@@ -44,10 +49,13 @@ class Router {
     if (isLanding) {
       if (landingEl) landingEl.classList.remove('hidden');
       if (workspaceEl) workspaceEl.classList.add('hidden');
-      if (params.get('section') === 'capabilities') {
-        const capabilities = document.getElementById('capabilities');
-        capabilities?.focus({ preventScroll: true });
-        capabilities?.scrollIntoView();
+      const section = params.get('section');
+      if (landingSections.includes(section)) {
+        const destination = document.getElementById(section);
+        if (landingEl?.contains(destination)) {
+          destination.focus({ preventScroll: true });
+          destination.scrollIntoView();
+        }
       } else {
         window.scrollTo(0, 0);
       }
