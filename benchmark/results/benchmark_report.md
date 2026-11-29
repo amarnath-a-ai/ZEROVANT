@@ -32,6 +32,21 @@ Poutine was not run and has no measured results.
 
 ## Manual label audit
 
+The ground truth is author-labelled and partly tool-assisted. ZEROVANT's own output supplied the candidates for all 190 additions. The author checked those candidates against the fixture YAML before adding them. These labels therefore cannot serve as an independent validation set.
+
+### Before and after relabelling
+
+Both runs used the same current scanner, scoring code, offline Zizmor and 90 workflow files. The before run used the ground truth from commit `1fb5338`. The after run includes the 190 additions and retirement of four stale R001 labels. Each cell is precision / recall / F1.
+
+| Cohort | Tool | Before | After |
+|---|---|---|---|
+| Synthetic | ZEROVANT | 54.70% / 100.00% / 70.72% | 73.50% / 100.00% / 84.73% |
+| Synthetic | Zizmor | 54.17% / 60.94% / 57.35% | 55.56% / 46.51% / 50.63% |
+| Real-world | ZEROVANT | 3.43% / 60.00% / 6.49% | 99.43% / 100.00% / 99.71% |
+| Real-world | Zizmor | 4.62% / 60.00% / 8.57% | 87.69% / 65.52% / 75.00% |
+| Combined | ZEROVANT | 23.97% / 94.59% / 38.25% | 89.04% / 100.00% / 94.20% |
+| Combined | Zizmor | 22.28% / 60.81% / 32.61% | 76.24% / 59.23% / 66.67% |
+
 The corpus is small and author-labelled. The additions were reviewed against the YAML
 after running the extension rules, so this is a retrospective evaluation.
 The four original real-world R001 misses were stale labels:

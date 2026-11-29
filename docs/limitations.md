@@ -13,6 +13,8 @@
 
 ## Benchmark
 
+The ground truth is author-labelled and partly tool-assisted. All 190 added annotations started as candidates from ZEROVANT output and were checked against the fixture text. The relabelled scores measure agreement with that reviewed corpus. An independent evaluation needs labels collected without using either tool's detections as candidates.
+
 The author-written ground truth and small corpus (80 synthetic and 10 public workflow files) limit generalization. Corrections were retrospective and independently reading each label is still advised. Offline Zizmor runs disable network-dependent checks, approximate rule mappings affect comparability, and unmatched diagnostics may reflect scope beyond the labels. The shared-rule recall view and the all-rule view answer different questions. Chain results compare output capability. Poutine was not run. See [the measured results and annotation list](../benchmark/results/benchmark_report.md).
 
 ## Deployment

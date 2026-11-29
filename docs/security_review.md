@@ -21,6 +21,7 @@
 
 - Outbound policy relies on fixed DNS names, HTTPS certificate validation and no redirects. It does not pin DNS answers. A compromised local trust store, proxy or DNS resolver is outside that policy. Use platform egress controls for a network deployment.
 - The dashboard and local integration APIs are for a trusted operator. Private repository access should be protected outside the application. Explicitly authorize reverse proxy Host handling when exposing the webhook.
+- Webhook repository identifiers are syntax-validated and GitHub outbound hosts are allowlisted. There is currently no per-repository webhook allowlist.
 - Replay protection provides at-most-once processing for an exact signed body, even across restarts with the same database. A scan failure after claiming the body also blocks identical redelivery. A saturated table stops accepting new scan events. Rate limiting and concurrency limits are per process.
 - Request timeouts bound connect/read waits. The streaming deadline is checked as data arrives. An infrastructure deadline is still appropriate for externally hosted webhook requests.
 - PAT and secret redaction cover configured values and known credential patterns. Other formats or encoded derivatives may need manual review. An inference provider can return inaccurate or inappropriate text.

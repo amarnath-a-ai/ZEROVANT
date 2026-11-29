@@ -1,5 +1,7 @@
 # Local demonstration
 
+The demo reuses existing synthetic test fixtures. The fixed version is a hand-hardened replacement workflow. The demo does not automatically apply generated fixes.
+
 1. Run `sh demo/run_demo.sh` or `powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\run_demo.ps1` after installing the project. Use the printed database path for the rest of the walkthrough. Every run creates a fresh working directory and two real scans.
 2. Explain that the baseline layout is assembled from the synthetic fixtures listed in `vulnerable/workflows.txt`. The layouts are scanner inputs only. The demo then replaces those temporary workflow definitions with the hardened verification workflow under `fixed/`. The replacement models a clean verification job and is not a behavior-preserving patch for every fixture.
 3. Read out the baseline chain types, finding count, and risk score. The runner verifies ten distinct chain types in the baseline and a clean fixed scan. Point out the comparison and the two history records.
