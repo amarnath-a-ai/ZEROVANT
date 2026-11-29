@@ -1,0 +1,172 @@
+"""Hosted quotas, WSGI safety, readiness and backup/restore coverage."""
+
+import runpy
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+
+from app import create_app
+from app.ingest.github_client import GitHubClient
+from app.storage.accounts import MAX_HOSTED_ACCOUNTS
+from app.storage.db import HOSTED_WORKSPACE_MAX_BYTES, get_db_connection, transaction
+from app.storage.errors import StorageCapacityError
+from app.web.hosted import COOKIE
+
+ORIGIN = "https://operations.test"
+PASSWORD = "synthetic test account password"
+WORKFLOW = """name: CI
+on: push
+permissions: read-all
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo checked
+"""
+
+
+@pytest.fixture
+def platform(tmp_path):
+    return make_hosted(tmp_path / "data")
+
+
+def make_hosted(root):
+    return create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": ORIGIN, "HOSTED_DATA_DIR": str(root),
+    })
+
+
+def post(client, route, **kwargs):
+    return client.post(route, base_url=ORIGIN, headers={"Origin": ORIGIN}, **kwargs)
+
+
+def login(client):
+    return post(client, "/login", data={"username": "operator-test", "password": PASSWORD})
+
+
+def test_ready_probes_schema_and_has_generic_failure(tmp_path, platform):
+    hosted_client = platform.test_client()
+    assert hosted_client.get("/ready", base_url=ORIGIN).json == {"status": "ready"}
+    assert hosted_client.get("/ready", base_url="http://operations.test").status_code == 400
+
+    invalid_path = tmp_path / "corrupt.db"
+    invalid_path.write_bytes(b"not a SQLite database")
+    local = create_app("testing", {"DATABASE_PATH": str(invalid_path)}).test_client()
+    result = local.get("/ready")
+    assert result.status_code == 503 and result.json == {"status": "unavailable"}
+    assert local.get("/health").status_code == 200
+
+
+def test_hosted_workspace_quota_is_transactional_and_local_is_unchanged(tmp_path):
+    target = tmp_path / "hosted.db"
+    with closing(get_db_connection(target, hosted_workspace=True)) as host:
+        with host:
+            host.execute("CREATE TABLE budget_test (payload BLOB NOT NULL)")
+        with pytest.raises(StorageCapacityError, match="limit reached"):
+            with transaction(host):
+                host.execute("INSERT INTO budget_test VALUES (zeroblob(?))", (HOSTED_WORKSPACE_MAX_BYTES,))
+        assert host.execute("SELECT COUNT(*) FROM budget_test").fetchone()[0] == 0
+
+    # Reopening through the hosted path re-applies the connection limit.
+    with closing(get_db_connection(target, hosted_workspace=True)) as host:
+        limit = host.execute("PRAGMA max_page_count").fetchone()[0]
+        assert limit * host.execute("PRAGMA page_size").fetchone()[0] == HOSTED_WORKSPACE_MAX_BYTES
+
+    with closing(get_db_connection(tmp_path / "local.db")) as local, local:
+        local.execute("CREATE TABLE budget_test (payload BLOB NOT NULL)")
+        local.execute("INSERT INTO budget_test VALUES (zeroblob(?))", (HOSTED_WORKSPACE_MAX_BYTES,))
+        assert local.execute("SELECT length(payload) FROM budget_test").fetchone()[0] == HOSTED_WORKSPACE_MAX_BYTES
+
+
+def test_hosted_account_capacity_and_manual_scan_limits(platform, monkeypatch):
+    accounts = platform.extensions["hosted_accounts"]
+    accounts.add("operator-test", PASSWORD)
+    for number in range(MAX_HOSTED_ACCOUNTS - 1):
+        accounts.add(f"fixture-{number}", PASSWORD)
+    with pytest.raises(ValueError, match="account limit"):
+        accounts.add("too-many", PASSWORD)
+
+    client = platform.test_client()
+    assert login(client).status_code == 303
+    slots = platform.extensions["hosted_scan_slots"]
+    assert slots.acquire(blocking=False)
+    try:
+        busy = post(client, "/api/scan", json={"yaml": WORKFLOW})
+        assert busy.status_code == 429 and busy.json["error"]["code"] == "SCAN_BUSY"
+    finally:
+        slots.release()
+
+    def at_capacity(**_kwargs):
+        raise StorageCapacityError("test-only storage fault")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("app.api.routes.run_scan", at_capacity)
+        exhausted = post(client, "/api/scan", json={"yaml": WORKFLOW})
+        assert exhausted.status_code == 507 and exhausted.json["error"]["code"] == "STORAGE_CAPACITY"
+        assert "test-only storage fault" not in exhausted.get_data(as_text=True)
+    assert post(client, "/api/scan", json={"yaml": WORKFLOW}).status_code == 201
+    limited = post(client, "/api/scan", json={"yaml": WORKFLOW})
+    assert limited.status_code == 429 and limited.json["error"]["code"] == "SCAN_RATE_LIMIT"
+
+
+def test_backup_restores_scan_and_monitor_without_reviving_session(platform, tmp_path):
+    accounts = platform.extensions["hosted_accounts"]
+    accounts.add("operator-test", PASSWORD)
+    client = platform.test_client()
+    assert login(client).status_code == 303
+    cookie = client.get_cookie(COOKIE, domain="operations.test")
+    result = post(client, "/api/scan", json={"yaml": WORKFLOW})
+    assert result.status_code == 201
+    scan_id = result.json["scan_id"]
+    assert post(client, "/api/monitors", json={"repo_url": "https://github.com/some/public"}).status_code == 201
+
+    backup, restored = tmp_path / "backup", tmp_path / "restored"
+    cli = platform.test_cli_runner()
+    result = cli.invoke(args=["hosted-backup", str(backup)])
+    assert result.exit_code == 0 and "Verified 2 database copies" in result.output
+    assert cli.invoke(args=["hosted-backup", str(backup)]).exit_code == 1
+    assert cli.invoke(args=["hosted-backup", str(accounts.root / "child")]).exit_code == 1
+    result = cli.invoke(args=["hosted-restore", str(backup), str(restored)])
+    assert result.exit_code == 0 and "Verified 2 restored databases" in result.output
+
+    new_client = make_hosted(restored).test_client()
+    new_client.set_cookie(COOKIE, cookie.value, domain="operations.test")
+    path = f"/api/scans/{scan_id}"
+    assert new_client.get(path, base_url=ORIGIN).status_code == 401
+    assert login(new_client).status_code == 303
+    assert new_client.get(path, base_url=ORIGIN).json == client.get(path, base_url=ORIGIN).json
+    assert len(new_client.get("/api/monitors", base_url=ORIGIN).json["monitors"]) == 1
+    assert not (restored / "snapshot.json").exists()
+    (backup / "snapshot.json").write_text('{"format": 1, "databases": 3}', encoding="utf-8")
+    failed = cli.invoke(args=["hosted-restore", str(backup), str(tmp_path / "incomplete")])
+    assert failed.exit_code == 1 and not (tmp_path / "incomplete").exists()
+
+
+def test_only_explicit_hosted_github_proxy_is_used(monkeypatch):
+    monkeypatch.setenv("HTTPS_PROXY", "http://environment-proxy.invalid")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-local-pat")
+    direct = GitHubClient.hosted_public("direct").session
+    restricted = GitHubClient.hosted_public("pythonanywhere").session
+    assert not direct.proxies and not direct.trust_env
+    assert restricted.proxies == {"https": "http://proxy.server:3128"}
+    assert not restricted.trust_env and "Authorization" not in restricted.headers
+    with pytest.raises(RuntimeError, match="ZEROVANT_GITHUB_EGRESS"):
+        create_app("testing", {
+            "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": ORIGIN, "HOSTED_DATA_DIR": str(Path.cwd()),
+            "HOSTED_GITHUB_EGRESS": "http://untrusted.invalid",
+        })
+
+
+def test_wsgi_requires_explicit_mode(tmp_path, monkeypatch):
+    monkeypatch.delenv("ZEROVANT_MODE", raising=False)
+    with pytest.raises(RuntimeError, match="ZEROVANT_MODE"):
+        runpy.run_path("deploy/wsgi.py")
+    monkeypatch.setenv("ZEROVANT_MODE", "local")
+    monkeypatch.setenv("FLASK_ENV", "development")
+    monkeypatch.setenv("FLASK_DEBUG", "1")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "wsgi.db"))
+    application = runpy.run_path("deploy/wsgi.py")["application"]
+    assert not application.debug
+    assert application.test_client().get("/ready").status_code == 200

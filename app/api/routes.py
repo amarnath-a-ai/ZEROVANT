@@ -29,7 +29,7 @@ from app.integrations.github import (
 )
 from app.pipeline import run_scan
 from app.rules import default_registry
-from app.storage.errors import StorageError
+from app.storage.errors import StorageCapacityError, StorageError
 from app.storage.repository import ScanRepository
 
 api_bp = Blueprint("api", __name__)
@@ -40,7 +40,7 @@ def get_repository() -> ScanRepository:
     if current_app.config["ZEROVANT_MODE"] == "hosted":
         if "scan_repository" not in g:
             path = current_app.extensions["hosted_accounts"].workspace_path(g.account_id)
-            g.scan_repository = ScanRepository(path)
+            g.scan_repository = ScanRepository(path, hosted_workspace=True)
         return g.scan_repository
     if "repository" not in current_app.extensions:
         db_path = current_app.config.get("DATABASE_PATH")
@@ -200,9 +200,8 @@ def trigger_scan():
                 }
             }), 422
 
-    repo_mgr = get_repository()
     github_client = (
-        GitHubClient(token="")
+        GitHubClient.hosted_public(current_app.config["HOSTED_GITHUB_EGRESS"])
         if current_app.config["ZEROVANT_MODE"] == "hosted" and validated["source_type"] == "github_repo"
         else None
     )
@@ -212,7 +211,7 @@ def trigger_scan():
             source_type=validated["source_type"],
             repo_url=validated.get("repo_url"),
             ref=validated.get("ref"),
-            repository=repo_mgr,
+            repository=get_repository(),
             github_client=github_client,
         )
         return jsonify({
@@ -235,6 +234,10 @@ def trigger_scan():
                 "message": "GitHub request failed.",
             }
         }), 502
+    except StorageCapacityError:
+        return jsonify({
+            "error": {"code": "STORAGE_CAPACITY", "message": "The storage limit was reached. Contact the operator."},
+        }), 507
     except StorageError:
         current_app.logger.error("Storage error during scan.")
         return jsonify({
@@ -251,6 +254,9 @@ def trigger_scan():
                 "message": "An unexpected error occurred during scan execution.",
             }
         }), 500
+    finally:
+        if github_client is not None:
+            github_client.session.close()
 
 
 @api_bp.route("/scans/<scan_id>", methods=["GET"])

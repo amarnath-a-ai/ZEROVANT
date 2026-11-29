@@ -23,7 +23,7 @@ def _check_repository(accounts: AccountStore, claim: MonitorClaim, client: GitHu
 
     fingerprint = hashlib.sha256(f"{claim.id}:{commit}".encode("ascii")).hexdigest()
     scan_id = "scan-" + fingerprint[:32]
-    repository = ScanRepository(accounts.workspace_path(claim.account_id))
+    repository = ScanRepository(accounts.workspace_path(claim.account_id), hosted_workspace=True)
     if repository.get_scan(scan_id) is None:
         try:
             run_scan(
@@ -40,10 +40,10 @@ def _check_repository(accounts: AccountStore, claim: MonitorClaim, client: GitHu
     return MonitorResult("scanned", commit, saved_scan["repo_id"], scan_id)
 
 
-def run_due_monitors(accounts: AccountStore, monitors: MonitorStore, limit: int) -> Counter:
+def run_due_monitors(accounts: AccountStore, monitors: MonitorStore, limit: int, *, egress: str = "direct") -> Counter:
     """Claim at most limit jobs and stop the batch when GitHub throttles the client."""
     results = Counter()
-    client = GitHubClient(token="")
+    client = GitHubClient.hosted_public(egress)
     try:
         for _ in range(limit):
             claim = monitors.claim(int(time.time()))
@@ -79,6 +79,7 @@ def monitor_due(limit: int):
     """Process the next due hosted repository checks and exit."""
     results = run_due_monitors(
         current_app.extensions["hosted_accounts"], current_app.extensions["hosted_monitors"], limit,
+        egress=current_app.config["HOSTED_GITHUB_EGRESS"],
     )
     if not results:
         click.echo("No due repository checks.")

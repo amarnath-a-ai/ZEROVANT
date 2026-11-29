@@ -14,6 +14,7 @@ GITHUB_IDENTIFIER_PATTERN = re.compile(r"^[a-zA-Z0-9_.-]+$")
 DEFAULT_MAX_FILE_SIZE = 1 * 1024 * 1024  # 1 MB
 DEFAULT_MAX_DIR_SIZE = 2 * 1024 * 1024   # 2 MB
 MAX_WORKFLOW_FILES = 50
+HOSTED_GITHUB_PROXIES = {"direct": None, "pythonanywhere": "http://proxy.server:3128"}
 
 
 class GitHubSession(requests.Session):
@@ -257,6 +258,15 @@ class GitHubClient:
         # Never expose authentication tokens in string representation
         has_token = bool(self._token)
         return f"<GitHubClient base_url='{self.base_url}' authenticated={has_token}>"
+
+    @classmethod
+    def hosted_public(cls, egress: str) -> "GitHubClient":
+        """Use public credentials and only an explicitly approved hosting proxy."""
+        proxy = HOSTED_GITHUB_PROXIES[egress]
+        client = cls(token="")
+        if proxy:
+            client.session.proxies["https"] = proxy
+        return client
 
     def fetch_default_branch_commit(self, repo_input: str) -> str:
         """Resolve the newest default-branch commit for an immutable monitoring scan."""

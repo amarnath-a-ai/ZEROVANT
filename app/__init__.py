@@ -1,11 +1,15 @@
 """Flask application factory."""
 
 import os
+import sqlite3
+from contextlib import closing
 from typing import Any
 
 from flask import Flask, jsonify, render_template, request
 
 from app.config import config_by_name
+from app.storage.db import get_db_connection
+from app.storage.errors import StorageError
 
 
 class AuditorApp(Flask):
@@ -29,6 +33,7 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
         ZEROVANT_MODE=os.environ.get("ZEROVANT_MODE", "local"),
         PUBLIC_ORIGIN=os.environ.get("ZEROVANT_PUBLIC_ORIGIN", ""),
         HOSTED_DATA_DIR=os.environ.get("ZEROVANT_DATA_DIR", ""),
+        HOSTED_GITHUB_EGRESS=os.environ.get("ZEROVANT_GITHUB_EGRESS", "direct"),
     )
     if test_config:
         app.config.update(test_config)
@@ -142,5 +147,16 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
     @app.route("/health")
     def health():
         return jsonify({"status": "ok", "app": "cicd-auditor"}), 200
+
+    @app.route("/ready")
+    def ready():
+        accounts = app.extensions.get("hosted_accounts")
+        database = accounts.db_path if accounts else app.config["DATABASE_PATH"]
+        try:
+            with closing(get_db_connection(database)) as conn:
+                conn.execute("PRAGMA schema_version").fetchone()
+        except (OSError, sqlite3.Error, StorageError):
+            return jsonify({"status": "unavailable"}), 503
+        return jsonify({"status": "ready"}), 200
 
     return app

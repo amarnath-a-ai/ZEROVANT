@@ -17,7 +17,7 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | --- | --- | --- |
 | 0. Permanent instructions | Complete | [AGENTS.md](AGENTS.md) records the roadmap, preservation requirements and zero-expenditure limits. |
 | 1. Existing project audit | Verified | [Current architecture](docs/CURRENT_ARCHITECTURE.md), [readiness](docs/PRODUCTION_READINESS.md) and [test report](docs/TEST_REPORT.md). A clean committed baseline and the separate operations changes were verified independently. |
-| 2. Zero-cost architecture | In progress | Existing uncommitted operations changes cover quota, concurrency, backup and WSGI. Local runtime, Compose, readiness and architecture documentation remain to be verified. |
+| 2. Zero-cost architecture | Verified locally | [Architecture and recovery](docs/ZERO_COST_ARCHITECTURE.md). Gunicorn, TLS readiness, a non-root image, SQLite volume persistence, quota rollback and backup/restore were exercised. |
 | 3–10. Local implementation and security work | Pending | Follow each roadmap phase. Reuse the features already delivered below. |
 | 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
 
@@ -61,8 +61,15 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - The standard-library scheduler sender returned `Monitor worker HTTP 200` over a local TLS endpoint and caused a live anonymous scan of the public ZEROVANT commit. Regression tests cover raw-byte signatures, private repository denial, isolation, capacity input limits, replay, and persisted scheduler cooldown.
 - The example workflow is deliberately outside `.github/workflows`. No live webhook or scheduled runner is activated.
 
-## Deployment blockers
+## Roadmap Phase 2 verification
+
+- `python -m pytest -q --tb=short` reported `352 passed in 56.16s`. Ruff passed, the workflow self-audit remained `0.0/100`, and `docker compose config --quiet` validated the Compose configuration.
+- Podman built the Dockerfile and ran the image as UID 10001. A fresh process on the same local volume reported `Retained 1 scan across container restart` after readiness and a scan.
+- Gunicorn 27.0.1 passed configuration checks, an HTTP liveness check and a scan. Hosted staging rejected an untrusted forwarded scheme with HTTP 400 and returned HTTP 200 over verified local TLS.
+- Hosted operations tests verified SQLite page-limit rollback, account and request limits, generic readiness failures, and backup and restore with scan and monitor records intact and previous sessions revoked.
+
+## Deferred external verification
 
 - [PythonAnywhere Free](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/) is a candidate for a small pilot. Its current free tier has a worker and disk limits, restricted internet access, and monthly app expiry. New free accounts lack provider scheduled tasks. Test outbound GitHub requests, persistence and actual resource use before relying on it. [Scheduled tasks](https://help.pythonanywhere.com/pages/ScheduledTasks/) · [Free account internet access](https://help.pythonanywhere.com/pages/403ForbiddenError/)
-- A public pilot needs a verified free-only account, TLS ingress, bounded scan retention, and a backup and restore test. No host account has been created or billed.
+- The public pilot is deferred by the owner until roadmap Phase 11. External provider limits, ingress, retention and recovery must be verified on the approved free service at that point. No host account was created or billed.
 - A live GitHub App integration will need owner registration and a narrowly scoped installation. The operator must inject secrets through the hosting environment or equivalent private mechanism.

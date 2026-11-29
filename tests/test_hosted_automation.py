@@ -122,7 +122,7 @@ def test_push_advances_only_matching_active_monitors_and_survives_restart(hosted
 def test_scheduler_tick_rejects_stale_and_replayed_requests(hosted, monkeypatch):
     called = []
     monkeypatch.setattr(
-        automation, "run_due_monitors", lambda accounts, store, limit: called.append(limit) or Counter(),
+        automation, "run_due_monitors", lambda accounts, store, limit, **kwargs: called.append(limit) or Counter(),
     )
     client = hosted.test_client()
     now = int(time.time())

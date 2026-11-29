@@ -8,6 +8,7 @@ from typing import Any
 
 from flask import Blueprint, current_app, jsonify, request
 
+from app.api.limiter import reserve_hosted_scan_slot
 from app.api.routes import check_rate_limit
 from app.integrations.github import (
     WEBHOOK_MAX_BYTES,
@@ -94,6 +95,8 @@ def worker_tick():
     if set(payload) != {"issued_at"} or type(issued_at) is not int or not now - 300 <= issued_at <= now + 30:
         raise InvalidDelivery(400, "INVALID_TIMESTAMP", "Invalid or expired scheduler timestamp.")
 
+    if busy := reserve_hosted_scan_slot():
+        return busy
     store = current_app.extensions["hosted_monitors"]
     result = store.accept_tick(issued_at, now)
     if result == "duplicate":
@@ -101,7 +104,10 @@ def worker_tick():
     if result == "busy":
         return jsonify({"status": "retry_later"}), 429, {"Retry-After": str(TICK_COOLDOWN)}
 
-    results = run_due_monitors(current_app.extensions["hosted_accounts"], store, limit=1)
+    results = run_due_monitors(
+        current_app.extensions["hosted_accounts"], store, limit=1,
+        egress=current_app.config["HOSTED_GITHUB_EGRESS"],
+    )
     if results["storage_error"]:
         raise InvalidDelivery(503, "WORKER_STORAGE_ERROR", "A repository check could not store its scan.")
     return jsonify({"status": "processed"})

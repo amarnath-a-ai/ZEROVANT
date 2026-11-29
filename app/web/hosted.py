@@ -1,5 +1,6 @@
 """Separate hosted-mode HTTP policy from the existing trusted local app."""
 
+import os
 import re
 from pathlib import Path
 from threading import BoundedSemaphore
@@ -21,15 +22,17 @@ from flask import (
 from flask.cli import with_appcontext
 
 from app.api.automation import automation_bp
-from app.api.limiter import InMemoryRateLimiter
+from app.api.limiter import InMemoryRateLimiter, reserve_hosted_scan_slot
 from app.api.monitors import monitor_bp
+from app.ingest.github_client import HOSTED_GITHUB_PROXIES
 from app.monitoring import monitor_due
 from app.storage.accounts import SESSION_TTL, AccountStore, normalize_username
+from app.storage.hosted_backup import hosted_backup, hosted_restore
 from app.storage.monitors import MonitorStore
 
 COOKIE = "__Host-zerovant_session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-PUBLIC_ENDPOINTS = {"static", "health", "api.health_check"}
+PUBLIC_ENDPOINTS = {"static", "health", "ready", "api.health_check"}
 SIGNED_ENDPOINTS = {"automation_api.github_push", "automation_api.worker_tick"}
 LOCAL_GITHUB_ENDPOINTS = {
     "api.github_integration_status", "api.github_connect_token", "api.github_list_repos",
@@ -164,17 +167,32 @@ def register_hosted(app: Flask) -> None:
     data_dir = app.config["HOSTED_DATA_DIR"]
     if not data_dir or not Path(data_dir).is_absolute():
         raise RuntimeError("Hosted mode requires ZEROVANT_DATA_DIR as an absolute private directory.")
+    if app.config["HOSTED_GITHUB_EGRESS"] not in HOSTED_GITHUB_PROXIES:
+        raise RuntimeError("ZEROVANT_GITHUB_EGRESS must be direct or pythonanywhere.")
+    root = Path(data_dir)
+    static_root = Path(app.static_folder).resolve()
+    if root.is_symlink() or root.resolve().is_relative_to(static_root):
+        raise RuntimeError("Hosted data cannot use a symbolic link or a public static directory.")
+    if any((root / name).is_symlink() for name in ("accounts.db", "workspaces")):
+        raise RuntimeError("Hosted data paths cannot use symbolic links.")
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.name == "posix" and root.stat().st_mode & 0o077:
+        raise RuntimeError("Hosted data directory must be private to the service account.")
     app.config.update(DEBUG=False, TRUSTED_HOSTS=[hostname], ALLOW_LOCAL_PATH=False, RATELIMIT_ENABLED=True)
-    accounts = AccountStore(Path(data_dir))
+    accounts = AccountStore(root)
     app.extensions["hosted_accounts"] = accounts
     app.extensions["hosted_monitors"] = MonitorStore(accounts.db_path)
     app.extensions["hosted_login_limiter"] = InMemoryRateLimiter()
     app.extensions["hosted_login_slots"] = BoundedSemaphore(1)
+    app.extensions["hosted_scan_slots"] = BoundedSemaphore(1)
+    app.extensions["hosted_scan_limiter"] = InMemoryRateLimiter()
     app.register_blueprint(hosted)
     app.register_blueprint(monitor_bp)
     app.register_blueprint(automation_bp)
     app.cli.add_command(accounts_cli)
     app.cli.add_command(monitor_due)
+    app.cli.add_command(hosted_backup)
+    app.cli.add_command(hosted_restore)
 
     @app.before_request
     def protect_workspace():
@@ -193,11 +211,23 @@ def register_hosted(app: Flask) -> None:
             return _error(403, "ORIGIN_NOT_ALLOWED", "Send this request from the configured HTTPS origin.")
 
         g.account_id = _account_store().account_for_session(request.cookies.get(COOKIE, ""))
+        if g.account_id and endpoint == "api.trigger_scan":
+            scan_limiter = app.extensions["hosted_scan_limiter"]
+            allowed, retry_after = scan_limiter.is_allowed(g.account_id, limit=3)
+            if not allowed:
+                response, status = _error(429, "SCAN_RATE_LIMIT", "Too many scan requests. Try again shortly.")
+                return response, status, {"Retry-After": str(retry_after)}
+            return reserve_hosted_scan_slot()
         if g.account_id or endpoint == "hosted.login":
             return None
         if request.path.startswith("/api/"):
             return _error(401, "SIGN_IN_REQUIRED", "Sign in to access this workspace.")
         return redirect(url_for("hosted.login"), code=303)
+
+    @app.teardown_request
+    def release_scan_slot(_error):
+        if g.pop("owns_hosted_scan_slot", False):
+            app.extensions["hosted_scan_slots"].release()
 
     @app.after_request
     def protect_response(response):

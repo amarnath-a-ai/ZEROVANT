@@ -15,7 +15,7 @@ python -m flask --app run accounts add bob
 python -m pytest -q tests/test_hosted.py
 ```
 
-The accounts command prompts for a password twice without echoing it. Use a unique password for each account. The app requires HTTPS, as identified by the trusted WSGI server, and issues a secure host-only session cookie. The app does not read a client-supplied `X-Forwarded-Proto` header. Run it behind private TLS for staging. `python run.py` is the existing loopback development entry point and does not terminate TLS. A production WSGI and ingress configuration are separate release work.
+The accounts command prompts for a password twice without echoing it. Use a unique password for each account. The app requires HTTPS, as identified by the trusted WSGI server, and issues a secure host-only session cookie. The app does not read a client-supplied `X-Forwarded-Proto` header. Run it behind private TLS for staging. `python run.py` remains the HTTP loopback development entry point. See the [stage configuration](ZERO_COST_ARCHITECTURE.md) for the explicit WSGI setup.
 
 Operators can run `python -m flask --app run accounts reset-password alice` or `python -m flask --app run accounts disable alice` from the same environment. Both revoke the user's outstanding sessions. Disabling an account preserves its stored scan data for the operator's retention policy.
 
@@ -31,8 +31,8 @@ Use [Monitoring](monitoring.md) to track a public repository's default branch an
 
 ## Stage privately before exposure
 
-Use a dedicated data directory outside the source and static trees, with operating-system permissions restricted to the service account. Include both the account database and workspace databases in a private backup procedure. The legacy single-operator database is neither imported nor exposed by hosted mode.
+Use a dedicated data directory outside the source and static trees, with operating-system permissions restricted to the service account. Hosted SQLite allows eight accounts and 16 MiB of database pages per workspace. See the [recovery instructions](ZERO_COST_ARCHITECTURE.md#backup-and-restore) for snapshot and restore commands. The legacy single-operator database remains separate.
 
-Hosted monitoring processes due checks through a bounded operator command. Release still needs a scheduling trigger, provider quota and ingress verification, and a backup and restore exercise. Private hosted data requires a repository-specific GitHub authorization boundary. Rate limits are currently per process. Hosted availability and retention need an operator policy before public onboarding.
+Hosted monitoring processes due checks through a bounded operator command or signed callback. Release still needs provider quota, ingress and scheduling verification. Private hosted data requires a repository-specific GitHub authorization boundary. Per-process request limits and the SQLite workspace limit suit the single-worker pilot. Public hosting remains deferred.
 
 Security references include [OWASP password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [OWASP origin validation](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) and [Flask web security](https://flask.palletsprojects.com/en/stable/web-security/).

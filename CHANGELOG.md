@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Hosted platform foundation
 
+- Added local Gunicorn and Compose staging, SQLite readiness and recovery commands, and hosted account, storage and scan limits. Public hosting remains deferred.
 - Completed the roadmap baseline audit and verified file-backed SQLite scan and history reads after a Flask restart.
 - Added opt-in signed public push scheduling and a signed, replay-protected monitor worker callback with an inactive public-runner example.
 - Applied the approved MIT license to original ZEROVANT code and recorded its SPDX package expression and third-party notices.

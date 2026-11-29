@@ -1,0 +1,22 @@
+services:
+  app:
+    build: .
+    init: true
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - zerovant-sqlite:/var/lib/zerovant
+    tmpfs:
+      - /tmp
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2).close()"]
+      interval: 15s
+      timeout: 3s
+      retries: 4
+
+volumes:
+  zerovant-sqlite:

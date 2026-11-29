@@ -17,6 +17,9 @@ const screens = {
 };
 if (document.getElementById('screen-monitoring')) {
   screens.monitoring = [() => import('./monitoring.js'), 'MonitoringModule'];
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) window.location.reload();
+  });
 }
 
 let chromeLoaded = false;

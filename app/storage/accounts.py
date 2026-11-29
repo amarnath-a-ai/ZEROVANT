@@ -16,6 +16,7 @@ from app.storage.db import get_db_connection
 PASSWORD_METHOD = "scrypt:32768:8:3"
 SESSION_TTL = 8 * 60 * 60
 MAX_SESSIONS = 5
+MAX_HOSTED_ACCOUNTS = 8
 USERNAME = re.compile(r"[a-z0-9][a-z0-9_.-]{2,63}", re.ASCII)
 SESSION_ID = re.compile(r"[A-Za-z0-9_-]{43}", re.ASCII)
 
@@ -69,6 +70,9 @@ class AccountStore:
         password_hash = _password_hash(password)
         try:
             with closing(get_db_connection(self.db_path)) as conn, conn:
+                conn.execute("BEGIN IMMEDIATE")
+                if conn.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] >= MAX_HOSTED_ACCOUNTS:
+                    raise ValueError("This hosted instance has reached its account limit.")
                 conn.execute(
                     "INSERT INTO accounts (id, username, password_hash) VALUES (?, ?, ?)",
                     (uuid.uuid4().hex, normalized, password_hash),

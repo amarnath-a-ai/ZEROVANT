@@ -52,6 +52,7 @@ Hosted workspaces can track public repositories on a schedule and review remedia
 - [Installation and usage](docs/usage.md)
 - [Architecture](docs/architecture.md)
 - [Current architecture audit](docs/CURRENT_ARCHITECTURE.md), [production readiness](docs/PRODUCTION_READINESS.md), and [test evidence](docs/TEST_REPORT.md)
+- [Zero-cost architecture and local Gunicorn, container, and recovery guide](docs/ZERO_COST_ARCHITECTURE.md)
 - [All 30 rules](docs/rules.md) and [all 10 chains](docs/attack_chains.md)
 - [Scoring](docs/scoring.md) and [API](docs/api.md)
 - [Testing](docs/testing.md) and [security review](docs/security_review.md)

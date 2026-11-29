@@ -1,0 +1,21 @@
+"""Bounded single-process configuration for the Flask WSGI service."""
+
+import os
+from ipaddress import ip_address
+
+bind = os.environ.get("ZEROVANT_BIND", "127.0.0.1:8000")
+workers = 1
+threads = 2
+timeout = 60
+graceful_timeout = 30
+accesslog = None
+errorlog = "-"
+control_socket_disable = True
+forwarded_allow_ips = ",".join(
+    str(ip_address(peer.strip()))
+    for peer in os.environ.get("ZEROVANT_TRUSTED_PROXY_IPS", "").split(",") if peer.strip()
+)
+secure_scheme_headers = {"X-FORWARDED-PROTO": "https"}
+limit_request_line = 4094
+limit_request_fields = 64
+limit_request_field_size = 8190

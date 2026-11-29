@@ -35,25 +35,28 @@ class ScanRepository:
         self,
         db_path: str | Path | None = None,
         conn: sqlite3.Connection | None = None,
+        *,
+        hosted_workspace: bool = False,
     ):
         self._conn = conn
+        self._hosted_workspace = hosted_workspace
         self.db_path = (
             str(db_path) if db_path is not None else (Config.DATABASE_PATH if conn is None else ":memory:")
         )
         if self._conn is None:
             if self.db_path == ":memory:":
-                self._conn = get_db_connection(":memory:")
+                self._conn = get_db_connection(":memory:", hosted_workspace=hosted_workspace)
                 schema_file = Path(__file__).resolve().parent / "schema.sql"
                 self._conn.executescript(schema_file.read_text(encoding="utf-8"))
                 self._conn.commit()
             else:
-                init_db(self.db_path)
+                init_db(self.db_path, hosted_workspace=hosted_workspace)
 
     def _connect(self) -> sqlite3.Connection:
         """Obtain a database connection."""
         if self._conn is not None:
             return self._conn
-        return get_db_connection(self.db_path)
+        return get_db_connection(self.db_path, hosted_workspace=self._hosted_workspace)
 
     def _close_if_ephemeral(self, conn: sqlite3.Connection) -> None:
         """Close connection if it was opened ephemerally."""
