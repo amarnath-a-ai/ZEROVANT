@@ -76,7 +76,7 @@ All client and server errors return a consistent JSON envelope:
 | **404** | `NOT_FOUND` | The requested scan, repository, or endpoint route was not found. |
 | **413** | `PAYLOAD_TOO_LARGE` | HTTP request body exceeded 2MB or YAML exceeded 1MB. |
 | **415** | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` is not `application/json`. |
-| **422** | `UNPROCESSABLE_ENTITY` | Syntactically invalid YAML that cannot be parsed into an AST. |
+| **422** | `UNPROCESSABLE_ENTITY` | Empty workflow sources, malformed YAML, invalid workflow structures or unreadable local inputs. A failed scan leaves no scan history. |
 | **429** | `RATE_LIMIT_EXCEEDED` | Client IP exceeded request allowance within the sliding window. |
 | **500** | `STORAGE_ERROR` | Database transaction error during record persistence. |
 | **500** | `INTERNAL_SERVER_ERROR` | Unhandled exception encountered during execution. |

@@ -23,6 +23,7 @@ Ingest (GitHub API / local loader) -> YAML parser (line numbers preserved) -> wo
 Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/vanilla JS, Chart.js, Cytoscape.js. Optional Anthropic API with a template fallback. No new frameworks unless genuinely necessary.
 
 ## Current state (update this section at the end of each phase)
+- The roadmap Phase 1 audit refresh verified the current scan input paths and rejects empty or partially invalid workflows before creating scan history.
 - Roadmap Phase 3 has verified PostgreSQL migrations, import, tenant RLS and live scanner persistence in local tests. Flask and scheduled workers still use SQLite. See `PROJECT_PROGRESS.md` for the remaining control-plane and runtime work.
 - Roadmap Phase 2 verified the local Gunicorn and container runtime, hosted quotas, SQLite backup and restore, and readiness over local TLS. Public hosting and cloud provisioning remain deferred.
 - Roadmap Phase 1 completed the architecture and readiness audit, with a real SQLite restart regression and 346 passing tests. Public hosting remains deferred.

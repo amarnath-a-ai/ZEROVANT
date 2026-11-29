@@ -137,6 +137,19 @@ def test_webhook_scans_immutable_commit_once(client, monkeypatch):
     fetch.assert_called_once_with("https://github.com/zerovant-test/demo-pipeline", ref=sha)
 
 
+def test_signed_webhook_rejects_unparseable_workflows(client, monkeypatch):
+    monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
+    monkeypatch.setenv("ZEROVANT_ALLOWED_REPOS", "example/project")
+    body = json.dumps({
+        "after": "a" * 40,
+        "repository": {"name": "project", "owner": {"login": "example"}},
+    }).encode()
+    with patch("app.pipeline.GitHubClient.fetch_workflows", return_value=[("ci.yml", "jobs: [")]):
+        assert client.post(WEBHOOK, data=body, headers=signed_headers(body)).status_code == 422
+        assert client.post(WEBHOOK, data=body, headers=signed_headers(body)).json == {"status": "duplicate"}
+    assert client.get("/api/stats").json["total_scans"] == 0
+
+
 def test_webhook_rejects_concurrent_scan(client, monkeypatch):
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
     monkeypatch.setenv("ZEROVANT_ALLOWED_REPOS", "example/project")

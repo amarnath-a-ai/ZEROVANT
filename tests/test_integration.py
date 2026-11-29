@@ -1,8 +1,54 @@
 """End-to-end workflow analysis and persistence checks."""
 
+import pytest
+
 from app import create_app
+from app.ingest import GitHubClient
 from app.rules import ALL_RULES
 
+CLEAN_WORKFLOW = """name: CI
+on: push
+permissions: read-all
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo checked
+"""
+
+
+@pytest.mark.parametrize("source", ["local", "github"])
+@pytest.mark.parametrize("inputs", [[], ["jobs: ["], [CLEAN_WORKFLOW, "jobs: ["]])
+def test_incomplete_sources_do_not_store_clean_scans(tmp_path, monkeypatch, source, inputs):
+    client = create_app("testing", {"ALLOW_LOCAL_PATH": True, "LOCAL_SCAN_ROOT": str(tmp_path)}).test_client()
+    files = [(f"ci-{index}.yml", content) for index, content in enumerate(inputs)]
+    if source == "local":
+        for name, content in files:
+            (tmp_path / name).write_text(content, encoding="utf-8")
+        payload = {"local_path": str(tmp_path)}
+    else:
+        monkeypatch.setattr(GitHubClient, "fetch_workflows", lambda *_args, **_kwargs: files)
+        payload = {"repo_url": "https://github.com/example/project"}
+    assert client.post("/api/scan", json=payload).status_code == 422
+    stats = client.get("/api/stats").json
+    assert stats["total_scans"] == stats["total_repos"] == 0
+
+
+def test_local_api_scans_authenticated_github_input(client, monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-test-credential")
+
+    def fetch(self, repo_url, **_kwargs):
+        assert self.session.headers["Authorization"] == "Bearer synthetic-test-credential"
+        assert repo_url == "https://github.com/example/private-project"
+        return [("ci.yml", CLEAN_WORKFLOW)]
+
+    monkeypatch.setattr(GitHubClient, "fetch_workflows", fetch)
+    response = client.post("/api/scan", json={"repo_url": "https://github.com/example/private-project"})
+    assert response.status_code == 201
+    stored = client.get(f"/api/scans/{response.json['scan_id']}")
+    assert stored.json["finding_count"] == 0
+    assert "synthetic-test-credential" not in stored.get_data(as_text=True)
 
 def test_system_integration_smoke():
     """Verify core components interface correctly without runtime error."""

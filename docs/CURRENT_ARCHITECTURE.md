@@ -30,6 +30,17 @@ flowchart LR
 
 ## Data flow and invariants
 
+| Scan input | Entry and ingestion | Verification |
+| --- | --- | --- |
+| Public GitHub | Flask validates the repository URL and optional ref before `GitHubClient` reads workflow files. Hosted mode uses anonymous access. The public monitor additionally pins the commit and validates the download path. | Live anonymous scan of ZEROVANT at `45bdabb0e748c784898fbeb50b0c4f2a0d6aae90`. |
+| Private GitHub | The local API uses its server-configured PAT with the fixed GitHub API host. Raw downloads omit the Authorization header. Hosted mode disables the shared PAT and legacy integration. | Authenticated API scan and persisted output verified with a mocked upstream. Live private access remains unverified. |
+| Pasted YAML | The API accepts a bounded JSON string. The parser's explicit `pasted.yml` identifier keeps the input on the text path. | Valid and malformed input tests, plus file-backed SQLite verification across Flask instances. |
+| Local files | The CLI accepts a file or directory. HTTP requires a configured local scan root. The loader discovers workflow YAML and enforces path containment and per-file limits. | Fixture demo, Chromium scanner tests, and empty and malformed directory regressions. |
+
+`POST /api/scan` calls `app/pipeline.py`. The pipeline rejects discovered malformed workflows and empty input before it creates a repository or scan record. The CLI uses the same parser, rules, correlation and scoring through its separate reporting path. The API and demo persist workflow metadata, findings, chains and explanations. The dashboard reads these via `/api/scans/<scan_id>`, `/api/stats` and the repository history and comparison endpoints. Its vendored chart and graph libraries render stored results.
+
+The legacy webhook verifies its signature and allowlist before claiming a receipt and invoking the scanner at the signed commit. A rejected scan leaves the receipt claimed and creates no scan. Hosted automation uses the separate routes and scheduler described above. The repository's [CI workflow](../.github/workflows/zerovant-audit.yml) uses pinned actions, read-only contents, Chromium and the scanner's workflow audit.
+
 - `app/ingest` and `app/parser` enforce source, size and structure limits and retain YAML source locations. Scan paths do not execute or import workflow code.
 - `app/rules` and `app/correlation` emit deterministic findings and chains before `app/scoring` computes risk. A fingerprint uses rule, file, job, stable step identity and redacted evidence. It excludes the line and step index.
 - `app/explain` builds suggestions and validated optional CLI enrichment. The dashboard uses templates. Score and detection are independent of optional explanations and advisories.
@@ -38,6 +49,6 @@ flowchart LR
 
 ## Migration boundary
 
-Preserve scan IDs, fingerprints, metadata, score semantics, CLI inputs and the existing SQLite mode. A future PostgreSQL-backed hosted path needs database policies and independent backend ownership checks. Its account, organization and provider grants require separate migrations and verified role boundaries. Hosted private repository access and OAuth are still future work.
+Preserve scan IDs, fingerprints, metadata, score semantics, CLI inputs and SQLite mode. Local PostgreSQL tests verified the scan repository, row-level security and SQLite import. Flask and scheduled workers still use SQLite. Hosted account and worker persistence, quota and retention policies, OAuth and private repository grants remain release work.
 
 See [readiness audit](PRODUCTION_READINESS.md), [test evidence](TEST_REPORT.md), [current progress](../PROJECT_PROGRESS.md) and [security review](security_review.md).

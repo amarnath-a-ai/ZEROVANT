@@ -27,7 +27,7 @@ from app.integrations.github import (
     verify_github_token,
     verify_webhook_signature,
 )
-from app.pipeline import run_scan
+from app.pipeline import IncompleteWorkflowScan, run_scan
 from app.rules import default_registry
 from app.storage.errors import StorageCapacityError, StorageError
 from app.storage.repository import ScanRepository
@@ -182,24 +182,6 @@ def trigger_scan():
     except ValidationError as ve:
         return jsonify({"error": {"code": ve.code, "message": ve.message}}), ve.status_code
 
-    # Check for unparseable YAML early to return 422
-    if validated["source_type"] == "pasted_yaml":
-        from app.parser import load_workflows
-
-        parsed_results = load_workflows(validated["source"], file_path="pasted.yml")
-        if not parsed_results or all(not r.is_valid for r in parsed_results):
-            err_msg = (
-                ", ".join(str(e) for e in parsed_results[0].errors)
-                if (parsed_results and parsed_results[0].errors)
-                else "Failed to parse YAML content."
-            )
-            return jsonify({
-                "error": {
-                    "code": "UNPROCESSABLE_ENTITY",
-                    "message": f"Malformed YAML: {err_msg}",
-                }
-            }), 422
-
     github_client = (
         GitHubClient.hosted_public(current_app.config["HOSTED_GITHUB_EGRESS"])
         if current_app.config["ZEROVANT_MODE"] == "hosted" and validated["source_type"] == "github_repo"
@@ -220,6 +202,8 @@ def trigger_scan():
             "message": "Scan completed successfully.",
         }), 201
 
+    except IncompleteWorkflowScan as exc:
+        return jsonify({"error": {"code": "UNPROCESSABLE_ENTITY", "message": str(exc)}}), 422
     except GitHubResourceNotFoundError:
         return jsonify({
             "error": {
@@ -487,6 +471,8 @@ def github_webhook_receiver():
         if result == "full":
             return jsonify({"error": {"code": "WEBHOOK_CAPACITY", "message": "Webhook storage is full."}}), 503
         return jsonify(process_webhook_event(event_type, payload, repo, slug=slug))
+    except IncompleteWorkflowScan as exc:
+        return jsonify({"error": {"code": "UNPROCESSABLE_ENTITY", "message": str(exc)}}), 422
     except ValueError:
         return jsonify({"error": {"code": "BAD_REQUEST", "message": "Invalid webhook metadata."}}), 400
     except GitHubClientError:

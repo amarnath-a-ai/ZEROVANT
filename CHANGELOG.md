@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Hosted platform foundation
 
+- Reject empty, malformed and partially malformed workflow sources before writing scan history. API and signed legacy webhook callers receive HTTP 422.
 - Added the optional PostgreSQL tenant schema, forced row-level policies and atomic SQLite scan import. The current web and CLI storage paths remain SQLite.
 - Verified that the existing scanner can write, retrieve and compare scans through a restricted PostgreSQL repository without changing the normal Flask or CLI entry points.
 - Added local Gunicorn and Compose staging, SQLite readiness and recovery commands, and hosted account, storage and scan limits. Public hosting remains deferred.

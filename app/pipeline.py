@@ -14,7 +14,16 @@ from app.storage.repository import ScanRepository, synthetic_repo_identity
 
 
 class IncompleteWorkflowScan(ValueError):
-    """A monitor cannot compare an empty or partly parsed source with a complete scan."""
+    """The source had no workflows or could not be parsed completely."""
+
+
+def _parsed_workflows(source: str | Path, file_path: str | None = None) -> list[Workflow]:
+    workflows = []
+    for result in load_workflows(source, file_path=file_path):
+        if not result.is_valid or result.workflow is None:
+            raise IncompleteWorkflowScan("Malformed YAML or invalid workflow structure.")
+        workflows.append(result.workflow)
+    return workflows
 
 
 def run_scan(
@@ -50,7 +59,7 @@ def run_scan(
         use_llm: Whether to enrich explanations with LLM if key is configured.
         anthropic_api_key: Optional Anthropic API key.
         github_client: Optional read-only client with caller-selected credentials.
-        require_complete_source: Reject empty and partly parsed GitHub monitoring inputs.
+        require_complete_source: Also require commit-pinned GitHub downloads for monitoring.
         scan_id: Optional caller-provided stable identity for a monitored commit.
 
     Returns:
@@ -82,33 +91,28 @@ def run_scan(
         client = github_client if github_client is not None else GitHubClient()
         fetch_options = {"require_pinned": True} if require_complete_source else {}
         workflow_tuples = client.fetch_workflows(target_url, ref=ref, **fetch_options)
-        if require_complete_source and not workflow_tuples:
-            raise IncompleteWorkflowScan("No GitHub workflows were available for monitoring.")
         for fp, content in workflow_tuples:
-            results = load_workflows(content, file_path=fp)
-            if require_complete_source and (not results or not all(res.is_valid and res.workflow for res in results)):
-                raise IncompleteWorkflowScan("One or more monitored workflows could not be parsed.")
-            for res in results:
-                if res.is_valid and res.workflow:
-                    workflows.append(res.workflow)
+            workflows.extend(_parsed_workflows(content, file_path=fp))
     elif resolved_source_type == "pasted_yaml":
         synth_name, synth_url = synthetic_repo_identity("pasted_yaml", str(source))
         target_name = repo_name or synth_name
         target_url = repo_url or synth_url
-        results = load_workflows(str(source), file_path="pasted.yml")
-        for res in results:
-            if res.is_valid and res.workflow:
-                workflows.append(res.workflow)
+        workflows = _parsed_workflows(str(source), file_path="pasted.yml")
     else:  # local_directory or local file
         synth_name, synth_url = synthetic_repo_identity("local_directory", str(source))
         target_name = repo_name or synth_name
         target_url = repo_url or synth_url
         p = Path(source)
         if p.exists():
-            results = load_workflows(p)
-            for res in results:
-                if res.is_valid and res.workflow:
-                    workflows.append(res.workflow)
+            try:
+                workflows = _parsed_workflows(p)
+            except IncompleteWorkflowScan:
+                raise
+            except (OSError, ValueError):
+                raise IncompleteWorkflowScan("Unable to read local workflow definitions.") from None
+
+    if not workflows:
+        raise IncompleteWorkflowScan("No workflow definitions were found.")
 
     # 2. Rule evaluation (all 30 rules)
     findings: list[Finding] = []

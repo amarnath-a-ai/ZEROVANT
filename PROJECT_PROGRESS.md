@@ -16,7 +16,7 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | Roadmap phase | State | Evidence |
 | --- | --- | --- |
 | 0. Permanent instructions | Complete | [AGENTS.md](AGENTS.md) records the roadmap, preservation requirements and zero-expenditure limits. |
-| 1. Existing project audit | Verified | [Current architecture](docs/CURRENT_ARCHITECTURE.md), [readiness](docs/PRODUCTION_READINESS.md) and [test report](docs/TEST_REPORT.md). A clean committed baseline and the separate operations changes were verified independently. |
+| 1. Existing project audit | Verified and refreshed | [Current architecture](docs/CURRENT_ARCHITECTURE.md), [readiness](docs/PRODUCTION_READINESS.md) and [test report](docs/TEST_REPORT.md). The refresh fixed successful-looking results from empty or invalid scan sources. |
 | 2. Zero-cost architecture | Verified locally | [Architecture and recovery](docs/ZERO_COST_ARCHITECTURE.md). Gunicorn, TLS readiness, a non-root image, SQLite volume persistence, quota rollback and backup/restore were exercised. |
 | 3. PostgreSQL and private user records | Scan persistence verified locally | [Migration and isolation](docs/POSTGRESQL_MIGRATION.md) covers workspace-scoped scan records, enforced RLS, atomic SQLite import and the standard scanner writing directly to PostgreSQL behind verified membership. Hosted Flask and worker integration and the control-plane domain model remain pending. |
 | 4–10. Local implementation and security work | Pending | Follow each roadmap phase after Phase 3. Reuse the features already delivered below. |
