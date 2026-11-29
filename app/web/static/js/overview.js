@@ -33,18 +33,19 @@ async function loadDashboard() {
     // stroke-dashoffset = 251.3 * (1 - postureScore / 100)
     const arcLength = 251.3;
     const offset = arcLength * (1 - postureScore / 100);
-    radialFill.style.strokeDashoffset = String(offset);
+    radialFill.setAttribute('stroke-dashoffset', String(offset));
   }
   if (scoreStatus) {
+    scoreStatus.classList.remove('text-accent', 'text-high', 'text-critical');
     if (postureScore >= 80) {
       scoreStatus.textContent = '+12 pts • Healthy Posture';
-      scoreStatus.style.color = 'var(--accent-primary)';
+      scoreStatus.classList.add('text-accent');
     } else if (postureScore >= 50) {
       scoreStatus.textContent = 'Moderate Vulnerabilities';
-      scoreStatus.style.color = 'var(--severity-high)';
+      scoreStatus.classList.add('text-high');
     } else {
       scoreStatus.textContent = 'Critical Exposure Detected';
-      scoreStatus.style.color = 'var(--severity-critical)';
+      scoreStatus.classList.add('text-critical');
     }
   }
 
@@ -217,7 +218,7 @@ function renderRecentScans(scans) {
   if (!scans || scans.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2.5rem;">
+        <td colspan="7" class="inventory-empty">
           No pipeline scans recorded yet. Trigger your first audit from the Scanner.
         </td>
       </tr>
@@ -249,7 +250,7 @@ function renderRecentScans(scans) {
         </td>
         <td><span class="mono">${Number(findingsCount)}</span></td>
         <td><span class="mono">${Number(chainsCount)}</span></td>
-        <td style="color: var(--text-muted); font-size: 0.84rem;">${escapeHTML(scannedAt)}</td>
+        <td class="scan-timestamp">${escapeHTML(scannedAt)}</td>
         <td>
           <button class="btn btn-outline btn-sm btn-view-scan" data-scan-id="${escapeHTML(scan.id)}">
             View Audit &rarr;

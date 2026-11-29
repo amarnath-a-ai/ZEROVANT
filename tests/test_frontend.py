@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+from urllib.parse import urljoin
 
 
 def test_index_template_rendering_and_security_headers(client):
@@ -77,6 +78,36 @@ def test_static_assets_served_with_correct_content_types(client):
         assert expected_type in res.headers.get("Content-Type", "")
         # Enforce CSP on static assets as well
         assert res.headers.get("Content-Security-Policy").startswith("default-src 'self';")
+
+
+def test_dashboard_assets_follow_strict_csp(client):
+    """All hash routes share an HTML shell and external dependency graph."""
+    shell = client.get("/")
+    assert shell.status_code == 200
+    csp = shell.headers["Content-Security-Policy"]
+    assert csp.startswith("default-src 'self';")
+    assert "unsafe-inline" not in csp
+    html = shell.get_data(as_text=True)
+    assert not re.search(r"\sstyle\s*=|<style\b", html, re.IGNORECASE)
+    pending = re.findall(r'(?:href|src)="(/static/[^"]+\.(?:css|js))"', html)
+    seen = set()
+    while pending:
+        url = pending.pop()
+        if url in seen:
+            continue
+        seen.add(url)
+        response = client.get(url)
+        assert response.status_code == 200, url
+        assert response.headers["Content-Security-Policy"] == csp, url
+        if url.endswith(".js") and "/vendor/" not in url:
+            source = response.get_data(as_text=True)
+            assert not re.search(r"\sstyle\s*=|\.style\.", source), url
+            imports = re.findall(r"""(?:\bfrom\s+|\bimport\s+)['"](\./[^'"]+\.js)['"]""", source)
+            pending.extend(urljoin(url, module) for module in imports)
+    assert "/static/css/details.css" in seen
+    assert "/static/js/icons.js" in seen
+    assert 'id="__________cytoscape_stylesheet" rel="stylesheet"' in html
+    assert "__________cytoscape_container" in client.get("/static/css/details.css").get_data(as_text=True)
 
 
 def test_xss_audit_no_forbidden_eval_or_unsafe_handlers():

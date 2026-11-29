@@ -13,7 +13,7 @@ async function init() {
   const container = document.getElementById('policies-catalog-list');
   if (container) {
     container.innerHTML = `
-      <div style="text-align: center; color: var(--text-muted); padding: 2rem;">
+      <div class="policy-empty">
         Loading rule registry and policy catalog...
       </div>
     `;
@@ -36,7 +36,7 @@ function renderCatalog() {
 
   if (allRules.length === 0) {
     container.innerHTML = `
-      <div style="text-align: center; color: var(--text-muted); padding: 2rem;">
+      <div class="policy-empty">
         No security policies found in the rule registry.
       </div>
     `;
@@ -62,8 +62,8 @@ function renderCatalog() {
           </div>
           <div class="policy-text-group">
             <div class="flex items-center gap-2 mb-1">
-              <span class="mono font-semibold" style="color: var(--accent-primary); font-size: 0.85rem;">${escapeHTML(rule.id)}</span>
-              <h4 style="margin: 0;">${escapeHTML(rule.title || rule.name)}</h4>
+              <span class="mono font-semibold rule-label">${escapeHTML(rule.id)}</span>
+              <h4 class="margin-zero">${escapeHTML(rule.title || rule.name)}</h4>
               <span class="badge badge-${escapeHTML(sev)}">
                 <span class="badge-dot"></span> ${escapeHTML((rule.severity || 'MEDIUM').toUpperCase())}
               </span>

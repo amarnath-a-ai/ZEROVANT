@@ -15,7 +15,7 @@ async function loadRepositories() {
   if (!res.ok) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2.5rem;">
+        <td colspan="6" class="inventory-empty">
           Failed to load monitored repositories.
         </td>
       </tr>
@@ -47,7 +47,7 @@ function renderReposTable(repos) {
   if (repos.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2.5rem;">
+        <td colspan="6" class="inventory-empty">
           No repositories connected yet. Scan a GitHub repository to add it to your inventory.
         </td>
       </tr>
@@ -69,10 +69,10 @@ function renderReposTable(repos) {
     return `
       <tr>
         <td class="font-semibold text-primary">
-          <span class="mono" style="color: var(--accent-primary);">${escapeHTML(r.name || 'Unnamed')}</span>
+          <span class="mono text-accent">${escapeHTML(r.name || 'Unnamed')}</span>
         </td>
         <td>
-          <a href="${escapeHTML(repositoryURL || '#')}" target="_blank" rel="noopener" class="truncate" style="max-width: 240px; display: inline-block;">
+          <a href="${escapeHTML(repositoryURL || '#')}" target="_blank" rel="noopener" class="truncate repo-url">
             ${escapeHTML(r.url || 'Internal target')}
           </a>
         </td>
@@ -82,7 +82,7 @@ function renderReposTable(repos) {
             <span class="badge-dot"></span> ${scoreVal} / 100
           </span>
         </td>
-        <td style="color: var(--text-muted); font-size: 0.85rem;">${escapeHTML(createdAt)}</td>
+        <td class="repo-timestamp">${escapeHTML(createdAt)}</td>
         <td>
           <button class="btn btn-outline btn-sm btn-audit-repo" data-url="${escapeHTML(repositoryURL)}">
             Audit Now &rarr;

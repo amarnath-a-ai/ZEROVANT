@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="/static/css/landing.css">
   <link rel="stylesheet" href="/static/css/dashboard.css">
   <link rel="stylesheet" href="/static/css/pages.css">
+  <!-- Cytoscape recognizes this ID and skips injecting its inline container stylesheet. -->
+  <link id="__________cytoscape_stylesheet" rel="stylesheet" href="/static/css/details.css">
   <link rel="stylesheet" href="/static/css/responsive.css">
 </head>
 <body>
@@ -84,7 +86,7 @@
               <div class="glass-slab-depth"></div>
               <div class="glass-slab-face">
                 <div class="emblem-mark" data-brand-mark="true" data-size="84"></div>
-                <div style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent-primary); margin-top: 1rem; letter-spacing: 0.04em;">
+                <div class="landing-terminal-status">
                   30 RULES &bull; 10 ATTACK CHAINS
                 </div>
               </div>
@@ -301,42 +303,42 @@
                   <i data-lucide="layers" data-size="16"></i>
                 </div>
                 <div class="metric-strip-value" id="overview-stat-total">0</div>
-                <div class="metric-strip-footer" style="color: var(--accent-primary);">&darr; 36% vs last week</div>
+                <div class="metric-strip-footer text-accent">&darr; 36% vs last week</div>
               </div>
 
-              <div class="glass-card metric-strip-card" style="border-top: 2px solid var(--severity-critical);">
+              <div class="glass-card metric-strip-card border-critical">
                 <div class="metric-strip-header">
                   <span>Critical</span>
-                  <i data-lucide="shield-alert" data-size="16" style="color: var(--severity-critical);"></i>
+                  <i data-lucide="shield-alert" data-size="16" class="text-critical"></i>
                 </div>
-                <div class="metric-strip-value" id="overview-stat-critical" style="color: var(--severity-critical);">0</div>
+                <div class="metric-strip-value text-critical" id="overview-stat-critical">0</div>
                 <div class="metric-strip-footer">Requires immediate action</div>
               </div>
 
-              <div class="glass-card metric-strip-card" style="border-top: 2px solid var(--severity-high);">
+              <div class="glass-card metric-strip-card border-high">
                 <div class="metric-strip-header">
                   <span>High</span>
-                  <i data-lucide="alert-triangle" data-size="16" style="color: var(--severity-high);"></i>
+                  <i data-lucide="alert-triangle" data-size="16" class="text-high"></i>
                 </div>
-                <div class="metric-strip-value" id="overview-stat-high" style="color: var(--severity-high);">0</div>
+                <div class="metric-strip-value text-high" id="overview-stat-high">0</div>
                 <div class="metric-strip-footer">Priority remediation</div>
               </div>
 
-              <div class="glass-card metric-strip-card" style="border-top: 2px solid var(--severity-medium);">
+              <div class="glass-card metric-strip-card border-medium">
                 <div class="metric-strip-header">
                   <span>Medium</span>
-                  <i data-lucide="info" data-size="16" style="color: var(--severity-medium);"></i>
+                  <i data-lucide="info" data-size="16" class="text-medium"></i>
                 </div>
-                <div class="metric-strip-value" id="overview-stat-medium" style="color: var(--severity-medium);">0</div>
+                <div class="metric-strip-value text-medium" id="overview-stat-medium">0</div>
                 <div class="metric-strip-footer">Policy compliance</div>
               </div>
 
-              <div class="glass-card metric-strip-card" style="border-top: 2px solid var(--severity-low);">
+              <div class="glass-card metric-strip-card border-low">
                 <div class="metric-strip-header">
                   <span>Low</span>
-                  <i data-lucide="check" data-size="16" style="color: var(--severity-low);"></i>
+                  <i data-lucide="check" data-size="16" class="text-low"></i>
                 </div>
-                <div class="metric-strip-value" id="overview-stat-low" style="color: var(--severity-low);">0</div>
+                <div class="metric-strip-value text-low" id="overview-stat-low">0</div>
                 <div class="metric-strip-footer">Informational &amp; hygiene</div>
               </div>
             </div>
@@ -348,9 +350,9 @@
               <div class="chart-card-header">
                 <div>
                   <h3 class="chart-card-title">Risk Trend</h3>
-                  <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Aggregate pipeline risk exposure</p>
+                  <p class="secondary-note-compact">Aggregate pipeline risk exposure</p>
                 </div>
-                <span class="glass-pill" style="color: var(--accent-primary);"><i data-lucide="trending-up" data-size="14"></i> +12.4%</span>
+                <span class="glass-pill text-accent"><i data-lucide="trending-up" data-size="14"></i> +12.4%</span>
               </div>
               <div class="chart-canvas-container">
                 <canvas id="overview-trend-chart"></canvas>
@@ -372,28 +374,28 @@
                 <div class="donut-legend-list">
                   <div class="donut-legend-item">
                     <div class="legend-label-group">
-                      <span class="legend-color-dot" style="background: var(--severity-critical);"></span>
+                      <span class="legend-color-dot fill-critical"></span>
                       <span>Critical</span>
                     </div>
                     <span class="mono" id="legend-count-critical">0</span>
                   </div>
                   <div class="donut-legend-item">
                     <div class="legend-label-group">
-                      <span class="legend-color-dot" style="background: var(--severity-high);"></span>
+                      <span class="legend-color-dot fill-high"></span>
                       <span>High</span>
                     </div>
                     <span class="mono" id="legend-count-high">0</span>
                   </div>
                   <div class="donut-legend-item">
                     <div class="legend-label-group">
-                      <span class="legend-color-dot" style="background: var(--severity-medium);"></span>
+                      <span class="legend-color-dot fill-medium"></span>
                       <span>Medium</span>
                     </div>
                     <span class="mono" id="legend-count-medium">0</span>
                   </div>
                   <div class="donut-legend-item">
                     <div class="legend-label-group">
-                      <span class="legend-color-dot" style="background: var(--severity-low);"></span>
+                      <span class="legend-color-dot fill-low"></span>
                       <span>Low</span>
                     </div>
                     <span class="mono" id="legend-count-low">0</span>
@@ -404,11 +406,11 @@
           </div>
 
           <!-- Recent Scans Table -->
-          <div class="glass-card" style="padding: 1.5rem;">
+          <div class="glass-card pad-150">
             <div class="flex items-center justify-between mb-4">
               <div>
                 <h3 class="chart-card-title">Recent Pipeline Audits</h3>
-                <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">Latest static security assessments</p>
+                <p class="settings-subtitle">Latest static security assessments</p>
               </div>
               <button class="btn btn-outline btn-sm" data-route="repositories">View Repositories</button>
             </div>
@@ -427,7 +429,7 @@
                 </thead>
                 <tbody id="overview-recent-scans-tbody">
                   <tr>
-                    <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                    <td colspan="7" class="policy-empty">
                       No scans executed yet. Launch your first pipeline audit from the Scanner.
                     </td>
                   </tr>
@@ -477,7 +479,7 @@
 
               <!-- Options Row: Branch, Depth, Includes -->
               <div class="scan-options-row">
-                <div class="input-group" style="margin-bottom: 0;">
+                <div class="input-group mb-zero">
                   <label class="input-label" for="scan-branch-select">Branch</label>
                   <select id="scan-branch-select" class="select-field">
                     <option value="main" selected>main</option>
@@ -487,7 +489,7 @@
                   </select>
                 </div>
 
-                <div class="input-group" style="margin-bottom: 0;">
+                <div class="input-group mb-zero">
                   <label class="input-label" for="scan-depth-select">Scan Depth</label>
                   <select id="scan-depth-select" class="select-field">
                     <option value="standard" selected>Standard (Workflows)</option>
@@ -516,7 +518,7 @@
               <!-- Live Scan Progress Box -->
               <div id="scan-progress-box" class="scan-progress-box hidden">
                 <div class="flex items-center justify-between">
-                  <span class="font-semibold" style="color: var(--accent-primary);">Scanning in Progress</span>
+                  <span class="font-semibold text-accent">Scanning in Progress</span>
                   <span id="scan-progress-pct" class="mono text-xs">0%</span>
                 </div>
                 <div class="progress-stages-list">
@@ -553,7 +555,7 @@
                   <textarea id="scan-yaml-textarea" class="yaml-textarea" placeholder="# Paste GitHub Actions workflow YAML here..."></textarea>
                 </div>
                 <div class="flex justify-between items-center mt-3">
-                  <span style="font-size: 0.8rem; color: var(--text-muted);">AST parser supports .github/workflows/*.yml definitions</span>
+                  <span class="secondary-note">AST parser supports .github/workflows/*.yml definitions</span>
                   <button id="btn-scan-pasted-yaml" class="btn btn-secondary btn-sm">
                     <i data-lucide="play" data-size="14"></i> Audit Pasted YAML
                   </button>
@@ -577,7 +579,7 @@
             </button>
           </div>
 
-          <div class="glass-card" style="padding: 1.5rem;">
+          <div class="glass-card pad-150">
             <div class="table-responsive">
               <table class="glass-table">
                 <thead>
@@ -592,7 +594,7 @@
                 </thead>
                 <tbody id="repositories-tbody">
                   <tr>
-                    <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                    <td colspan="6" class="policy-empty">
                       No repositories connected yet.
                     </td>
                   </tr>
@@ -629,12 +631,12 @@
           </div>
 
           <!-- Findings Table -->
-          <div class="glass-card" style="padding: 1rem;">
+          <div class="glass-card pad-100">
             <div class="table-responsive">
               <table class="glass-table">
                 <thead>
                   <tr>
-                    <th style="width: 40px;"><input type="checkbox" id="check-select-all-findings"></th>
+                    <th class="gauge-width"><input type="checkbox" id="check-select-all-findings"></th>
                     <th>ID</th>
                     <th>Finding</th>
                     <th>Severity</th>
@@ -645,7 +647,7 @@
                 </thead>
                 <tbody id="findings-tbody">
                   <tr>
-                    <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                    <td colspan="7" class="policy-empty">
                       No scan findings to display. Execute a scan to populate results.
                     </td>
                   </tr>
@@ -657,7 +659,7 @@
           <!-- Finding Details Slide-out Drawer -->
           <div id="finding-detail-drawer" class="drawer-slide hidden">
             <div class="flex items-center justify-between pb-3 border-b border-glass-subtle mb-4">
-              <span id="drawer-finding-id" class="mono font-semibold" style="color: var(--accent-primary);">FINDING</span>
+              <span id="drawer-finding-id" class="mono font-semibold text-accent">FINDING</span>
               <button id="btn-close-drawer" class="btn-icon"><i data-lucide="x" data-size="16"></i></button>
             </div>
             <div id="drawer-finding-content"></div>
@@ -684,7 +686,7 @@
           <div class="attack-graph-container">
             <!-- Graph Top Controls -->
             <div class="graph-top-controls">
-              <select id="chain-filter-select" class="select-field" style="width: 280px; background: rgba(17, 24, 21, 0.85); backdrop-filter: blur(16px);">
+              <select id="chain-filter-select" class="select-field chain-filter">
                 <option value="all">All Correlated Attack Chains</option>
               </select>
               <div class="flex gap-2">
@@ -698,19 +700,19 @@
             <!-- Graph Bottom Legend -->
             <div class="graph-bottom-legend">
               <div class="graph-legend-item">
-                <span class="legend-color-dot" style="background: #2ECC71;"></span>
+                <span class="legend-color-dot legend-trigger"></span>
                 <span>Entry Point (Trigger / Untrusted)</span>
               </div>
               <div class="graph-legend-item">
-                <span class="legend-color-dot" style="background: #FFA94D;"></span>
+                <span class="legend-color-dot legend-misconfiguration"></span>
                 <span>Privilege Escalation</span>
               </div>
               <div class="graph-legend-item">
-                <span class="legend-color-dot" style="background: #FF5C5C;"></span>
+                <span class="legend-color-dot legend-privilege"></span>
                 <span>Secret Exfiltration / Sink</span>
               </div>
               <div class="graph-legend-item">
-                <span class="legend-color-dot" style="background: #9BE5B5;"></span>
+                <span class="legend-color-dot legend-impact"></span>
                 <span>Compromise Target</span>
               </div>
             </div>
@@ -733,8 +735,8 @@
           <div class="overview-metrics-strip mb-6">
             <div class="glass-card metric-strip-card">
               <div class="metric-strip-header">Avg. Risk Score</div>
-              <div class="metric-strip-value" id="analytics-avg-score">81<span style="font-size: 1rem; color: var(--text-muted);">/100</span></div>
-              <div class="metric-strip-footer" style="color: var(--accent-primary);">&uarr; 9% improvement</div>
+              <div class="metric-strip-value" id="analytics-avg-score">81<span class="score-unit">/100</span></div>
+              <div class="metric-strip-footer text-accent">&uarr; 9% improvement</div>
             </div>
             <div class="glass-card metric-strip-card">
               <div class="metric-strip-header">Total Scans</div>
@@ -743,12 +745,12 @@
             </div>
             <div class="glass-card metric-strip-card">
               <div class="metric-strip-header">Issues Fixed</div>
-              <div class="metric-strip-value" style="color: var(--accent-primary);" id="analytics-issues-fixed">28</div>
-              <div class="metric-strip-footer" style="color: var(--accent-primary);">&uarr; +56% remediation rate</div>
+              <div class="metric-strip-value text-accent" id="analytics-issues-fixed">28</div>
+              <div class="metric-strip-footer text-accent">&uarr; +56% remediation rate</div>
             </div>
             <div class="glass-card metric-strip-card">
               <div class="metric-strip-header">Open Issues</div>
-              <div class="metric-strip-value" style="color: var(--severity-high);" id="analytics-open-issues">24</div>
+              <div class="metric-strip-value text-high" id="analytics-open-issues">24</div>
               <div class="metric-strip-footer">Active vulnerability backlog</div>
             </div>
           </div>
@@ -791,7 +793,7 @@
             <div>
               <span id="remediation-rule-badge" class="badge badge-critical mb-2">CRITICAL</span>
               <h3 id="remediation-finding-title" class="font-bold text-lg mb-1">CICD-001: Hardcoded secret in workflow</h3>
-              <p id="remediation-finding-desc" style="font-size: 0.88rem; color: var(--text-secondary); margin: 0;">
+              <p id="remediation-finding-desc" class="remediation-description">
                 Plaintext API keys, passwords, or cloud tokens detected in workflow YAML definition.
               </p>
             </div>
@@ -806,7 +808,7 @@
           </div>
 
           <!-- Remediation Tabs: Overview, Fix, Why Risky, References -->
-          <div class="glass-card" style="padding: 1.75rem;">
+          <div class="glass-card pad-175">
             <div class="remediation-tabs-bar">
               <button class="remediation-tab active" data-tab="overview">Overview</button>
               <button class="remediation-tab" data-tab="fix">Fix (YAML)</button>
@@ -870,7 +872,7 @@ steps:
             </div>
           </div>
 
-          <div class="glass-card mb-6" style="padding: 1.5rem;">
+          <div class="glass-card mb-6 pad-150">
             <div class="flex items-center gap-4 flex-wrap">
               <div class="flex-1 min-w-[240px]">
                 <label class="input-label" for="compare-repo-select">Repository</label>
@@ -908,17 +910,17 @@ steps:
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- GitHub Integration Card (Section 9) -->
-            <div class="glass-card" style="padding: 1.75rem;">
+            <div class="glass-card pad-175">
               <div class="flex items-center gap-3 mb-4">
-                <i data-lucide="github" data-size="24" style="color: var(--accent-primary);"></i>
+                <i data-lucide="github" data-size="24" class="text-accent"></i>
                 <div>
                   <h3 class="font-bold text-base">GitHub Integration</h3>
-                  <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">Fine-grained PAT / GitHub App</p>
+                  <p class="settings-subtitle">Fine-grained PAT / GitHub App</p>
                 </div>
               </div>
               <div class="input-group">
                 <span class="input-label">Personal Access Token (PAT)</span>
-                <span style="font-size: 0.78rem; color: var(--text-muted);">Set GITHUB_TOKEN in the server environment.</span>
+                <span class="settings-help">Set GITHUB_TOKEN in the server environment.</span>
               </div>
               <div class="flex justify-between items-center mt-4">
                 <span id="github-connection-status" class="mono text-xs text-muted">Status: Unconfigured</span>
@@ -927,29 +929,29 @@ steps:
             </div>
 
             <!-- AI Explainer Integration Card -->
-            <div class="glass-card" style="padding: 1.75rem;">
+            <div class="glass-card pad-175">
               <div class="flex items-center gap-3 mb-4">
-                <i data-lucide="sparkles" data-size="24" style="color: var(--accent-primary);"></i>
+                <i data-lucide="sparkles" data-size="24" class="text-accent"></i>
                 <div>
                   <h3 class="font-bold text-base">AI Remediation Explainer</h3>
-                  <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">Anthropic Claude API Key</p>
+                  <p class="settings-subtitle">Anthropic Claude API Key</p>
                 </div>
               </div>
               <div class="input-group">
                 <label class="input-label" for="settings-anthropic-key">Anthropic API Key (Optional)</label>
                 <input type="password" id="settings-anthropic-key" class="input-field" placeholder="sk-ant-api03-...">
-                <span style="font-size: 0.78rem; color: var(--text-muted);">When omitted, ZEROVANT falls back seamlessly to deterministic security templates.</span>
+                <span class="settings-help">When omitted, ZEROVANT falls back seamlessly to deterministic security templates.</span>
               </div>
               <div class="flex justify-between items-center mt-4">
-                <span class="mono text-xs" style="color: var(--accent-primary);">Deterministic templates: Active</span>
+                <span class="mono text-xs text-accent">Deterministic templates: Active</span>
                 <button id="btn-save-anthropic-key" class="btn btn-secondary btn-sm">Save Key</button>
               </div>
             </div>
 
             <!-- Appearance & Theme Card -->
-            <div class="glass-card" style="padding: 1.75rem;">
+            <div class="glass-card pad-175">
               <h3 class="font-bold text-base mb-2">Appearance &amp; Theme</h3>
-              <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 1.25rem;">
+              <p class="theme-preference-help">
                 Select between Obsidian Dark Glass and Frosted Light Glass.
               </p>
               <div class="flex gap-3">

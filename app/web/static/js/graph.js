@@ -308,15 +308,15 @@ function showEmptyGraph(msg) {
   const container = document.getElementById('cy-attack-graph');
   if (container) {
     container.innerHTML = `
-      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); text-align: center; padding: 2rem;">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#9BE5B5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 1rem; opacity: 0.6;">
+      <div class="graph-empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#9BE5B5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="graph-empty-icon">
           <rect width="6" height="6" x="16" y="16" rx="1"/>
           <rect width="6" height="6" x="2" y="16" rx="1"/>
           <rect width="6" height="6" x="9" y="2" rx="1"/>
           <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/>
           <path d="M12 12V8"/>
         </svg>
-        <p style="font-size: 1rem; max-width: 440px;">${msg}</p>
+        <p class="graph-empty-copy">${msg}</p>
       </div>
     `;
   }

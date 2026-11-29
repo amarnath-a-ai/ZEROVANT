@@ -156,15 +156,15 @@ function renderTabContent() {
   } else if (activeTab === 'overview') {
     container.innerHTML = `
       <div class="flex flex-col gap-4 py-2">
-        <div class="glass-card" style="padding: 1.5rem;">
+        <div class="glass-card pad-150">
           <h4 class="font-bold text-sm text-muted uppercase tracking-wider mb-2">Finding Overview</h4>
-          <p style="font-size: 0.95rem; color: var(--text-primary); line-height: 1.6;">
+          <p class="remediation-copy">
             ${escapeHTML(exp.what || currentFinding.description || 'Vulnerability detected in workflow configuration.')}
           </p>
         </div>
-        <div class="glass-card" style="padding: 1.5rem;">
+        <div class="glass-card pad-150">
           <h4 class="font-bold text-sm text-muted uppercase tracking-wider mb-2">Recommended Action</h4>
-          <p style="font-size: 0.95rem; color: var(--text-primary); line-height: 1.6;">
+          <p class="remediation-copy">
             ${escapeHTML(exp.how || 'Replace untrusted syntax with parameterized, hardened equivalents.')}
           </p>
         </div>
@@ -172,9 +172,9 @@ function renderTabContent() {
     `;
   } else if (activeTab === 'why') {
     container.innerHTML = `
-      <div class="glass-card py-4" style="padding: 1.5rem;">
+      <div class="glass-card py-4 pad-150">
         <h4 class="font-bold text-sm text-muted uppercase tracking-wider mb-3">Threat Model &amp; Exploit Vector</h4>
-        <p style="font-size: 0.95rem; color: var(--text-primary); line-height: 1.65; margin-bottom: 1rem;">
+        <p class="remediation-rationale">
           ${escapeHTML(exp.why || 'Exploiting this misconfiguration enables an adversary to hijack execution flow or compromise pipeline integrity.')}
         </p>
         <div class="location-tag mt-2">
@@ -184,9 +184,9 @@ function renderTabContent() {
     `;
   } else if (activeTab === 'references') {
     container.innerHTML = `
-      <div class="glass-card py-4" style="padding: 1.5rem;">
+      <div class="glass-card py-4 pad-150">
         <h4 class="font-bold text-sm text-muted uppercase tracking-wider mb-3">Security Guidelines &amp; Citations</h4>
-        <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.75rem;">
+        <ul class="reference-list">
           <li>
             <a href="https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions" target="_blank" rel="noopener" class="flex items-center gap-2">
               GitHub Actions Security Hardening Guidelines &rarr;

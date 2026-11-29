@@ -85,7 +85,7 @@ async function runComparison() {
 
   if (!scanA || !scanB) {
     container.innerHTML = `
-      <div class="glass-card" style="padding: 2rem; text-align: center; color: var(--text-muted);">
+      <div class="glass-card comparison-placeholder">
         Please select two valid scans to compare.
       </div>
     `;
@@ -93,7 +93,7 @@ async function runComparison() {
   }
 
   container.innerHTML = `
-    <div class="glass-card" style="padding: 2rem; text-align: center; color: var(--text-muted);">
+    <div class="glass-card comparison-placeholder">
       Computing differential security posture...
     </div>
   `;
@@ -101,7 +101,7 @@ async function runComparison() {
   const res = await window.api.compareScans(activeRepoId, scanA, scanB);
   if (!res.ok) {
     container.innerHTML = `
-      <div class="glass-card" style="padding: 2rem; text-align: center; color: var(--severity-critical);">
+      <div class="glass-card comparison-error">
         Comparison failed: ${escapeHTML(res.message)}
       </div>
     `;
@@ -115,26 +115,26 @@ async function runComparison() {
 
   container.innerHTML = `
     <div class="overview-metrics-strip mb-6">
-      <div class="glass-card metric-strip-card" style="border-top: 2px solid var(--accent-primary);">
+      <div class="glass-card metric-strip-card border-accent">
         <div class="metric-strip-header">Issues Remediated</div>
-        <div class="metric-strip-value" style="color: var(--accent-primary);">&minus;${fixedFindings.length}</div>
+        <div class="metric-strip-value text-accent">&minus;${fixedFindings.length}</div>
         <div class="metric-strip-footer">Resolved in target scan</div>
       </div>
-      <div class="glass-card metric-strip-card" style="border-top: 2px solid var(--severity-critical);">
+      <div class="glass-card metric-strip-card border-critical">
         <div class="metric-strip-header">New Misconfigurations</div>
-        <div class="metric-strip-value" style="color: var(--severity-critical);">&plus;${newFindings.length}</div>
+        <div class="metric-strip-value text-critical">&plus;${newFindings.length}</div>
         <div class="metric-strip-footer">Introduced vulnerabilities</div>
       </div>
       <div class="glass-card metric-strip-card">
         <div class="metric-strip-header">Persisting Exposure</div>
-        <div class="metric-strip-value" style="color: var(--severity-high);">${persisting.length}</div>
+        <div class="metric-strip-value text-high">${persisting.length}</div>
         <div class="metric-strip-footer">Unresolved finding debt</div>
       </div>
     </div>
 
     ${fixedFindings.length > 0 ? `
-      <div class="glass-card mb-4" style="padding: 1.5rem;">
-        <h4 class="font-bold text-base mb-3" style="color: var(--accent-primary);">&#10003; Successfully Remediated (${fixedFindings.length})</h4>
+      <div class="glass-card mb-4 pad-150">
+        <h4 class="font-bold text-base mb-3 text-accent">&#10003; Successfully Remediated (${fixedFindings.length})</h4>
         <div class="table-responsive">
           <table class="glass-table">
             <thead>
@@ -143,7 +143,7 @@ async function runComparison() {
             <tbody>
               ${fixedFindings.map((f) => `
                 <tr>
-                  <td><span class="mono" style="color: var(--accent-primary);">${escapeHTML(f.rule_id)}</span></td>
+                  <td><span class="mono text-accent">${escapeHTML(f.rule_id)}</span></td>
                   <td>${escapeHTML(f.title || f.rule_id)}</td>
                   <td><span class="badge badge-low"><span class="badge-dot"></span> ${escapeHTML((f.severity || 'LOW').toUpperCase())}</span></td>
                   <td><span class="location-tag">${escapeHTML(f.file_path || '')}</span></td>
@@ -156,8 +156,8 @@ async function runComparison() {
     ` : ''}
 
     ${newFindings.length > 0 ? `
-      <div class="glass-card mb-4" style="padding: 1.5rem;">
-        <h4 class="font-bold text-base mb-3" style="color: var(--severity-critical);">&times; Newly Introduced Vulnerabilities (${newFindings.length})</h4>
+      <div class="glass-card mb-4 pad-150">
+        <h4 class="font-bold text-base mb-3 text-critical">&times; Newly Introduced Vulnerabilities (${newFindings.length})</h4>
         <div class="table-responsive">
           <table class="glass-table">
             <thead>
@@ -166,7 +166,7 @@ async function runComparison() {
             <tbody>
               ${newFindings.map((f) => `
                 <tr>
-                  <td><span class="mono" style="color: var(--severity-critical);">${escapeHTML(f.rule_id)}</span></td>
+                  <td><span class="mono text-critical">${escapeHTML(f.rule_id)}</span></td>
                   <td>${escapeHTML(f.title || f.rule_id)}</td>
                   <td><span class="badge badge-critical"><span class="badge-dot"></span> ${escapeHTML((f.severity || 'CRITICAL').toUpperCase())}</span></td>
                   <td><span class="location-tag">${escapeHTML(f.file_path || '')}</span></td>

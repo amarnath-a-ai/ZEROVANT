@@ -118,7 +118,7 @@ function renderTable(findings) {
   if (!findings || findings.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 3rem;">
+        <td colspan="7" class="findings-empty">
           No findings match the current filter criteria.
         </td>
       </tr>
@@ -135,7 +135,7 @@ function renderTable(findings) {
     return `
       <tr class="finding-row" data-index="${idx}">
         <td><input type="checkbox" class="finding-checkbox"></td>
-        <td><span class="mono font-semibold" style="color: var(--accent-primary);">${escapeHTML(f.rule_id || 'RULE')}</span></td>
+        <td><span class="mono font-semibold text-accent">${escapeHTML(f.rule_id || 'RULE')}</span></td>
         <td class="font-medium">${escapeHTML(f.title || f.rule_id)}</td>
         <td>
           <span class="badge ${escapeHTML(badgeClass)}">
@@ -187,10 +187,10 @@ function openDrawer(finding) {
         <span class="badge-dot"></span> ${escapeHTML((finding.severity || 'LOW').toUpperCase())}
       </span>
       <h3 class="text-xl font-bold mb-2">${escapeHTML(finding.title || finding.rule_id)}</h3>
-      <p style="color: var(--text-secondary); font-size: 0.9rem;">${escapeHTML(finding.description || '')}</p>
+      <p class="finding-description">${escapeHTML(finding.description || '')}</p>
     </div>
 
-    <div class="glass-card mb-4" style="padding: 1.25rem;">
+    <div class="glass-card mb-4 pad-125">
       <div class="font-semibold text-xs text-muted uppercase tracking-wider mb-2">Location</div>
       <div class="location-tag">${escapeHTML(finding.file_path || 'workflow.yml')}:${Number(finding.line_number) || 1}</div>
     </div>
@@ -198,21 +198,21 @@ function openDrawer(finding) {
     ${finding.raw_yaml ? `
       <div class="mb-4">
         <div class="font-semibold text-xs text-muted uppercase tracking-wider mb-1">Workflow Snippet</div>
-        <pre class="diff-code-body" style="border: 1px solid var(--border-solid); border-radius: var(--radius-sm);">${escapeHTML(finding.raw_yaml)}</pre>
+        <pre class="diff-code-body code-preview-border">${escapeHTML(finding.raw_yaml)}</pre>
       </div>
     ` : ''}
 
     ${expl.what ? `
-      <div class="glass-card mb-4" style="padding: 1.25rem;">
+      <div class="glass-card mb-4 pad-125">
         <div class="font-semibold text-xs text-muted uppercase tracking-wider mb-2">What Was Detected</div>
-        <p style="font-size: 0.88rem; color: var(--text-primary); margin: 0;">${escapeHTML(expl.what)}</p>
+        <p class="explanation-text">${escapeHTML(expl.what)}</p>
       </div>
     ` : ''}
 
     ${expl.why ? `
-      <div class="glass-card mb-4" style="padding: 1.25rem;">
+      <div class="glass-card mb-4 pad-125">
         <div class="font-semibold text-xs text-muted uppercase tracking-wider mb-2">Security Risk &amp; Exploitability</div>
-        <p style="font-size: 0.88rem; color: var(--text-primary); margin: 0;">${escapeHTML(expl.why)}</p>
+        <p class="explanation-text">${escapeHTML(expl.why)}</p>
       </div>
     ` : ''}
 
@@ -239,7 +239,7 @@ function showEmptyState(msg) {
   if (tbody) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 3rem;">
+        <td colspan="7" class="findings-empty">
           ${escapeHTML(msg)}
         </td>
       </tr>

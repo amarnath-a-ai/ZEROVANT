@@ -60,13 +60,15 @@ async function init() {
         if (res.ok) {
           if (statusEl) {
             statusEl.textContent = `Connected as @${data.user.login} (${data.user.type})`;
-            statusEl.style.color = 'var(--accent-primary)';
+            statusEl.classList.remove('text-critical');
+            statusEl.classList.add('text-accent');
           }
           window.showToast(`GitHub integration verified for @${data.user.login}!`, 'success');
         } else {
           if (statusEl) {
             statusEl.textContent = `Verification failed: ${data.error?.message || 'Unauthorized'}`;
-            statusEl.style.color = 'var(--severity-critical)';
+            statusEl.classList.remove('text-accent');
+            statusEl.classList.add('text-critical');
           }
           window.showToast(data.error?.message || 'GitHub connection failed.', 'error');
         }
@@ -102,7 +104,8 @@ async function checkGithubStatus() {
       const data = await res.json();
       if (data.configured) {
         statusEl.textContent = 'Status: Configured on server';
-        statusEl.style.color = 'var(--accent-primary)';
+        statusEl.classList.remove('text-critical');
+        statusEl.classList.add('text-accent');
       } else {
         statusEl.textContent = 'Status: Unconfigured (Public API limits apply)';
       }

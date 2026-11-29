@@ -1,0 +1,270 @@
+/* Dashboard component details and utility classes. */
+.__________cytoscape_container {
+  position: relative;
+}
+
+.toast-dismissed {
+  opacity: 0;
+  transform: translateX(100%);
+  transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+}
+
+.legend-trigger {
+  background: #2ECC71;
+}
+
+.legend-impact {
+  background: #9BE5B5;
+}
+
+.legend-privilege {
+  background: #FF5C5C;
+}
+
+.legend-misconfiguration {
+  background: #FFA94D;
+}
+
+.fill-critical {
+  background: var(--severity-critical);
+}
+
+.fill-high {
+  background: var(--severity-high);
+}
+
+.fill-low {
+  background: var(--severity-low);
+}
+
+.fill-medium {
+  background: var(--severity-medium);
+}
+
+.border-accent {
+  border-top: 2px solid var(--accent-primary);
+}
+
+.border-critical {
+  border-top: 2px solid var(--severity-critical);
+}
+
+.border-high {
+  border-top: 2px solid var(--severity-high);
+}
+
+.border-low {
+  border-top: 2px solid var(--severity-low);
+}
+
+.border-medium {
+  border-top: 2px solid var(--severity-medium);
+}
+
+.code-preview-border {
+  border: 1px solid var(--border-solid);
+  border-radius: var(--radius-sm);
+}
+
+.text-accent {
+  color: var(--accent-primary);
+}
+
+.rule-label {
+  color: var(--accent-primary);
+  font-size: 0.85rem;
+}
+
+.text-critical {
+  color: var(--severity-critical);
+}
+
+.text-high {
+  color: var(--severity-high);
+}
+
+.text-low {
+  color: var(--severity-low);
+}
+
+.text-medium {
+  color: var(--severity-medium);
+}
+
+.scan-timestamp {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.repo-timestamp {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.finding-description {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.graph-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 2rem;
+}
+
+.landing-terminal-status {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--accent-primary);
+  margin-top: 1rem;
+  letter-spacing: 0.04em;
+}
+
+.settings-help {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.settings-subtitle {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.theme-preference-help {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin-bottom: 1.25rem;
+}
+
+.explanation-text {
+  font-size: 0.88rem;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.remediation-description {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.secondary-note {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.secondary-note-compact {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.remediation-copy {
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  line-height: 1.6;
+}
+
+.remediation-rationale {
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  line-height: 1.65;
+  margin-bottom: 1rem;
+}
+
+.score-unit {
+  font-size: 1rem;
+  color: var(--text-muted);
+}
+
+.graph-empty-copy {
+  font-size: 1rem;
+  max-width: 440px;
+}
+
+.reference-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mb-zero {
+  margin-bottom: 0;
+}
+
+.graph-empty-icon {
+  margin-bottom: 1rem;
+  opacity: 0.6;
+}
+
+.margin-zero {
+  margin: 0;
+}
+
+.repo-url {
+  max-width: 240px;
+  display: inline-block;
+}
+
+.pad-125 {
+  padding: 1.25rem;
+}
+
+.pad-150 {
+  padding: 1.5rem;
+}
+
+.pad-175 {
+  padding: 1.75rem;
+}
+
+.pad-100 {
+  padding: 1rem;
+}
+
+.comparison-error {
+  padding: 2rem;
+  text-align: center;
+  color: var(--severity-critical);
+}
+
+.comparison-placeholder {
+  padding: 2rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.inventory-empty {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 2.5rem;
+}
+
+.policy-empty {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 2rem;
+}
+
+.findings-empty {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 3rem;
+}
+
+.chain-filter {
+  width: 280px;
+  background: rgba(17, 24, 21, 0.85);
+  backdrop-filter: blur(16px);
+}
+
+.gauge-width {
+  width: 40px;
+}
