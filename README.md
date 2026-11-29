@@ -58,3 +58,7 @@ The opt-in hosted mode adds account sign-in and isolated workspaces for public G
 
 See the [changelog](CHANGELOG.md) for release history.
 
+## License
+
+The original ZEROVANT code is available under the [MIT License](LICENSE). Bundled third-party components and upstream samples retain their applicable terms and attribution. See [third-party notices](THIRD_PARTY_NOTICES.md).
+

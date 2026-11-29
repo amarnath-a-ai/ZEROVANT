@@ -7,7 +7,7 @@ This is the handoff record for the upgrade on the dedicated development branch. 
 - Starting commit `45bdabb`. Windows Python 3.11.9 passed 320 tests in 33.30s. Ruff reported `All checks passed!`.
 - The existing engine already parses workflow YAML, implements 30 rules and 10 chain types, scores risk, suggests fixes, renders graphs, stores scan history and supports local and GitHub ingestion. Preserve those paths, tests and data formats.
 - The existing API trusts the operator. One database, a process-wide GitHub PAT and a server-wide webhook allowlist cannot provide multi-user repository authorization.
-- The source tree has no repository-wide license file. Third-party vendor notices do not grant a license for ZEROVANT itself. Confirm the owner-approved license and authority to apply it before public release.
+- The baseline had no repository-wide license file. The owner subsequently approved MIT licensing for original ZEROVANT code they have the right to license.
 
 ## Phases
 
@@ -15,6 +15,7 @@ This is the handoff record for the upgrade on the dedicated development branch. 
 | --- | --- | --- |
 | 1. Identities and isolated workspaces | Verified on the development branch | Separate opt-in hosted mode, operator-provisioned accounts, revocable sessions, exact-origin protection, public-only GitHub reads and a separate scan database per account. See [hosted mode](docs/hosted_mode.md). |
 | 2. Monitoring and remediation tracking | Verified on the development branch | The hosted monitor worker checks public default branches. Durable leases and commit-bound scans support retry and two-scan remediation comparisons. See [monitoring](docs/monitoring.md). |
+| Repository licensing | Verified on the development branch | The original code uses MIT. A built and installed wheel exposed `License-Expression: MIT` and carried the license, third-party notices, and vendor assets. |
 | 3. GitHub authorization and event delivery | Pending | Bind read-only repository access and webhook deliveries to an explicitly authorised account or installation. Verify permissions, replay protection and access revocation before exposing private repository data. |
 | 4. Operations and zero-cost deployment | Pending | Verify quota, TLS, credential handling, backups and restore, deployment rollback and production smoke checks on the chosen free service. Publish an operator runbook and validate the public endpoint before announcing it. |
 
@@ -38,9 +39,13 @@ This is the handoff record for the upgrade on the dedicated development branch. 
 - Four concurrent claims acquired one lease. Restart, expired-lease recovery and a retry after scan persistence were exercised without a duplicate scan. Account-scoped controls and malformed-input behavior are covered in `tests/test_monitoring.py`.
 - The worker made anonymous requests to the live public ZEROVANT repository and stored one scan at `45bdabb0e748c784898fbeb50b0c4f2a0d6aae90` with zero findings. Chromium created, paused and removed a monitor and opened the exact pair of scan results from two controlled fixture commits.
 
+## Licensing verification
+
+- `python -m pytest -q --tb=short` reported `341 passed in 48.15s` and Ruff passed. Git confirmed no vendor JS or font changes.
+- Built and installed `zerovant-1.0.0-py3-none-any.whl` in scratch. Its package metadata reported `License-Expression: MIT`. The wheel contained notices and served the dashboard, SQLite stats and a bundled chart asset.
+
 ## Deployment blockers
 
 - [PythonAnywhere Free](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/) is a candidate for a small pilot. Its current free tier has a worker and disk limits, restricted internet access, and monthly app expiry. New free accounts lack provider scheduled tasks. Test outbound GitHub requests, persistence and actual resource use before relying on it. [Scheduled tasks](https://help.pythonanywhere.com/pages/ScheduledTasks/) · [Free account internet access](https://help.pythonanywhere.com/pages/403ForbiddenError/)
 - A public pilot needs a verified free-only account, TLS ingress, bounded scan retention, and a backup and restore test. No host account has been created or billed.
 - A live GitHub App integration will need owner registration and a narrowly scoped installation. The operator must inject secrets through the hosting environment or equivalent private mechanism.
-- Public release needs an owner-approved open-source license.
