@@ -46,36 +46,41 @@ def test_index_template_rendering_and_security_headers(client):
 def test_static_assets_served_with_correct_content_types(client):
     """Verify local static assets and vendored libraries are served with 200 and proper MIME types."""
     assets = [
-        ("/static/css/tokens.css", "text/css"),
-        ("/static/css/base.css", "text/css"),
-        ("/static/css/glass.css", "text/css"),
-        ("/static/css/components.css", "text/css"),
-        ("/static/css/landing.css", "text/css"),
-        ("/static/css/dashboard.css", "text/css"),
-        ("/static/css/pages.css", "text/css"),
-        ("/static/css/responsive.css", "text/css"),
-        ("/static/js/vendor/chart.min.js", "application/javascript"),
-        ("/static/js/vendor/cytoscape.min.js", "application/javascript"),
-        ("/static/js/api.js", "application/javascript"),
-        ("/static/js/theme.js", "application/javascript"),
-        ("/static/js/router.js", "application/javascript"),
-        ("/static/js/overview.js", "application/javascript"),
-        ("/static/js/scanner.js", "application/javascript"),
-        ("/static/js/repositories.js", "application/javascript"),
-        ("/static/js/findings.js", "application/javascript"),
-        ("/static/js/graph.js", "application/javascript"),
-        ("/static/js/analytics.js", "application/javascript"),
-        ("/static/js/remediation.js", "application/javascript"),
-        ("/static/js/policies.js", "application/javascript"),
-        ("/static/js/comparison.js", "application/javascript"),
-        ("/static/js/settings.js", "application/javascript"),
-        ("/static/js/app.js", "application/javascript"),
+        "/static/css/tokens.css",
+        "/static/css/base.css",
+        "/static/css/glass.css",
+        "/static/css/components.css",
+        "/static/css/landing.css",
+        "/static/css/dashboard.css",
+        "/static/css/pages.css",
+        "/static/css/responsive.css",
+        "/static/js/vendor/chart.min.js",
+        "/static/js/vendor/cytoscape.min.js",
+        "/static/js/api.js",
+        "/static/js/theme.js",
+        "/static/js/router.js",
+        "/static/js/overview.js",
+        "/static/js/scanner.js",
+        "/static/js/repositories.js",
+        "/static/js/findings.js",
+        "/static/js/graph.js",
+        "/static/js/analytics.js",
+        "/static/js/remediation.js",
+        "/static/js/policies.js",
+        "/static/js/comparison.js",
+        "/static/js/settings.js",
+        "/static/js/app.js",
     ]
 
-    for path, expected_type in assets:
+    # RFC 9239 uses text/javascript. Windows can return its legacy alias.
+    expected_types = {
+        ".css": {"text/css"},
+        ".js": {"text/javascript", "application/javascript"},
+    }
+    for path in assets:
         res = client.get(path)
         assert res.status_code == 200, f"Asset '{path}' returned status {res.status_code}"
-        assert expected_type in res.headers.get("Content-Type", "")
+        assert res.mimetype in expected_types[Path(path).suffix], f"{path} returned {res.content_type}"
         # Enforce CSP on static assets as well
         assert res.headers.get("Content-Security-Policy").startswith("default-src 'self';")
 
