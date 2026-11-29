@@ -54,8 +54,7 @@
 .page-title { font-size: clamp(1.65rem, 2.85vw, 2.28rem); letter-spacing: -0.045em; }
 .page-desc { margin-top: 0.32rem; color: var(--text-secondary); }
 
-.posture-grid, .chart-grid, .stat-grid, .overview-metrics-strip, .settings-grid { display: grid; gap: 0.85rem; }
-.posture-grid { grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr); margin-bottom: 0.85rem; }
+.chart-grid, .stat-grid, .overview-metrics-strip, .settings-grid { display: grid; gap: 14px; }
 .stat-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .score-panel, .metric-tile, .chart-panel, .table-panel, .scan-panel, .remediation-panel, .settings-panel, .graph-inspector, .graph-workspace { padding: 1rem; }
 .metric-tile { display: flex; flex-direction: column; justify-content: flex-start; gap: 0.45rem; min-height: 7.2rem; }
@@ -67,13 +66,10 @@
 .metric-value.text-low { --metric-tone: var(--severity-low); }
 .metric-value.text-info { --metric-tone: var(--severity-info); }
 
-.risk-gauge { position: relative; width: min(100%, 9.5rem); margin: 0 auto; }
-.risk-gauge svg { width: 100%; height: auto; }
 .gauge-track, .gauge-value { fill: none; stroke-width: 9; stroke-linecap: round; }
 .gauge-track { stroke: var(--chart-grid); }
 .gauge-value { stroke: var(--accent-primary); }
 .gauge-reading { display: grid; position: absolute; inset: auto 0 9%; text-align: center; color: var(--text-muted); line-height: 1.15; }
-.gauge-reading strong { color: var(--text-primary); font-size: clamp(1.55rem, 3vw, 2.4rem); letter-spacing: -0.06em; }
 .score-note { margin-top: 0.35rem; color: var(--text-muted); text-align: center; font-size: 0.76rem; }
 .chart-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); margin-bottom: 0.85rem; }
 .chart-frame { height: 13.7rem; position: relative; min-width: 0; }
@@ -161,8 +157,6 @@
 }
 
 @media (max-width: 1260px) {
-  .posture-grid { grid-template-columns: minmax(11rem, 1fr) minmax(0, 2.8fr); }
-  .posture-grid .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 920px) {
@@ -197,8 +191,6 @@
 }
 
 @media (max-width: 430px) {
-  .posture-grid, .diff-grid, .overview-metrics-strip { grid-template-columns: 1fr; }
-  .posture-grid .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric-tile { min-height: 6.1rem; }
   .global-search-input { font-size: 0.73rem; }
   .panel-heading { flex-wrap: wrap; }

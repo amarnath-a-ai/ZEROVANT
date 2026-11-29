@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/static/css/glass.css">
   <link rel="stylesheet" href="/static/css/components.css">
   <link rel="stylesheet" href="/static/css/pages.css">
+  <link rel="stylesheet" href="/static/css/dashboard.css">
   <link rel="stylesheet" href="/static/css/landing.css">
   <!-- Cytoscape recognizes this ID and skips injecting its inline container stylesheet. -->
   <link id="__________cytoscape_stylesheet" rel="stylesheet" href="/static/css/details.css">
@@ -32,25 +33,23 @@
     <aside class="app-sidebar glass" id="workspace-navigation">
       <div class="sidebar-header">
         <a href="#landing" class="brand-logo" data-route="landing">
-          <span data-brand-mark="true" data-size="26"></span>
+          <span class="sidebar-logo" data-brand-mark="true" data-size="26"></span>
           <span>ZEROVANT</span>
         </a>
       </div>
 
       <nav class="sidebar-nav" aria-label="Workspace">
-        <div class="nav-section-title">Navigation</div>
         <a class="sidebar-link active" href="#overview" data-route="overview">
           <span class="sidebar-icon"><i data-lucide="layout-dashboard"></i></span> Overview
         </a>
         <a class="sidebar-link" href="#scanner" data-route="scanner">
-          <span class="sidebar-icon"><i data-lucide="radar"></i></span> Scan Repository
+          <span class="sidebar-icon"><i data-lucide="radar"></i></span> Scan
         </a>
         <a class="sidebar-link" href="#repositories" data-route="repositories">
           <span class="sidebar-icon"><i data-lucide="folder-git-2"></i></span> Repositories
         </a>
         <a class="sidebar-link" href="#findings" data-route="findings">
-          <span class="sidebar-icon"><i data-lucide="shield-alert"></i></span> Findings
-
+          <span class="sidebar-icon"><i data-lucide="shield-alert"></i></span> Findings <span class="finding-nav-count hidden" id="sidebar-findings-count"></span>
         </a>
         <a class="sidebar-link" href="#attack-graph" data-route="attack-graph">
           <span class="sidebar-icon"><i data-lucide="network"></i></span> Attack Graph
@@ -62,7 +61,6 @@
           <span class="sidebar-icon"><i data-lucide="wrench"></i></span> Remediation
         </a>
 
-        <div class="nav-section-title">Governance</div>
         <a class="sidebar-link" href="#policies" data-route="policies">
           <span class="sidebar-icon"><i data-lucide="file-check-2"></i></span> Rules
         </a>
@@ -75,6 +73,7 @@
         <a class="sidebar-link" href="#settings" data-route="settings">
           <span class="sidebar-icon"><i data-lucide="settings"></i></span> Settings
         </a>
+        <div class="sidebar-engine">Engine <strong>{{ rule_count }} rules · {{ chain_count }} chains</strong>Static analysis only</div>
       </div>
     </aside>
 
@@ -96,6 +95,7 @@
           <button class="btn btn-icon theme-toggle-btn neo" aria-label="Toggle Theme" title="Toggle Theme">
             <span class="theme-icon-container"><i data-lucide="sun" data-size="18"></i></span>
           </button>
+          <span class="topbar-time" id="last-scan-time">No stored scans</span>
           <a class="btn btn-primary topbar-scan" href="#scanner"><i data-lucide="plus" data-size="16"></i> New Scan</a>
         </div>
       </header>
@@ -108,45 +108,50 @@
         <!-- ================================================================= -->
         <section id="screen-overview" class="app-screen">
           <div class="page-header">
-            <div><h2 class="page-title">Command Overview</h2><p class="page-desc">Risk and findings across stored workflow scans.</p></div>
-            <a class="btn btn-primary" href="#scanner"><i data-lucide="play" data-size="16"></i> Run Scan</a>
+            <div><h2 class="page-title">Overview</h2><p class="page-desc">Security posture across stored workflow scans.</p></div>
           </div>
           <p id="overview-status" class="page-status hidden" role="status"></p>
-          <div class="posture-grid">
-            <article class="solid score-panel">
-              <div class="panel-heading"><h3>Average risk score</h3><i data-lucide="shield-check" data-size="20"></i></div>
-              <div class="risk-gauge">
-                <svg viewBox="0 0 160 92" aria-hidden="true">
-                  <path class="gauge-track" d="M14 80a66 66 0 0 1 132 0" pathLength="100"/>
-                  <path class="gauge-value hidden" d="M14 80a66 66 0 0 1 132 0" pathLength="100"/>
+          <div class="overview-grid">
+            <article class="solid overview-score-card">
+              <div class="overview-gauge">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="gauge-track" cx="50" cy="50" r="42" pathLength="100"/>
+                  <circle class="gauge-value hidden" cx="50" cy="50" r="42" pathLength="100" transform="rotate(-90 50 50)"/>
                 </svg>
                 <div class="gauge-reading"><strong id="overview-score">—</strong><span>/ 100</span></div>
               </div>
-              <p class="score-note">Lower is safer</p>
+              <div><h3>Average risk score</h3><p class="score-note">Lower is safer</p><p class="overview-score-summary field-help" id="overview-summary"></p></div>
             </article>
-            <div class="stat-grid" id="overview-metrics"></div>
-          </div>
-          <div class="chart-grid">
-            <article class="solid chart-panel">
-              <div class="panel-heading"><div><h3>Risk trend</h3><p>Recent scans, oldest to newest</p></div><i data-lucide="trending-up" data-size="20"></i></div>
+            <div class="overview-metrics" id="overview-metrics"></div>
+            <article class="solid chart-panel overview-trend-panel">
+              <div class="panel-heading"><h3>Risk trend</h3><p>Score per scan · lower is safer</p></div>
               <div class="chart-frame"><canvas id="overview-trend" aria-label="Risk score per recent scan" role="img"></canvas></div>
               <p class="chart-empty hidden" id="overview-trend-empty">Run a scan to populate the risk trend.</p>
             </article>
-            <article class="solid chart-panel">
-              <div class="panel-heading"><div><h3>Findings by severity</h3><p>Counts across stored scans</p></div></div>
-              <div class="severity-chart-layout">
-                <div class="chart-frame donut-frame"><canvas id="overview-donut" aria-label="Findings by severity" role="img"></canvas></div>
-                <ul id="overview-severities" class="severity-key"></ul>
+            <article class="glass overview-donut-panel">
+              <div class="solid">
+                <div class="panel-heading"><h3>Findings by severity</h3></div>
+                <div class="severity-chart-layout">
+                  <div class="donut-wrapper">
+                    <div class="chart-frame donut-frame"><canvas id="overview-donut" aria-label="Findings by severity" role="img"></canvas></div>
+                    <div class="donut-total"><strong id="overview-findings-total">—</strong><span>findings</span></div>
+                  </div>
+                  <ul id="overview-severities" class="severity-key"></ul>
+                </div>
+              </div>
+            </article>
+            <article class="solid table-panel overview-categories">
+              <div class="panel-heading"><h3>Findings by category</h3></div>
+              <div id="overview-categories" class="category-list"></div>
+            </article>
+            <article class="solid table-panel overview-recent">
+              <div class="panel-heading"><h3>Recent scans</h3><a class="btn btn-outline btn-sm" href="#repositories">Repositories</a></div>
+              <div class="table-responsive">
+                <table class="glass-table"><thead><tr><th scope="col">Repository</th><th scope="col">Risk score</th><th scope="col">Findings</th><th scope="col">Scanned</th><th scope="col">Action</th></tr></thead>
+                <tbody id="overview-audits"><tr><td colspan="5">Loading scans…</td></tr></tbody></table>
               </div>
             </article>
           </div>
-          <article class="solid table-panel">
-            <div class="panel-heading"><div><h3>Recent pipeline audits</h3><p>Open a scan to inspect its findings</p></div><a class="btn btn-outline" href="#repositories">Repositories</a></div>
-            <div class="table-responsive">
-              <table class="glass-table"><thead><tr><th scope="col">Repository / source</th><th scope="col">Risk score</th><th scope="col">Findings</th><th scope="col">Chains</th><th scope="col">Scanned at</th><th scope="col">Action</th></tr></thead>
-              <tbody id="overview-audits"><tr><td colspan="6">Loading scans…</td></tr></tbody></table>
-            </div>
-          </article>
         </section>
 
         <!-- ================================================================= -->

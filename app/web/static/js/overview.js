@@ -5,6 +5,26 @@ import { clearCharts, createChart, palette, recentHistory, severityCounts } from
 let stats;
 let fetchVersion = 0;
 
+function progress(value, max, label) {
+  const bar = node('progress', '', 'metric-bar');
+  bar.max = Math.max(max, 1);
+  bar.value = value;
+  bar.setAttribute('aria-label', label);
+  return bar;
+}
+
+function renderCategories(counts) {
+  const categories = Object.entries(counts || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6);
+  const maximum = categories[0]?.[1] || 0;
+  const output = document.getElementById('overview-categories');
+  output.replaceChildren(...categories.map(([name, count]) => {
+    const row = node('div', '', 'category-row');
+    row.append(node('span', name), progress(count, maximum, name), node('strong', count));
+    return row;
+  }));
+  if (!categories.length) output.append(node('p', 'No category data yet.', 'field-help'));
+}
+
 function renderCharts() {
   clearCharts();
   const colors = palette();
@@ -18,7 +38,7 @@ function renderAudits(scans) {
   tbody.replaceChildren();
   if (!scans.length) {
     const cell = node('td', 'No scans yet. Run a scan to start your audit history.');
-    cell.colSpan = 6;
+    cell.colSpan = 5;
     const row = node('tr');
     row.append(cell);
     tbody.append(row);
@@ -30,10 +50,9 @@ function renderAudits(scans) {
       node('td', scan.repo_name || scan.source_type || '—', 'font-semibold'),
       node('td', displayScore(scan.repo_score) + ' / 100', 'mono'),
       node('td', scan.finding_count, 'mono'),
-      node('td', scan.chain_count, 'mono'),
       node('td', scan.scanned_at || '—'),
     );
-    const action = node('a', 'View Audit →', 'btn btn-outline btn-sm');
+    const action = node('a', 'View audit', 'btn btn-outline btn-sm');
     action.href = '#findings?scan_id=' + encodeURIComponent(scan.id);
     const cell = node('td');
     cell.append(action);
@@ -61,10 +80,18 @@ async function init() {
   arc.setAttribute('stroke-dasharray', (score ?? 0) + ' 100');
 
   const values = severityCounts(stats);
-  document.getElementById('overview-metrics').replaceChildren(
-    metric('Total findings', stats.total_findings, 'Across stored scans'),
-    ...severities.map((label, index) => metric(label, values[index], 'Findings', label)),
-  );
+  const total = stats.total_findings;
+  document.getElementById('overview-metrics').replaceChildren(...severities.slice(0, 4).map((label, index) => {
+    const count = values[index];
+    const description = total ? Math.round(100 * count / total) + '% of findings' : 'No findings';
+    const tile = metric(label, count, description, label);
+    tile.classList.add('neo');
+    tile.insertBefore(progress(count, total, label + ' share of findings'), tile.lastChild);
+    return tile;
+  }));
+  document.getElementById('overview-findings-total').textContent = total;
+  document.getElementById('overview-summary').textContent = total + ' findings · ' + stats.total_scans + ' scans';
+  renderCategories(stats.category_counts);
 
   const legend = document.getElementById('overview-severities');
   legend.replaceChildren(...severities.map((label, index) => {

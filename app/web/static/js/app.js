@@ -1,3 +1,4 @@
+import { api } from './api.js';
 import { hydrateIcons } from './icons.js';
 import { router } from './router.js';
 import './theme.js';
@@ -15,13 +16,36 @@ const screens = {
   settings: [() => import('./settings.js'), 'SettingsModule'],
 };
 
+let chromeLoaded = false;
+
+async function refreshChrome() {
+  chromeLoaded = true;
+  const result = await api.getStats();
+  if (!result.ok) {
+    chromeLoaded = false;
+    return;
+  }
+  const { recent_scans: scans, total_findings: total } = result.data;
+  const stamp = scans?.[0]?.scanned_at;
+  const status = document.getElementById('last-scan-time');
+  status.textContent = stamp ? 'Last scan · ' + stamp.slice(11, 16) + ' UTC' : 'No stored scans';
+  if (stamp) status.title = stamp + ' UTC';
+  const count = document.getElementById('sidebar-findings-count');
+  count.textContent = total;
+  count.classList.toggle('hidden', !total);
+}
+
+window.addEventListener('scanSaved', refreshChrome);
+
 // Let each screen initialize independently so a broken control cannot disable navigation.
 for (const [route, [load, moduleName]] of Object.entries(screens)) {
   router.register(route, async (params) => {
     try {
       await load();
       if (router.currentRoute === route && router.currentParams === params) {
-        await window[moduleName].init(params);
+        const render = window[moduleName].init(params);
+        if (!chromeLoaded) refreshChrome();
+        await render;
       }
     } catch (error) {
       console.error('Unable to load screen ' + route, error);

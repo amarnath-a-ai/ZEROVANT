@@ -23,8 +23,8 @@
 
 .btn-primary, .filter-tab.active {
   border-color: transparent;
-  background-color: var(--accent-primary);
-  color: var(--accent-contrast);
+  background-color: var(--button-fill);
+  color: var(--button-ink);
 }
 
 .btn-primary:hover { box-shadow: 0 3px 18px var(--accent-border); }

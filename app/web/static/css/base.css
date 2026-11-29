@@ -20,11 +20,7 @@ body::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 78% 9%, var(--aurora-accent), transparent 48%),
-    radial-gradient(ellipse at 10% 22%, var(--aurora-cool), transparent 53%),
-    radial-gradient(ellipse at 75% 96%, var(--aurora-cool), transparent 58%),
-    radial-gradient(ellipse at 46% 53%, var(--aurora-silver), transparent 59%);
+  background: var(--aurora);
 }
 
 body { isolation: isolate; }

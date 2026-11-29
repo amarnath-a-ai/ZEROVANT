@@ -53,8 +53,11 @@ export class ApiClient {
     return this.request('/health');
   }
 
-  async getStats() {
-    return this.request('/stats');
+  getStats() {
+    if (!this.pendingStats) {
+      this.pendingStats = this.request('/stats').finally(() => { this.pendingStats = null; });
+    }
+    return this.pendingStats;
   }
 
   async getRules(category = '', tier = '') {

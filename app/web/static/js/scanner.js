@@ -51,6 +51,7 @@ form.addEventListener('submit', async (event) => {
     return;
   }
   setStatus(status, 'Scan complete.');
+  window.dispatchEvent(new Event('scanSaved'));
   if (window.router.currentRoute === 'scanner') {
     window.router.navigate('findings?scan_id=' + encodeURIComponent(result.data.scan_id));
   }

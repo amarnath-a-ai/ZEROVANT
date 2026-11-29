@@ -86,6 +86,7 @@ def test_static_assets_served_with_correct_content_types(client):
         "/static/css/glass.css",
         "/static/css/components.css",
         "/static/css/pages.css",
+        "/static/css/dashboard.css",
         "/static/css/landing.css",
         "/static/js/landing.js",
         "/static/css/details.css",
