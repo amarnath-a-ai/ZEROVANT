@@ -11,10 +11,13 @@ graceful_timeout = 30
 accesslog = None
 errorlog = "-"
 control_socket_disable = True
-forwarded_allow_ips = ",".join(
-    str(ip_address(peer.strip()))
-    for peer in os.environ.get("ZEROVANT_TRUSTED_PROXY_IPS", "").split(",") if peer.strip()
-)
+try:
+    forwarded_allow_ips = ",".join(
+        str(ip_address(peer.strip()))
+        for peer in os.environ.get("ZEROVANT_TRUSTED_PROXY_IPS", "").split(",") if peer.strip()
+    )
+except ValueError:
+    raise RuntimeError("ZEROVANT_TRUSTED_PROXY_IPS must contain only IP addresses.") from None
 secure_scheme_headers = {"X-FORWARDED-PROTO": "https"}
 limit_request_line = 4094
 limit_request_fields = 64

@@ -170,3 +170,29 @@ def test_wsgi_requires_explicit_mode(tmp_path, monkeypatch):
     application = runpy.run_path("deploy/wsgi.py")["application"]
     assert not application.debug
     assert application.test_client().get("/ready").status_code == 200
+
+
+def test_hosted_wsgi_rejects_postgres_before_creating_sqlite(tmp_path, monkeypatch):
+    data_dir = tmp_path / "hosted-state"
+    database_url = "postgresql://test-user:synthetic-secret@localhost/test-db"
+    monkeypatch.setenv("ZEROVANT_MODE", "hosted")
+    monkeypatch.setenv("ZEROVANT_PUBLIC_ORIGIN", ORIGIN)
+    monkeypatch.setenv("ZEROVANT_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("ZEROVANT_DATABASE_URL", database_url)
+    with pytest.raises(RuntimeError, match="Hosted web mode does not yet support ZEROVANT_DATABASE_URL") as error:
+        runpy.run_path("deploy/wsgi.py")
+    assert "synthetic-secret" not in str(error.value)
+    assert not data_dir.exists()
+
+
+def test_gunicorn_rejects_invalid_forwarded_peer_without_echoing_it(monkeypatch):
+    monkeypatch.setenv("ZEROVANT_TRUSTED_PROXY_IPS", "127.0.0.1, ::1")
+    config = runpy.run_path("deploy/gunicorn.conf.py")
+    assert config["forwarded_allow_ips"] == "127.0.0.1,::1"
+
+    invalid_peer = "synthetic-invalid-peer"
+    monkeypatch.setenv("ZEROVANT_TRUSTED_PROXY_IPS", invalid_peer)
+    with pytest.raises(RuntimeError, match="ZEROVANT_TRUSTED_PROXY_IPS") as error:
+        runpy.run_path("deploy/gunicorn.conf.py")
+    assert invalid_peer not in str(error.value)
+    assert error.value.__suppress_context__

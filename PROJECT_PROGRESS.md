@@ -17,7 +17,7 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | --- | --- | --- |
 | 0. Permanent instructions | Complete | [AGENTS.md](AGENTS.md) records the roadmap, preservation requirements and zero-expenditure limits. |
 | 1. Existing project audit | Verified and refreshed | [Current architecture](docs/CURRENT_ARCHITECTURE.md), [readiness](docs/PRODUCTION_READINESS.md) and [test report](docs/TEST_REPORT.md). The refresh fixed successful-looking results from empty or invalid scan sources. |
-| 2. Zero-cost architecture | Verified locally | [Architecture and recovery](docs/ZERO_COST_ARCHITECTURE.md). Gunicorn, TLS readiness, a non-root image, SQLite volume persistence, quota rollback and backup/restore were exercised. |
+| 2. Zero-cost architecture | Refreshed and verified locally | [Architecture and recovery](docs/ZERO_COST_ARCHITECTURE.md) compares provider limits and specifies guest and authenticated paths, monitoring, remediation and deployment boundaries. Gunicorn, TLS readiness, SQLite volume persistence and the existing PostgreSQL scan adapter were exercised. Hosted startup rejects a database URL it cannot use. |
 | 3. PostgreSQL and private user records | Scan persistence verified locally | [Migration and isolation](docs/POSTGRESQL_MIGRATION.md) covers workspace-scoped scan records, enforced RLS, atomic SQLite import and the standard scanner writing directly to PostgreSQL behind verified membership. Hosted Flask and worker integration and the control-plane domain model remain pending. |
 | 4–10. Local implementation and security work | Pending | Follow each roadmap phase after Phase 3. Reuse the features already delivered below. |
 | 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
@@ -63,6 +63,12 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - The example workflow is deliberately outside `.github/workflows`. No live webhook or scheduled runner is activated.
 
 ## Roadmap Phase 2 verification
+
+- Refresh after the Phase 1 audit at `9bed0e8`. The Windows baseline reported `360 passed, 1 skipped in 52.16s`. The updated suite reported `362 passed, 1 skipped in 51.27s`, including all 14 Chromium tests. The PostgreSQL module was skipped on Windows without configured disposable connections. A dedicated PostgreSQL 17.12 run reported `7 passed in 1.41s`.
+- Ruff reported `All checks passed!`. The workflow self-audit returned `0.0/100`. Compose validation passed. A Podman rebuild ran as UID 10001 and retained a real scan across restart. Gunicorn rejected the spoofed scheme with HTTP 400 and served readiness over locally verified TLS with HTTP 200.
+- Render Free with Supabase Free is the first bounded pilot candidate. Neon is a database alternative. PythonAnywhere needs outbound and auth verification, and Hugging Face Docker Spaces currently require a paid plan. No providers were provisioned. Public activation, OAuth consent, App registration and ingress validation are deferred to the roadmap gates.
+
+### Earlier local staging verification
 
 - `python -m pytest -q --tb=short` reported `352 passed in 56.16s`. Ruff passed, the workflow self-audit remained `0.0/100`, and `docker compose config --quiet` validated the Compose configuration.
 - Podman built the Dockerfile and ran the image as UID 10001. A fresh process on the same local volume reported `Retained 1 scan across container restart` after readiness and a scan.

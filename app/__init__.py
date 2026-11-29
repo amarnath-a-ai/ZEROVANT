@@ -46,6 +46,11 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
     app.register_blueprint(api_bp, url_prefix="/api")
     mode = app.config["ZEROVANT_MODE"]
     if mode == "hosted":
+        if os.environ.get("ZEROVANT_DATABASE_URL"):
+            raise RuntimeError(
+                "Hosted web mode does not yet support ZEROVANT_DATABASE_URL. "
+                "Use a private persistent SQLite directory for local staging."
+            )
         from app.web.hosted import register_hosted
 
         register_hosted(app)
