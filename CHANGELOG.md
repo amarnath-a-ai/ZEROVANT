@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Phase 11
+
+- Added a reproducible, anonymous public workflow study and offline SQLite replay. The measured run scored 54 repositories and 843 workflows from 60 attempted listings.
+- Added a 40-finding, non-independent source review with per-rule sample sizes, verdicts and inspected line ranges.
+- Added optional OSV advisory metadata for action findings in CLI JSON. Advisory lookups are off by default and do not affect scoring.
+
 ### Phase 10
 
 - Read the GitHub PAT from server configuration. Require HMAC verification for all webhook events and deduplicate signed scan bodies in SQLite.

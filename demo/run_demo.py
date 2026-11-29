@@ -1,5 +1,6 @@
 """Run a static scan/comparison over the project's synthetic chain corpus."""
 
+import json
 from pathlib import Path
 from shutil import copyfile
 from tempfile import mkdtemp
@@ -50,6 +51,11 @@ def main() -> None:
     for record in repository.get_history(before["repo_id"]):
         print(f"  {record['ref']}: {record['finding_count']} findings, risk {record['repo_score']:.2f}/100")
     print(f"Demo database: {db_path}")
+    published_study = ROOT / "study" / "results" / "method.json"
+    if published_study.is_file():
+        method = json.loads(published_study.read_text(encoding="utf-8"))
+        print(f"Published public study: {method['repositories_scanned']} repositories, "
+              f"{method['workflows_scanned']} workflows")
 
     if len({chain["chain_type"] for chain in before["chains"]}) != 10 or after["findings"] or after["chains"]:
         raise SystemExit("Demo regression: expected all 10 chain types and a clean fixed scan")

@@ -16,12 +16,12 @@ Ingest (GitHub API / local loader) -> YAML parser (line numbers preserved) -> wo
 Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/vanilla JS, Chart.js, Cytoscape.js. Optional Anthropic API with a template fallback. No new frameworks unless genuinely necessary.
 
 ## Current state (update this section at the end of each phase)
-- Phases 0–9 approved and committed. Phase 9 benchmark corrections and Phase 10 hardening are implemented. Phase 10 verification measured 280 passing tests, 89% statement coverage and a clean Ruff check.
+- Phases 0–10 approved and committed. Phase 11 implemented the public workflow study and opt-in advisory enrichment. Final verification passed 303 tests and Ruff.
 - Rules: 30 (10 core + 20 extension). Chains: 10 (5 core + 5 extra), all data-driven.
 - UI: "Obsidian Liquid Glass" dashboard (adaptive light/dark, glass plus solid content panels). Keep it as is unless a phase says otherwise.
-- GitHub integration was reviewed in Phase 10. The PAT is server-configured. Webhooks require raw-body HMAC and use durable replay protection.
+- GitHub integration was reviewed in Phase 10. The PAT is server-configured. Webhooks require raw-body HMAC, an explicit repository allowlist and durable replay protection.
 - Benchmark: Zizmor v1.32.0 ran; Poutine was skipped (no Windows binary), with documented commands. Never invent Poutine numbers.
-- Phase 10 includes the security review, guides, CI self-audit and a reproducible ten-chain demo. Phase 11 (large-scale study and advisory enrichment) remains open.
+- The Phase 11 study scored 54 public repositories and 843 workflows. Its results and non-independent 40-finding source review are in `study/results/`. Advisory enrichment stays off by default and outside scoring.
 
 ## Stable data contracts
 - Workflow: name, file_path, triggers, permissions, env, jobs, line. Job: id, runs_on, permissions, environment, needs, steps, line. Step: name, uses, run, with, env, line.

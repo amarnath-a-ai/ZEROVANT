@@ -57,6 +57,7 @@ class Finding:
     tags: list[str] = field(default_factory=list)
     base_score: float = 0.0
     fingerprint: str = ""
+    advisories: dict[str, Any] | None = None
 
     def __post_init__(self):
         if self.evidence:
@@ -78,6 +79,8 @@ class Finding:
     def to_dict(self) -> dict[str, Any]:
         """Convert finding to standard JSON-serializable dictionary."""
         d = asdict(self)
+        if self.advisories is None:
+            del d["advisories"]
         d["severity"] = self.severity.value if isinstance(self.severity, Severity) else str(self.severity)
         return d
 

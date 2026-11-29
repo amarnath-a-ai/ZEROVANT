@@ -51,7 +51,7 @@ The dashboard is a local, single-operator application. Keep it on loopback or be
 - [All 30 rules](docs/rules.md) and [all 10 chains](docs/attack_chains.md)
 - [Scoring](docs/scoring.md) and [API](docs/api.md)
 - [Testing](docs/testing.md) and [security review](docs/security_review.md)
-- [Benchmark](benchmark/results/benchmark_report.md) and [limitations](docs/limitations.md)
+- [Benchmark](benchmark/results/benchmark_report.md), [public workflow study and advisory enrichment](docs/study.md), and [limitations](docs/limitations.md)
 - [Academic context](docs/academic.md), [viva preparation](docs/viva_prep.md), and [demo walkthrough](demo/README.md)
 
 See the [changelog](CHANGELOG.md) for release history.

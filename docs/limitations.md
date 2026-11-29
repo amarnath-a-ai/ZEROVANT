@@ -17,6 +17,12 @@ The ground truth is author-labelled and partly tool-assisted. All 190 added anno
 
 The author-written ground truth and small corpus (80 synthetic and 10 public workflow files) limit generalization. Corrections were retrospective and independently reading each label is still advised. Offline Zizmor runs disable network-dependent checks, approximate rule mappings affect comparability, and unmatched diagnostics may reflect scope beyond the labels. The shared-rule recall view and the all-rule view answer different questions. Chain results compare output capability. Poutine was not run. See [the measured results and annotation list](../benchmark/results/benchmark_report.md).
 
+## Public workflow study and advisory coverage
+
+The public study samples popular repositories. The published run used the anonymous GitHub budget and attempted 60 of 120 selected listings. It excluded files with credential-like signals. The 40-finding source review was AI-assisted and non-independent, and most rule samples are small. Its false-positive share describes the classified sample only. The study does not estimate recall.
+
+OSV results depend on the provider's indexed packages and version or commit mappings. An empty successful lookup gives no assurance about unknown advisories, dynamic references, or unindexed releases. [Study methods and results](study.md)
+
 ## Deployment
 
 The dashboard is intended for a trusted operator. It has no multi-tenant authorization layer and can display private repository metadata when configured with a PAT. Webhook processing is synchronous and rejects replays once a body has been claimed, including redelivery after a failed scan. Configure a reverse proxy or egress policy if deploying beyond loopback. See [the security review](security_review.md).

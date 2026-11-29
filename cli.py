@@ -41,6 +41,11 @@ def parse_args(args=None):
         help="Output format (default: table)",
     )
     scan_parser.add_argument(
+        "--advisories",
+        choices=["offline", "online"],
+        help="Attach advisory metadata to JSON findings. Online mode sends action references to OSV.",
+    )
+    scan_parser.add_argument(
         "--chains",
         action="store_true",
         default=False,
@@ -137,6 +142,10 @@ def format_table(findings: list[Finding], chains: list[Chain] | None = None) -> 
 
 def run_scan(args) -> int:
     """Execute static security scan according to parsed CLI arguments."""
+    advisory_mode = getattr(args, "advisories", None)
+    if advisory_mode and args.format != "json":
+        print("[-] --advisories requires --format json.", file=sys.stderr)
+        return 2
     target_path = args.path or args.target
     findings: list[Finding] = []
     workflows: list[Workflow] = []
@@ -191,6 +200,14 @@ def run_scan(args) -> int:
     # Compute deterministic risk scores (Phase 4)
     scoring_result = compute_scores(findings, all_chains, workflows)
 
+    action_advisories = None
+    if advisory_mode:
+        from app.advisories import OsvAdvisoryProvider, enrich_findings
+
+        action_advisories = enrich_findings(
+            findings, workflows, OsvAdvisoryProvider(online=advisory_mode == "online"),
+        )
+
     # Generate explanations if requested (Phase 5)
     scan_explanation = None
     if getattr(args, "explain", False):
@@ -214,6 +231,8 @@ def run_scan(args) -> int:
             }
             if scan_explanation:
                 payload["explanations"] = scan_explanation.to_dict()
+            if action_advisories is not None:
+                payload["action_advisories"] = action_advisories
             print(json.dumps(payload, indent=2))
         else:
             # Flat list of findings (base_score already set by compute_scores)
@@ -224,7 +243,10 @@ def run_scan(args) -> int:
                 if scan_explanation and f.id in scan_explanation.findings:
                     fd["explanation"] = scan_explanation.findings[f.id].to_dict()
                 out_list.append(fd)
-            print(json.dumps(out_list, indent=2))
+            output = out_list if action_advisories is None else {
+                "findings": out_list, "action_advisories": action_advisories,
+            }
+            print(json.dumps(output, indent=2))
     elif args.format == "table":
         print(format_table(findings, chains=all_chains))
         # Show repo risk score summary
