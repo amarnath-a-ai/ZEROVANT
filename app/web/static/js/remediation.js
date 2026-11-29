@@ -6,6 +6,10 @@ const content = document.getElementById('remediation-content');
 const copy = document.getElementById('btn-copy-fix');
 const copyDiff = document.getElementById('btn-copy-diff');
 let suggestedFix = '';
+const queue = document.getElementById('remediation-queue');
+const fixView = document.getElementById('remediation-fix-view');
+const fixTab = document.getElementById('remediation-fix-tab');
+const whyTab = document.getElementById('remediation-why-tab');
 let findings = [];
 let currentDiff = '';
 let fetchVersion = 0;
@@ -18,8 +22,6 @@ function splitPatch(patch) {
   for (const line of patch.split(/\r?\n/)) {
     if (line.startsWith('@@')) {
       inHunk = true;
-      before.push(line);
-      after.push(line);
       continue;
     }
     if (!inHunk) continue;
@@ -36,6 +38,12 @@ function render() {
   const item = findings[select.selectedIndex];
   if (!item) return;
   const explanation = item.explanation || {};
+  for (const [index, choice] of [...queue.children].entries()) {
+    choice.setAttribute('aria-pressed', String(index === select.selectedIndex));
+  }
+  const source = document.getElementById('remediation-source');
+  source.textContent = explanation.source ? 'source: ' + explanation.source : '';
+  source.classList.toggle('hidden', !source.textContent);
   currentDiff = explanation.fix_diff || '';
   const raw = document.getElementById('remediation-raw');
   raw.open = false;
@@ -60,13 +68,24 @@ function render() {
   ].filter(([, text]) => text);
   document.getElementById('remediation-explanation').replaceChildren(...notes.map(([title, text]) => {
     const block = node('section', '', 'explanation-block');
+    block.dataset.context = title === 'Why it matters' ? 'why' : 'other';
     block.append(node('h4', title), node('p', text));
     return block;
   }));
   content.classList.remove('hidden');
 }
 
-select.addEventListener('change', render);
+function showTab(fix) {
+  fixTab.setAttribute('aria-pressed', String(fix));
+  whyTab.setAttribute('aria-pressed', String(!fix));
+  fixTab.classList.toggle('active', fix);
+  whyTab.classList.toggle('active', !fix);
+  fixView.classList.toggle('hidden', !fix);
+  document.getElementById('remediation-explanation').classList.toggle('preview', fix && Boolean(currentDiff));
+}
+fixTab.addEventListener('click', () => showTab(true));
+whyTab.addEventListener('click', () => showTab(false));
+select.addEventListener('change', () => { render(); showTab(true); });
 copy.addEventListener('click', () => copyText(suggestedFix, 'Suggested fix copied.'));
 copyDiff.addEventListener('click', async () => {
   if (!(await copyText(currentDiff, 'Diff copied.'))) {
@@ -80,6 +99,8 @@ async function init(params) {
   const link = document.getElementById('remediation-findings-link');
   link.href = '#findings';
   select.replaceChildren();
+  queue.replaceChildren();
+  document.getElementById('remediation-queue-count').textContent = '';
   select.disabled = true;
   content.classList.add('hidden');
   setStatus(status, 'Loading findings…');
@@ -89,10 +110,15 @@ async function init(params) {
     setStatus(status, result.message);
     return;
   }
-  findings = result.data.findings || [];
+  const all = result.data.findings || [];
+  const findingId = params?.get('finding_id');
+  const ruleId = params?.get('rule_id');
+  const patches = all.filter((item) => item.explanation?.fix_diff?.trim());
+  findings = all.filter((item) => item.explanation?.fix_diff?.trim() || item.id === findingId || item.rule_id === ruleId);
+  document.getElementById('remediation-queue-count').textContent = patches.length + ' of ' + all.length;
   link.href = '#findings?scan_id=' + encodeURIComponent(result.data.id);
   if (!findings.length) {
-    setStatus(status, 'This scan has no findings that need remediation.');
+    setStatus(status, all.length ? 'Inspect a finding for remediation guidance from the Findings page.' : 'This scan has no findings that need remediation.');
     return;
   }
   select.replaceChildren(...findings.map((item) => {
@@ -100,13 +126,26 @@ async function init(params) {
     option.value = item.id;
     return option;
   }));
-  const findingId = params?.get('finding_id');
+  queue.replaceChildren(...findings.map((item, position) => {
+    const choice = node('button', '', 'remediation-choice');
+    choice.type = 'button';
+    const description = node('span');
+    description.append(node('strong', item.rule_id), node('small', item.explanation?.fix_diff?.trim() ? 'Fix available' : 'Guidance'));
+    choice.append(description, badge(item.severity));
+    choice.addEventListener('click', () => {
+      select.selectedIndex = position;
+      render();
+      showTab(true);
+    });
+    return choice;
+  }));
   const index = findings.findIndex((item) =>
     findingId ? item.id === findingId : item.rule_id === params?.get('rule_id'));
   select.selectedIndex = Math.max(0, index);
   select.disabled = false;
   setStatus(status);
   render();
+  showTab(true);
 }
 
 window.RemediationModule = { init };

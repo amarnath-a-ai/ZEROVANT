@@ -139,3 +139,98 @@
   .overview-trend-panel, .overview-donut-panel, .overview-categories, .overview-recent { grid-column: span 12; }
   .overview-metrics .metric-tile { grid-column: span 6; min-height: 112px; }
 }
+
+
+/* Findings and remediation */
+.findings-filter-header { gap: 8px; margin-bottom: 14px; }
+.findings-search-wrap { width: auto; flex: 1 1 auto; align-items: center; justify-content: flex-end; }
+.findings-search-wrap .select-field, .findings-search-wrap .input-field {
+  width: auto;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.findings-search-wrap { gap: 6px; }
+#findings-category { width: 127px; }
+#findings-tier { width: 80px; }
+#findings-sort { width: 108px; }
+.findings-search-wrap .input-field { width: 145px; }
+.filter-tabs-bar .filter-tab:not(.active) {
+  color: var(--text-secondary);
+  background: linear-gradient(150deg, var(--glass-a), var(--glass-b));
+  box-shadow: inset 0 1px 0 var(--hl);
+}
+.filter-tabs-bar .filter-tab { min-height: 32px; padding-inline: 8px; font-size: 12px; }
+.filter-tabs-bar .filter-tab.active { background: var(--accent-tint); color: var(--accent-primary); border-color: var(--accent-border); }
+.filter-tabs-bar [data-severity]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
+.filter-tabs-bar [data-severity="critical"]::before { background: var(--critical); }
+.filter-tabs-bar [data-severity="high"]::before { background: var(--high); }
+.filter-tabs-bar [data-severity="medium"]::before { background: var(--medium); }
+.filter-tabs-bar [data-severity="low"]::before { background: var(--low); }
+.filter-tabs-bar [data-severity="info"]::before { background: var(--severity-info); }
+.findings-panel { padding: 0; overflow: hidden; }
+.findings-results { max-height: min(59vh, 560px); overflow: auto; }
+.findings-results th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+#screen-findings .glass-table th, #screen-findings .glass-table td { padding: 9px 14px; }
+.findings-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.findings-summary-tile { min-width: 0; padding: 10px 14px; }
+.findings-summary-tile strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.findings-summary-tile:first-child strong { font-size: 24px; }
+.findings-summary-tile span { display: block; }
+.finding-detail { padding: 8px; gap: 20px; }
+.finding-notes h4 { font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; }
+.finding-patch { background: var(--code); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.finding-patch .panel-heading { padding: 7px 10px; margin: 0; align-items: center; border-bottom: 1px solid var(--line); }
+.finding-patch pre { background: var(--code); max-height: 200px; overflow: auto; }
+
+.remediation-layout { display: grid; grid-template-columns: minmax(14rem, 320px) minmax(0, 1fr); gap: 14px; }
+.remediation-queue, .remediation-panel { min-height: min(74vh, 670px); }
+.remediation-queue .panel-heading { gap: 10px; align-items: center; }
+.remediation-queue h3 { font-size: 14.5px; }
+.remediation-queue .panel-heading p { white-space: nowrap; margin: 0; }
+#remediation-queue { display: grid; gap: 8px; max-height: 66vh; overflow: auto; padding: 2px; }
+.remediation-choice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 5px;
+  padding: 10px 11px;
+  background: var(--surface-inset);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.remediation-choice[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent-border); }
+.remediation-choice strong { display: block; overflow-wrap: anywhere; font: 650 12px var(--font-mono); }
+.remediation-choice small { display: block; color: var(--text-muted); font-size: 10.5px; }
+.remediation-mobile-choice { display: none; }
+.remediation-heading { margin-block: 0 10px; }
+.remediation-heading h3 { margin: 0; font-size: 15px; }
+.remediation-tabs { display: flex; gap: 5px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.remediation-tabs .filter-tab { padding: 6px 13px; border-radius: 0; border: 0; background: transparent; color: var(--text-muted); }
+.remediation-tabs .filter-tab.active { box-shadow: inset 0 -2px var(--accent); color: var(--accent-primary); }
+.remediation-layout .diff-block { padding: 0; border-radius: 14px; background: var(--code); box-shadow: none; }
+.remediation-layout .diff-block pre { min-height: 140px; white-space: pre-wrap; word-break: break-word; }
+.remediation-layout .diff-before { border-color: color-mix(in srgb, var(--critical), transparent 60%); }
+.remediation-layout .diff-after { border-color: color-mix(in srgb, var(--low), transparent 60%); }
+.remediation-layout .diff-before h4 { background: var(--dm-bg); color: var(--dm-t); }
+.remediation-layout .diff-after h4 { background: var(--dp-bg); color: var(--dp-t); }
+.remediation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.remediation-note { margin: 14px 0; padding: 10px 13px; border-radius: 10px; border-left: 3px solid var(--medium); background: var(--surface-inset); font-size: 12px; }
+.remediation-panel .explanation-grid { grid-template-columns: 1fr; gap: 8px; margin-top: 14px; }
+.remediation-panel .explanation-block { border: 0; border-radius: 12px; padding: 10px 13px; background: var(--surface-inset); }
+.remediation-panel .explanation-grid.preview .explanation-block:not([data-context="why"]) { display: none; }
+.remediation-panel .explanation-block h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-primary); }
+
+@media (max-width: 770px) {
+  .remediation-layout { grid-template-columns: 1fr; }
+  .remediation-queue, .remediation-panel { min-height: 0; }
+  .remediation-mobile-choice { display: block; }
+  #remediation-queue { display: none; }
+  .findings-search-wrap { justify-content: flex-start; }
+}
+@media (max-width: 500px) {
+  .findings-summary { grid-template-columns: 1fr; }
+  .remediation-layout .diff-grid { grid-template-columns: 1fr; }
+}
