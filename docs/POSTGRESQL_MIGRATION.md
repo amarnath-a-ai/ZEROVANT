@@ -1,6 +1,6 @@
 # PostgreSQL migration foundation
 
-Roadmap Phase 3 starts with a locally verified PostgreSQL schema and import path. The Flask and CLI runtime still use SQLite. This checkpoint leaves cloud accounts and credentials untouched.
+Roadmap Phase 3 has a locally verified PostgreSQL schema, SQLite import, and programmatic scan repository. Flask and the CLI still default to SQLite. This checkpoint leaves cloud accounts and credentials untouched.
 
 ## Tables and access boundary
 
@@ -29,6 +29,12 @@ python -m app.storage.postgres_import .\instance\auditor.db --user-id $userId --
 
 The importer opens the source read-only, streams batches and writes the entire copy in one restricted transaction. It rejects files over 64 MiB. Duplicate IDs, missing references, or unauthorized writes fail the import without keeping a partial copy. The script reports table counts and does not transfer passwords, sessions, webhook receipts or raw upstream workflow payloads.
 
+## Verify real scan persistence
+
+An authorized Python caller can construct `PostgresScanRepository(engine, principal)` and pass it as `repository` to `app.pipeline.run_scan`. The repository reuses the SQLite repository's persisted result contract, timeline handling and finding comparisons. The PostgreSQL adapter binds values through psycopg and excludes workspace bookkeeping columns from results. The active web and worker entry points still select SQLite.
+
+The integration suite covers two real workflow scans and their comparison, paginated history, an exact finding after a fix, cross-workspace denial through repository methods, and concurrent creation of the same repository name.
+
 To run the PostgreSQL regression tests, set `ZEROVANT_TEST_POSTGRES_URL` and `ZEROVANT_TEST_POSTGRES_RUNTIME_URL` for the same disposable `zerovant_test_` database, with the runtime group already provisioned. The test suite runs a downgrade against that disposable database, then reapplies the migration. Keep the downgrade out of live environments with data.
 
 ```powershell
@@ -37,4 +43,4 @@ python -m pytest -q tests/test_postgres_storage.py --tb=short
 
 ## Remaining Phase 3 scope
 
-Connect the authorized repository operations and background jobs to PostgreSQL. Add durable account, connection, installation, lifecycle, remediation, audit, preference and quota records as their application paths are wired. Verify retention, deletion, quota and rollback before activating any hosted backend. A live Supabase database remains deferred.
+Wire the authenticated web and background workers to PostgreSQL after the control-plane persistence and quotas are ready. Add durable account, connection, installation, lifecycle, remediation, audit and preference records as their application paths are wired. Verify retention, deletion, quota and rollback before activating any hosted backend. A live Supabase database remains deferred.

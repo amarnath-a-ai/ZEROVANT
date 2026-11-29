@@ -18,7 +18,7 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | 0. Permanent instructions | Complete | [AGENTS.md](AGENTS.md) records the roadmap, preservation requirements and zero-expenditure limits. |
 | 1. Existing project audit | Verified | [Current architecture](docs/CURRENT_ARCHITECTURE.md), [readiness](docs/PRODUCTION_READINESS.md) and [test report](docs/TEST_REPORT.md). A clean committed baseline and the separate operations changes were verified independently. |
 | 2. Zero-cost architecture | Verified locally | [Architecture and recovery](docs/ZERO_COST_ARCHITECTURE.md). Gunicorn, TLS readiness, a non-root image, SQLite volume persistence, quota rollback and backup/restore were exercised. |
-| 3. PostgreSQL and private user records | Foundation verified locally | [Migration and isolation](docs/POSTGRESQL_MIGRATION.md) creates workspace-scoped scan records with database RLS, verifies runtime roles and imports existing SQLite records. PostgreSQL runtime integration and the rest of the domain model are pending. |
+| 3. PostgreSQL and private user records | Scan persistence verified locally | [Migration and isolation](docs/POSTGRESQL_MIGRATION.md) covers workspace-scoped scan records, enforced RLS, atomic SQLite import and the standard scanner writing directly to PostgreSQL behind verified membership. Hosted Flask and worker integration and the control-plane domain model remain pending. |
 | 4–10. Local implementation and security work | Pending | Follow each roadmap phase after Phase 3. Reuse the features already delivered below. |
 | 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
 
@@ -74,6 +74,12 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - The Windows suite reported `352 passed, 1 skipped in 56.17s`. The skip is the PostgreSQL module when the disposable database URLs are absent. Ruff passed and the workflow self-audit remained `0.0/100`.
 - The separate Linux integration suite ran against disposable PostgreSQL 17.12 and reported `5 passed in 1.07s`. It exercised Alembic upgrade, downgrade and upgrade, legitimate and denied membership, database-enforced cross-tenant access denial, viewer write denial, concurrent writes, and atomic SQLite import of existing scan IDs and fingerprints.
 - Regular Flask and CLI scans still use SQLite. A hosted PostgreSQL runtime, cloud database activation and live OAuth or App integration have not been verified.
+
+## Roadmap Phase 3 scan persistence verification
+
+- The full Windows suite reported `352 passed, 1 skipped in 56.48s`. Ruff passed and the self-audit stayed `0.0/100`. The Windows run intentionally excluded the optional database-dependent module, which ran separately below.
+- The local PostgreSQL 17.12 integration suite reported `7 passed in 1.29s`. It exercised two real scanner writes, the existing findings and comparison contract, paginated history, cross-account denial and concurrent creation of the same repository.
+- The PostgreSQL adapter is exercised through the real `run_scan` pipeline. The hosted Flask and worker configurations still use SQLite while their PostgreSQL control-plane state and limits are being developed.
 
 ## Deferred external verification
 

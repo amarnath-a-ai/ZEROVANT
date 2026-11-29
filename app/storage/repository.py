@@ -9,7 +9,7 @@ from typing import Any
 
 from app.config import Config
 from app.storage.db import get_db_connection, init_db, transaction
-from app.storage.errors import RecordNotFoundError
+from app.storage.errors import DatabaseIntegrityError, RecordNotFoundError
 
 
 def synthetic_repo_identity(source_type: str, target: str) -> tuple[str, str | None]:
@@ -30,6 +30,8 @@ def synthetic_repo_identity(source_type: str, target: str) -> tuple[str, str | N
 
 class ScanRepository:
     """Manages transactional persistence for scans, findings, chains, and explanations."""
+
+    _scan_order_column = "rowid"
 
     def __init__(
         self,
@@ -96,12 +98,14 @@ class ScanRepository:
 
                 repo_id = f"repo-{uuid.uuid4().hex[:12]}"
                 inserted = conn.execute(
-                    "INSERT INTO repos (id, name, url) VALUES (?, ?, ?) ON CONFLICT(name) DO NOTHING;",
+                    "INSERT INTO repos (id, name, url) VALUES (?, ?, ?) ON CONFLICT DO NOTHING;",
                     (repo_id, name, url),
                 )
                 if inserted.rowcount:
                     return repo_id
                 row = conn.execute("SELECT id FROM repos WHERE name = ?;", (name,)).fetchone()
+                if row is None:
+                    raise DatabaseIntegrityError("A repository identifier could not be allocated.")
                 return str(row["id"])
         finally:
             self._close_if_ephemeral(conn)
@@ -129,16 +133,16 @@ class ScanRepository:
         conn = self._connect()
         try:
             rows = conn.execute(
-                """
+                f"""
                 SELECT r.id, r.name, r.url, r.created_at,
                        COUNT(s.id) AS scan_count,
                        MAX(s.scanned_at) AS latest_scan_at,
-                       (SELECT repo_score FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, rowid DESC LIMIT 1) AS latest_score,
-                       (SELECT risk_level FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, rowid DESC LIMIT 1) AS latest_risk_level
+                       (SELECT repo_score FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_score,
+                       (SELECT risk_level FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_risk_level
                 FROM repos r
                 LEFT JOIN scans s ON r.id = s.repo_id
-                GROUP BY r.id
-                ORDER BY (latest_scan_at IS NULL), latest_scan_at DESC, r.created_at DESC
+                GROUP BY r.id, r.name, r.url, r.created_at
+                ORDER BY (MAX(s.scanned_at) IS NULL), latest_scan_at DESC, r.created_at DESC
                 LIMIT ? OFFSET ?;
                 """,
                 (limit, offset),
@@ -576,23 +580,23 @@ class ScanRepository:
         try:
             if repo_id:
                 rows = conn.execute(
-                    """
+                    f"""
                     SELECT s.*, r.name as repo_name, r.url as repo_url
                     FROM scans s
                     JOIN repos r ON s.repo_id = r.id
                     WHERE s.repo_id = ?
-                    ORDER BY s.scanned_at DESC, s.rowid DESC
+                    ORDER BY s.scanned_at DESC, s.{self._scan_order_column} DESC
                     LIMIT ? OFFSET ?;
                     """,
                     (repo_id, limit, offset),
                 ).fetchall()
             else:
                 rows = conn.execute(
-                    """
+                    f"""
                     SELECT s.*, r.name as repo_name, r.url as repo_url
                     FROM scans s
                     JOIN repos r ON s.repo_id = r.id
-                    ORDER BY s.scanned_at DESC, s.rowid DESC
+                    ORDER BY s.scanned_at DESC, s.{self._scan_order_column} DESC
                     LIMIT ? OFFSET ?;
                     """,
                     (limit, offset),
@@ -614,12 +618,12 @@ class ScanRepository:
         conn = self._connect()
         try:
             rows = conn.execute(
-                """
+                f"""
                 SELECT id, repo_id, commit_sha, ref, scanned_at, repo_score, risk_level,
                        finding_count, chain_count, source_type, severity_dist_json
                 FROM scans
                 WHERE repo_id = ?
-                ORDER BY scanned_at ASC, rowid ASC
+                ORDER BY scanned_at ASC, {self._scan_order_column} ASC
                 LIMIT ?;
                 """,
                 (repo_id, limit),
@@ -772,9 +776,9 @@ class ScanRepository:
         """
         conn = self._connect()
         try:
-            total_repos = conn.execute("SELECT COUNT(*) FROM repos;").fetchone()[0]
-            total_scans = conn.execute("SELECT COUNT(*) FROM scans;").fetchone()[0]
-            total_findings = conn.execute("SELECT COUNT(*) FROM findings;").fetchone()[0]
+            total_repos = conn.execute("SELECT COUNT(*) AS total FROM repos;").fetchone()["total"]
+            total_scans = conn.execute("SELECT COUNT(*) AS total FROM scans;").fetchone()["total"]
+            total_findings = conn.execute("SELECT COUNT(*) AS total FROM findings;").fetchone()["total"]
 
             # Severity distribution across all findings
             sev_rows = conn.execute(
@@ -812,18 +816,18 @@ class ScanRepository:
                 tier_counts[tier] = tier_counts.get(tier, 0) + cnt
 
             # Average score
-            avg_row = conn.execute("SELECT AVG(repo_score) FROM scans;").fetchone()[0]
+            avg_row = conn.execute("SELECT AVG(repo_score) AS average_score FROM scans;").fetchone()["average_score"]
             avg_score = round(float(avg_row), 2) if avg_row is not None else 0.0
 
             # Recent activity
             recent_rows = conn.execute(
-                """
+                f"""
                 SELECT s.id, s.repo_id, r.name as repo_name, s.scanned_at,
                        s.repo_score, s.risk_level, s.finding_count, s.chain_count,
                        s.source_type
                 FROM scans s
                 JOIN repos r ON s.repo_id = r.id
-                ORDER BY s.scanned_at DESC, s.rowid DESC
+                ORDER BY s.scanned_at DESC, s.{self._scan_order_column} DESC
                 LIMIT 5;
                 """
             ).fetchall()

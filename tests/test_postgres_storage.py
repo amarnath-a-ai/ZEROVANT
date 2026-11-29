@@ -12,6 +12,7 @@ import pytest
 
 from app.pipeline import run_scan
 from app.storage.db import get_db_connection
+from app.storage.errors import RecordNotFoundError, StorageError
 
 if not os.environ.get("ZEROVANT_TEST_POSTGRES_URL") or not os.environ.get("ZEROVANT_TEST_POSTGRES_RUNTIME_URL"):
     pytest.skip("A disposable PostgreSQL admin and runtime connection are required.", allow_module_level=True)
@@ -33,6 +34,7 @@ from app.storage.postgres import (
     workspace_transaction,
 )
 from app.storage.postgres_import import import_scan_database, main
+from app.storage.postgres_repository import PostgresScanRepository
 
 WORKFLOW = """name: Import fixture
 on: push
@@ -188,3 +190,40 @@ def test_concurrent_transactions_keep_equal_legacy_ids_in_separate_workspaces(da
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert list(pool.map(save, (primary, other))) == [primary.workspace_id, other.workspace_id]
+
+
+def test_scanner_can_persist_and_compare_with_existing_contract(databases, actors):
+    _, runtime = databases
+    owner, outsider, viewer = actors
+    repository = PostgresScanRepository(runtime, owner)
+    old = run_scan(WORKFLOW, "pasted_yaml", repo_name="Same fixture", repository=repository)
+    fixed_workflow = WORKFLOW.replace("    steps:", "    timeout-minutes: 5\n    steps:")
+    new = run_scan(fixed_workflow, "pasted_yaml", repo_name="Same fixture", repository=repository)
+
+    first = repository.get_scan(old)
+    repo_id = first["repo_id"]
+    assert first["findings"][0]["rule_id"] == "missing-timeout"
+    assert not {"workspace_id", "sort_order"} & first.keys()
+    assert [row["scan_id"] for row in repository.get_history(repo_id)] == [old, new]
+    assert [row["id"] for row in repository.list_scans(repo_id, limit=1, offset=1)] == [old]
+    assert repository.list_repos()[0]["scan_count"] == 2
+    assert repository.get_dashboard_stats()["recent_scans"][0]["id"] == new
+    assert repository.compare_scans(old, new)["fixed_count"] == 1
+
+    other = PostgresScanRepository(runtime, outsider)
+    assert other.get_scan(old) is None and other.list_repos() == []
+    with pytest.raises(RecordNotFoundError):
+        other.compare_scans(old, new)
+    viewer_repository = PostgresScanRepository(runtime, viewer)
+    assert viewer_repository.get_scan(old) == first
+    with pytest.raises(StorageError):
+        viewer_repository.get_or_create_repo("Viewer cannot add this")
+
+
+def test_parallel_repository_creation_handles_duplicate_name(databases, actors):
+    _, runtime = databases
+    owner, _, _ = actors
+    repository = PostgresScanRepository(runtime, owner)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        ids = list(pool.map(repository.get_or_create_repo, ("same-name", "same-name")))
+    assert ids == [ids[0], ids[0]]

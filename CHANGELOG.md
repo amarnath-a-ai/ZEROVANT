@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Hosted platform foundation
 
 - Added the optional PostgreSQL tenant schema, forced row-level policies and atomic SQLite scan import. The current web and CLI storage paths remain SQLite.
+- Verified that the existing scanner can write, retrieve and compare scans through a restricted PostgreSQL repository without changing the normal Flask or CLI entry points.
 - Added local Gunicorn and Compose staging, SQLite readiness and recovery commands, and hosted account, storage and scan limits. Public hosting remains deferred.
 - Completed the roadmap baseline audit and verified file-backed SQLite scan and history reads after a Flask restart.
 - Added opt-in signed public push scheduling and a signed, replay-protected monitor worker callback with an inactive public-runner example.
