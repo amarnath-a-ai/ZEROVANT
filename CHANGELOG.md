@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### UI follow-up
+
+- Kept the local template synchronized with its static assets and isolated dashboard screen startup so a failing screen cannot disable navigation.
+- Added inline finding details and sorting, copy controls for suggested snippets and unified patches, and scan history links and comparison guards.
+- Added Chromium interaction and CSP checks to development requirements and CI.
+
 ### Phase 12
 
 - Reworked landing and workspace chrome with a CSS glass crystal, system-aware light/dark themes, three accents, and bundled Inter.

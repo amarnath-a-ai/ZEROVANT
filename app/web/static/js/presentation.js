@@ -26,6 +26,17 @@ export function displayScore(value) {
   return Number.isFinite(value) ? new Intl.NumberFormat('en', { maximumFractionDigits: 2 }).format(value) : '—';
 }
 
+export async function copyText(text, successMessage) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    window.showToast('Clipboard unavailable. Select the text to copy it manually.', 'error');
+    return false;
+  }
+  window.showToast(successMessage, 'success');
+  return true;
+}
+
 export function setStatus(element, message = '') {
   element.textContent = message;
   element.classList.toggle('hidden', !message);

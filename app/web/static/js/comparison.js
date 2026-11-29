@@ -4,10 +4,11 @@
  */
 
 import { escapeHTML } from './api.js';
-import { displayScore } from './presentation.js';
+import { displayScore, node } from './presentation.js';
 
 let activeRepoId = null;
-let repoScans = [];
+let historyRequest = 0;
+let comparisonRequest = 0;
 
 async function init(params) {
   const repoId = params ? (params.get('repo_id') || params.get('repoId')) : null;
@@ -16,6 +17,7 @@ async function init(params) {
   if (!repoSelect) return;
 
   const reposRes = await window.api.getRepos();
+  if (window.router.currentRoute !== 'comparison' || window.router.currentParams !== params) return;
   const repos = reposRes.ok ? reposRes.data.repos || [] : [];
 
   if (repos.length === 0) {
@@ -27,7 +29,7 @@ async function init(params) {
     <option value="${escapeHTML(r.id)}">${escapeHTML(r.name || 'Unnamed')} (${escapeHTML(r.scan_count ?? '—')} scans)</option>
   `).join('');
 
-  activeRepoId = repoId || repos[0].id;
+  activeRepoId = repos.find((repo) => repo.id === repoId)?.id || repos[0].id;
   repoSelect.value = activeRepoId;
 
   repoSelect.onchange = () => {
@@ -48,8 +50,15 @@ async function loadHistory(repoId) {
   const selectB = document.getElementById('compare-scan-b-select');
   if (!selectA || !selectB) return;
 
+  const request = ++historyRequest;
+  comparisonRequest++;
+  document.getElementById('comparison-results-container').replaceChildren();
+  selectA.disabled = selectB.disabled = true;
+  document.getElementById('btn-run-comparison').disabled = true;
   const res = await window.api.getRepoHistory(repoId);
-  repoScans = res.ok ? res.data.history || [] : [];
+  if (request !== historyRequest || window.router.currentRoute !== 'comparison') return;
+  const repoScans = res.ok ? res.data.history || [] : [];
+  renderHistory(repoScans, res.ok ? 'No scans for this source.' : res.message);
 
   if (repoScans.length < 2) {
     selectA.innerHTML = '<option value="">Need at least 2 scans to compare</option>';
@@ -64,12 +73,36 @@ async function loadHistory(repoId) {
 
   selectA.innerHTML = optionsHTML;
   selectB.innerHTML = optionsHTML;
+  selectA.disabled = selectB.disabled = false;
+  document.getElementById('btn-run-comparison').disabled = false;
 
   // Baseline = oldest (0), Target = newest (last)
   selectA.selectedIndex = 0;
   selectB.selectedIndex = repoScans.length - 1;
 
   runComparison();
+}
+
+function renderHistory(scans, emptyMessage) {
+  const tbody = document.getElementById('history-tbody');
+  if (!scans.length) {
+    const row = node('tr');
+    const cell = node('td', emptyMessage);
+    cell.colSpan = 5;
+    row.append(cell);
+    tbody.replaceChildren(row);
+    return;
+  }
+  tbody.replaceChildren(...scans.map((scan) => {
+    const row = node('tr');
+    const link = node('a', 'View findings', 'btn btn-outline btn-sm');
+    const action = node('td');
+    link.href = '#findings?scan_id=' + encodeURIComponent(scan.scan_id);
+    action.append(link);
+    row.append(node('td', scan.scanned_at || '—'), node('td', displayScore(scan.repo_score)),
+      node('td', scan.finding_count), node('td', scan.chain_count), action);
+    return row;
+  }));
 }
 
 async function runComparison() {
@@ -97,7 +130,13 @@ async function runComparison() {
     </div>
   `;
 
+  const request = ++comparisonRequest;
+  if (scanA === scanB) {
+    container.textContent = 'Choose two different scans to compare.';
+    return;
+  }
   const res = await window.api.compareScans(activeRepoId, scanA, scanB);
+  if (request !== comparisonRequest || window.router.currentRoute !== 'comparison') return;
   if (!res.ok) {
     container.innerHTML = `
       <div class="glass-card comparison-error">

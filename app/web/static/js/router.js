@@ -8,6 +8,7 @@ class Router {
   constructor() {
     this.routes = {};
     this.currentRoute = null;
+    this.currentParams = null;
     this.defaultRoute = 'landing';
 
     window.addEventListener('hashchange', () => this.handleHashChange());
@@ -26,10 +27,12 @@ class Router {
     if (!hash) hash = this.defaultRoute;
 
     // Parse query params if any (e.g. #findings?scan_id=...)
-    const [path, queryString] = hash.split('?');
+    const [requested, queryString] = hash.split('?');
+    const path = Object.hasOwn(this.routes, requested) ? requested : this.defaultRoute;
     const params = new URLSearchParams(queryString || '');
 
     this.currentRoute = path;
+    this.currentParams = params;
     this.renderRoute(path, params);
   }
 
@@ -43,8 +46,8 @@ class Router {
       if (workspaceEl) workspaceEl.classList.add('hidden');
       if (params.get('section') === 'capabilities') {
         const capabilities = document.getElementById('capabilities');
-        capabilities.focus({ preventScroll: true });
-        capabilities.scrollIntoView();
+        capabilities?.focus({ preventScroll: true });
+        capabilities?.scrollIntoView();
       } else {
         window.scrollTo(0, 0);
       }

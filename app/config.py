@@ -65,6 +65,8 @@ class Config:
     """Base configuration."""
 
     DEBUG = False
+    # Keep the HTML shell in sync with static files after updating the checkout.
+    TEMPLATES_AUTO_RELOAD = True
     SECRET_KEY = os.environ.get("SECRET_KEY")
     TRUSTED_HOSTS = tuple(
         host.strip() for host in os.environ.get("ZEROVANT_TRUSTED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")

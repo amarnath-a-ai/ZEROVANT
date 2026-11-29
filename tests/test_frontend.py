@@ -1,9 +1,14 @@
 """Tests for Frontend Assets, Template Rendering, CSP, and XSS Sanitization (Phase 8)."""
 
+import os
 import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin
+
+from jinja2 import FileSystemLoader
+
+from app import create_app
 
 
 def test_index_template_rendering_and_security_headers(client):
@@ -42,6 +47,21 @@ def test_index_template_rendering_and_security_headers(client):
     assert 'src="/static/js/vendor/chart.min.js"' in html
     assert 'src="/static/js/vendor/cytoscape.min.js"' in html
     assert 'src="/static/js/app.js"' in html
+
+
+def test_running_server_reloads_the_template_after_a_checkout(tmp_path):
+    application = create_app("production")
+    application.jinja_loader = FileSystemLoader(str(tmp_path))
+    template = tmp_path / "index.html"
+    template.write_text("old shell", encoding="utf-8")
+    client = application.test_client()
+    assert client.get("/").data == b"old shell"
+
+    template.write_text("new shell", encoding="utf-8")
+    modified = template.stat().st_mtime + 2
+    os.utime(template, (modified, modified))
+    assert client.get("/").data == b"new shell"
+    assert application.debug is False
 
 
 def test_static_assets_served_with_correct_content_types(client):
@@ -112,7 +132,7 @@ def test_dashboard_assets_follow_strict_csp(client):
         if url.endswith(".js") and "/vendor/" not in url:
             source = response.get_data(as_text=True)
             assert not re.search(r"\sstyle\s*=|\.style\.", source), url
-            imports = re.findall(r"""(?:\bfrom\s+|\bimport\s+)['"](\./[^'"]+\.js)['"]""", source)
+            imports = re.findall(r"""(?:\bfrom\s+|\bimport(?:\s+|\(\s*))['"](\./[^'"]+\.js)['"]""", source)
             pending.extend(urljoin(url, module) for module in imports)
     assert "/static/css/details.css" in seen
     assert "/static/js/icons.js" in seen

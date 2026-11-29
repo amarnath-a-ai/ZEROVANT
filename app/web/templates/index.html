@@ -305,6 +305,8 @@
             </div>
 
             <div class="findings-search-wrap">
+              <label class="input-label" for="findings-sort">Sort by</label>
+              <select class="select-field" id="findings-sort"><option value="score">Finding score</option><option value="severity">Severity</option><option value="location">File and line</option></select>
               <input type="text" id="findings-search-input" aria-label="Filter findings" class="input-field" placeholder="Search by rule, title, or file...">
             </div>
           </div>
@@ -334,14 +336,6 @@
             </div>
           </div>
 
-          <!-- Finding Details Slide-out Drawer -->
-          <div id="finding-detail-drawer" class="drawer-slide hidden">
-            <div class="flex items-center justify-between pb-3 border-b border-glass-subtle mb-4">
-              <span id="drawer-finding-id" class="mono font-semibold text-accent">FINDING</span>
-              <button id="btn-close-drawer" aria-label="Close finding details" class="btn-icon"><i data-lucide="x" data-size="16"></i></button>
-            </div>
-            <div id="drawer-finding-content"></div>
-          </div>
         </section>
 
         <!-- ================================================================= -->
@@ -415,7 +409,7 @@
             <select id="remediation-select" class="select-field" disabled></select>
             <p class="page-status" id="remediation-status" role="status">Loading findings…</p>
             <div id="remediation-content" class="hidden">
-              <div class="panel-heading remediation-heading"><div><span id="remediation-severity"></span><h3 id="remediation-title"></h3><p id="remediation-location"></p></div><button class="btn btn-primary" type="button" id="btn-copy-fix"><i data-lucide="copy" data-size="16"></i> Copy fix</button></div>
+              <div class="panel-heading remediation-heading"><div><span id="remediation-severity"></span><h3 id="remediation-title"></h3><p id="remediation-location"></p></div><button class="btn btn-primary" type="button" id="btn-copy-fix"><i data-lucide="copy" data-size="16"></i> Copy fix</button><button class="btn btn-outline" type="button" id="btn-copy-diff">Copy diff</button></div>
               <div class="diff-grid" id="remediation-diff">
                 <div class="solid diff-block diff-before"><h4>Before</h4><pre id="remediation-before"></pre></div>
                 <div class="solid diff-block diff-after"><h4>After · suggested</h4><pre id="remediation-after"></pre></div>
@@ -471,6 +465,13 @@
             </div>
           </div>
 
+          <article class="solid table-panel mb-6" id="scan-history">
+            <h3>Scan history</h3>
+            <div class="table-responsive"><table class="glass-table">
+              <thead><tr><th>Scanned at</th><th>Risk score</th><th>Findings</th><th>Chains</th><th>Action</th></tr></thead>
+              <tbody id="history-tbody"><tr><td colspan="5">Select a repository to see its scans.</td></tr></tbody>
+            </table></div>
+          </article>
           <div id="comparison-results-container"></div>
         </section>
 
@@ -503,7 +504,7 @@
             </article>
             <article class="solid settings-panel">
               <div class="panel-heading"><h3>Explanation provider</h3><i data-lucide="sparkles" data-size="20"></i></div>
-              <p>Template explanations are available by default. Configure <code>ANTHROPIC_API_KEY</code> on the server to opt in to assisted explanations.</p>
+              <p>Template explanations are available by default. For optional assisted explanations, set <code>ANTHROPIC_API_KEY</code> and request them from the CLI.</p>
             </article>
           </div>
         </section>

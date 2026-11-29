@@ -82,7 +82,8 @@ function renderReposTable(repos) {
         </td>
         <td class="repo-timestamp">${escapeHTML(createdAt)}</td>
         <td>
-          ${repositoryURL ? `<button class="btn btn-outline btn-sm btn-audit-repo" data-url="${escapeHTML(repositoryURL)}">Audit Now &rarr;</button>` : '—'}
+          <a class="btn btn-outline btn-sm" href="#comparison?repo_id=${encodeURIComponent(r.id)}">History</a>
+          ${repositoryURL ? `<button class="btn btn-outline btn-sm btn-audit-repo" data-url="${escapeHTML(repositoryURL)}">Audit Now &rarr;</button>` : ''}
         </td>
       </tr>
     `;

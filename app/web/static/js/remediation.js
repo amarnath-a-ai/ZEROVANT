@@ -1,9 +1,11 @@
 import { api } from './api.js';
-import { badge, getStoredScan, node, setStatus } from './presentation.js';
+import { badge, copyText, getStoredScan, node, setStatus } from './presentation.js';
 
 const select = document.getElementById('remediation-select');
 const content = document.getElementById('remediation-content');
 const copy = document.getElementById('btn-copy-fix');
+const copyDiff = document.getElementById('btn-copy-diff');
+let suggestedFix = '';
 let findings = [];
 let currentDiff = '';
 let fetchVersion = 0;
@@ -11,6 +13,7 @@ let fetchVersion = 0;
 function splitPatch(patch) {
   const before = [];
   const after = [];
+  const fix = [];
   let inHunk = false;
   for (const line of patch.split(/\r?\n/)) {
     if (line.startsWith('@@')) {
@@ -21,9 +24,12 @@ function splitPatch(patch) {
     }
     if (!inHunk) continue;
     if (line.startsWith('-') || line.startsWith(' ')) before.push(line.slice(1));
-    if (line.startsWith('+') || line.startsWith(' ')) after.push(line.slice(1));
+    if (line.startsWith('+') || line.startsWith(' ')) {
+      after.push(line.slice(1));
+      fix.push(line.slice(1));
+    }
   }
-  return { before: before.join('\n'), after: after.join('\n'), unified: !inHunk };
+  return { before: before.join('\n'), after: after.join('\n'), fix: fix.join('\n'), unified: !inHunk };
 }
 
 function render() {
@@ -38,10 +44,12 @@ function render() {
   document.getElementById('remediation-severity').replaceChildren(badge(item.severity));
   document.getElementById('remediation-title').textContent = item.title;
   document.getElementById('remediation-location').textContent = [item.rule_id, item.file_path, item.line_number].filter(Boolean).join(' · ');
-  copy.classList.toggle('hidden', !currentDiff);
+  copyDiff.classList.toggle('hidden', !currentDiff);
   document.getElementById('remediation-diff').classList.toggle('hidden', !currentDiff);
   document.getElementById('remediation-no-diff').classList.toggle('hidden', Boolean(currentDiff));
   const diff = splitPatch(currentDiff);
+  suggestedFix = diff.unified ? currentDiff : diff.fix;
+  copy.classList.toggle('hidden', !suggestedFix.trim());
   document.getElementById('remediation-before').textContent = diff.before;
   document.getElementById('remediation-before').parentElement.classList.toggle('hidden', diff.unified);
   document.getElementById('remediation-after').textContent = diff.unified ? currentDiff : diff.after;
@@ -59,14 +67,10 @@ function render() {
 }
 
 select.addEventListener('change', render);
-copy.addEventListener('click', async () => {
-  if (!currentDiff) return;
-  try {
-    await navigator.clipboard.writeText(currentDiff);
-    window.showToast('Suggested fix copied.', 'success');
-  } catch {
+copy.addEventListener('click', () => copyText(suggestedFix, 'Suggested fix copied.'));
+copyDiff.addEventListener('click', async () => {
+  if (!(await copyText(currentDiff, 'Diff copied.'))) {
     document.getElementById('remediation-raw').open = true;
-    window.showToast('Clipboard unavailable. Select the unified patch to copy it manually.', 'error');
   }
 });
 
@@ -96,8 +100,9 @@ async function init(params) {
     option.value = item.id;
     return option;
   }));
+  const findingId = params?.get('finding_id');
   const index = findings.findIndex((item) =>
-    item.id === params?.get('finding_id') || item.rule_id === params?.get('rule_id'));
+    findingId ? item.id === findingId : item.rule_id === params?.get('rule_id'));
   select.selectedIndex = Math.max(0, index);
   select.disabled = false;
   setStatus(status);

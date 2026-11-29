@@ -12,6 +12,18 @@ Phase 10 measured **89% statement coverage** on Windows with Python 3.11.9, pyte
 
 The hardening tests cover URL ambiguity and client policy, YAML resource limits, local paths, forwarded-header handling, logging, default Host policy, ReDoS regression input, SQLite permissions and model opt-in. Integration tests cover raw-body HMAC, replay handling, bounded upstream data and the self-audited CI workflow. Frontend checks cover response headers and repository URL validation. JavaScript execution and external service behavior are outside Python statement coverage.
 
+## Chromium browser checks
+
+Install the optional development requirements and Chromium with:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
+python -m pytest -q tests/test_browser.py
+```
+
+GitHub Actions installs Chromium with its Linux dependencies and runs these checks with pytest. A minimal installation without Playwright skips the browser module. Tests use a loopback Flask server and temporary database.
+
 ## Test Levels
 
 1. **Unit Tests**:

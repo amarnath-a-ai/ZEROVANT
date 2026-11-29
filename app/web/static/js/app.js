@@ -1,148 +1,86 @@
-/**
- * ZEROVANT — Master Application Controller
- * Obsidian Liquid Glass single-page architecture with Lucide iconography.
- */
-
 import { hydrateIcons } from './icons.js';
+import { router } from './router.js';
 import './theme.js';
-import './router.js';
-import './overview.js';
-import './scanner.js';
-import './repositories.js';
-import './findings.js';
-import './graph.js';
-import './analytics.js';
-import './remediation.js';
-import './policies.js';
-import './comparison.js';
-import './settings.js';
 
-// Global Toast Notification Helper
+const screens = {
+  overview: [() => import('./overview.js'), 'OverviewModule'],
+  scanner: [() => import('./scanner.js'), 'ScannerModule'],
+  repositories: [() => import('./repositories.js'), 'RepositoriesModule'],
+  findings: [() => import('./findings.js'), 'FindingsModule'],
+  'attack-graph': [() => import('./graph.js'), 'AttackGraphModule'],
+  analytics: [() => import('./analytics.js'), 'AnalyticsModule'],
+  remediation: [() => import('./remediation.js'), 'RemediationModule'],
+  policies: [() => import('./policies.js'), 'PoliciesModule'],
+  comparison: [() => import('./comparison.js'), 'ComparisonModule'],
+  settings: [() => import('./settings.js'), 'SettingsModule'],
+};
+
+// Let each screen initialize independently so a broken control cannot disable navigation.
+for (const [route, [load, moduleName]] of Object.entries(screens)) {
+  router.register(route, async (params) => {
+    try {
+      await load();
+      if (router.currentRoute === route && router.currentParams === params) {
+        await window[moduleName].init(params);
+      }
+    } catch (error) {
+      console.error('Unable to load screen ' + route, error);
+      if (router.currentRoute === route && router.currentParams === params) {
+        window.showToast('This page could not load. Reload and try again.', 'error');
+      }
+    }
+  });
+}
+
 window.showToast = function (message, type = 'info') {
   const container = document.getElementById('toast-container');
   if (!container) return;
 
   const toast = document.createElement('div');
-  toast.className = `toast toast-${type}`;
+  toast.className = 'toast toast-' + type;
   toast.textContent = message;
-
   container.appendChild(toast);
 
   setTimeout(() => {
     toast.classList.add('toast-dismissed');
-    setTimeout(() => {
-      if (toast.parentNode) toast.parentNode.removeChild(toast);
-    }, 300);
+    setTimeout(() => toast.remove(), 300);
   }, 3500);
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-  // 1. Initial Icon Hydration
   hydrateIcons();
 
-  // 2. Register Router Routes
-  window.router.register('landing', () => {
-    hydrateIcons();
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-route]');
+    if (button) router.navigate(button.dataset.route);
   });
 
-  window.router.register('overview', () => {
-    if (window.OverviewModule) window.OverviewModule.init();
-    hydrateIcons();
-  });
-
-  window.router.register('scanner', (params) => {
-    if (window.ScannerModule) window.ScannerModule.init(params);
-    hydrateIcons();
-  });
-
-  window.router.register('repositories', () => {
-    if (window.RepositoriesModule) window.RepositoriesModule.init();
-    hydrateIcons();
-  });
-
-  window.router.register('findings', (params) => {
-    if (window.FindingsModule) window.FindingsModule.init(params);
-    hydrateIcons();
-  });
-
-  window.router.register('attack-graph', (params) => {
-    if (window.AttackGraphModule) window.AttackGraphModule.init(params);
-    hydrateIcons();
-  });
-
-  window.router.register('analytics', () => {
-    if (window.AnalyticsModule) window.AnalyticsModule.init();
-    hydrateIcons();
-  });
-
-  window.router.register('remediation', (params) => {
-    if (window.RemediationModule) window.RemediationModule.init(params);
-    hydrateIcons();
-  });
-
-  window.router.register('policies', () => {
-    if (window.PoliciesModule) window.PoliciesModule.init();
-    hydrateIcons();
-  });
-
-  window.router.register('comparison', (params) => {
-    if (window.ComparisonModule) window.ComparisonModule.init(params);
-    hydrateIcons();
-  });
-
-  window.router.register('settings', () => {
-    if (window.SettingsModule) window.SettingsModule.init();
-    hydrateIcons();
-  });
-
-  // 3. Wire Navigation Links
-  document.querySelectorAll('[data-route]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      e.preventDefault();
-      const route = el.getAttribute('data-route');
-      if (route) window.router.navigate(route);
-    });
-  });
-
-  // 4. Mobile Menu Drawer Toggle
   const mobileToggle = document.getElementById('btn-mobile-menu');
   const sidebar = document.querySelector('.app-sidebar');
   if (mobileToggle && sidebar) {
-    mobileToggle.addEventListener('click', () => {
-      const open = sidebar.classList.toggle('open');
+    const setMenu = (open) => {
+      sidebar.classList.toggle('open', open);
       mobileToggle.setAttribute('aria-expanded', String(open));
+    };
+    mobileToggle.addEventListener('click', () => setMenu(!sidebar.classList.contains('open')));
+    sidebar.addEventListener('click', (event) => {
+      if (event.target.closest('.sidebar-link')) setMenu(false);
     });
-  }
-
-  // Close the mobile navigation after selection or Escape.
-  const closeMenu = () => {
-    sidebar.classList.remove('open');
-    mobileToggle.setAttribute('aria-expanded', 'false');
-  };
-  sidebar.addEventListener('click', (event) => {
-    if (event.target.closest('.sidebar-link')) closeMenu();
-  });
-  window.addEventListener('hashchange', closeMenu);
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && sidebar.classList.contains('open')) {
-      closeMenu();
-      mobileToggle.focus();
-    }
-  });
-
-  // 5. Global Topbar Search
-  const topbarSearch = document.getElementById('global-search-input');
-  if (topbarSearch) {
-    topbarSearch.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        const q = topbarSearch.value.trim();
-        if (q) {
-          window.router.navigate(`findings?search=${encodeURIComponent(q)}`);
-        }
+    window.addEventListener('hashchange', () => setMenu(false));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && sidebar.classList.contains('open')) {
+        setMenu(false);
+        mobileToggle.focus();
       }
     });
   }
 
-  // 6. Initialize Router
-  window.router.init();
+  const topbarSearch = document.getElementById('global-search-input');
+  topbarSearch?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && topbarSearch.value.trim()) {
+      router.navigate('findings?search=' + encodeURIComponent(topbarSearch.value.trim()));
+    }
+  });
+
+  router.init();
 });

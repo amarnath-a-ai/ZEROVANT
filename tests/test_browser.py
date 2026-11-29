@@ -1,0 +1,292 @@
+"""Chromium checks for the real dashboard and its Flask API."""
+
+from pathlib import Path
+from threading import Thread
+
+import pytest
+from werkzeug.serving import make_server
+
+from app import create_app
+from app.ingest import GitHubClient
+from app.pipeline import run_scan
+
+playwright = pytest.importorskip("playwright.sync_api")
+expect = playwright.expect
+FIXTURES = Path(__file__).parent / "fixtures"
+ROUTES = (
+    "landing", "overview", "scanner", "repositories", "findings", "attack-graph",
+    "analytics", "remediation", "policies", "comparison", "settings",
+)
+CLEAN = """name: Check
+on: push
+permissions: read-all
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo checked
+"""
+
+
+@pytest.fixture
+def server(tmp_path, monkeypatch):
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.setattr(GitHubClient, "fetch_workflows", lambda *_a, **_kw: [("check.yml", CLEAN)])
+    fixtures = [
+        FIXTURES / "vulnerable" / "chain_pwn_request.yml",
+        FIXTURES / "vulnerable" / "chain_oidc_abuse.yml",
+    ]
+    local = tmp_path / "workflow"
+    local.mkdir()
+    (local / "check.yml").write_text(CLEAN, encoding="utf-8")
+    database = tmp_path / "browser.db"
+    first = run_scan(fixtures[0], repo_name="Browser demo", repo_url="local://browser-demo", db_path=database)
+    run_scan(CLEAN, "pasted_yaml", "Browser demo", "local://browser-demo", db_path=database)
+    second = run_scan(fixtures[1], repo_name="Other demo", repo_url="local://other-demo", db_path=database)
+    application = create_app(test_config={
+        "DATABASE_PATH": str(database),
+        "ALLOW_LOCAL_PATH": True,
+        "LOCAL_SCAN_ROOT": str(tmp_path),
+    })
+    http = make_server("127.0.0.1", 0, application, threaded=True)
+    thread = Thread(target=http.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{http.server_port}", first, second
+    finally:
+        http.shutdown()
+        thread.join()
+        http.server_close()
+
+
+@pytest.fixture(scope="module")
+def chromium():
+    with playwright.sync_playwright() as engine:
+        browser = engine.chromium.launch()
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def tab(chromium):
+    context = chromium.new_context(
+        color_scheme="dark",
+        viewport={"width": 1440, "height": 900},
+        permissions=["clipboard-read", "clipboard-write"],
+    )
+    page = context.new_page()
+    page.set_default_timeout(6000)
+    try:
+        yield page
+    finally:
+        context.close()
+
+
+def open_screen(page, origin, route, scan=None):
+    suffix = f"?scan_id={scan}" if scan else ""
+    page.goto(f"{origin}/#{route}{suffix}")
+    screen = "#view-landing" if route == "landing" else f"#screen-{route}"
+    expect(page.locator(screen)).to_be_visible()
+
+
+def copy_contents(page):
+    return page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n")
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_every_screen_has_clean_console_and_csp(server, tab, theme):
+    origin, scan, _ = server
+    tab.emulate_media(color_scheme=theme)
+    tab.add_init_script("""
+      window.cspViolations = [];
+      document.addEventListener('securitypolicyviolation', (event) => {
+        window.cspViolations.push(event.effectiveDirective + ': ' + event.blockedURI);
+      });
+    """)
+    errors = []
+    tab.on("pageerror", lambda error: errors.append(str(error)))
+    tab.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+    tab.on("requestfailed", lambda request: errors.append(f"{request.method} {request.url} {request.failure}"))
+    for route in ROUTES:
+        route_scan = scan if route in {"findings", "attack-graph", "remediation"} else None
+        suffix = f"?scan_id={route_scan}" if route_scan else ""
+        response = tab.goto(f"{origin}/?screen={route}#{route}{suffix}", wait_until="networkidle")
+        assert response.status == 200
+        assert response.headers["content-security-policy"].startswith("default-src 'self';")
+        expect(tab.locator("#view-landing" if route == "landing" else f"#screen-{route}")).to_be_visible()
+        assert tab.evaluate("window.cspViolations") == [], route
+        assert errors == [], (route, errors)
+
+
+def test_launch_sidebar_search_and_saved_theme(server, tab):
+    origin, _, _ = server
+    tab.goto(origin)
+    landing = tab.locator("#view-landing")
+    landing.get_by_role("button", name="Switch to light theme").press("Space")
+    expect(tab.locator("html")).to_have_attribute("data-theme", "light")
+    landing.get_by_role("link", name="Launch App").click()
+    expect(tab.locator("#screen-overview")).to_be_visible()
+    expect(tab.locator("html")).to_have_attribute("data-theme", "light")
+    sidebar = tab.locator("#workspace-navigation")
+    for route in ROUTES[1:]:
+        sidebar.locator(f'[data-route="{route}"]').click()
+        expect(tab.locator(f"#screen-{route}")).to_be_visible()
+        expect(sidebar.locator(f'[data-route="{route}"]')).to_have_attribute("aria-current", "page")
+    search = tab.locator("#global-search-input")
+    search.fill("R001")
+    search.press("Enter")
+    expect(tab.locator("#findings-search-input")).to_have_value("R001")
+    tab.reload()
+    expect(tab.locator("html")).to_have_attribute("data-theme", "light")
+
+
+def test_unavailable_screen_module_does_not_interrupt_navigation(server, tab):
+    origin, _, _ = server
+    tab.route("**/static/js/scanner.js", lambda route: route.abort())
+    tab.goto(origin)
+    tab.locator("#view-landing").get_by_role("link", name="Launch App").click()
+    expect(tab.locator("#screen-overview")).to_be_visible()
+    tab.locator('.app-sidebar [data-route="scanner"]').click()
+    expect(tab.get_by_text("This page could not load. Reload and try again.")).to_be_visible()
+    tab.locator('.app-sidebar [data-route="policies"]').click()
+    expect(tab.locator("#policies-catalog-list tr").first).to_be_visible()
+
+
+def test_scan_source_tabs_and_submission(server, tab):
+    origin, _, _ = server
+    sample = (FIXTURES / "vulnerable" / "chain_pwn_request.yml").read_text(encoding="utf-8")
+    open_screen(tab, origin, "scanner")
+    screen = tab.locator("#screen-scanner")
+    assert screen.locator("[data-source]").all_text_contents() == ["GitHub URL", "Pasted YAML", "Local directory"]
+    inputs = [
+        ("Pasted YAML", "#scan-yaml", sample),
+        ("Local directory", "#scan-local-path", "workflow"),
+        ("GitHub URL", "#scan-repo-url", "https://github.com/example/project"),
+    ]
+    for label, selector, value in inputs:
+        tab.locator('.app-sidebar [data-route="scanner"]').click()
+        screen.get_by_role("button", name=label, exact=True).click()
+        expect(screen.get_by_role("button", name=label, exact=True)).to_have_attribute("aria-pressed", "true")
+        tab.locator(selector).fill(value)
+        with tab.expect_response(f"{origin}/api/scan") as submission:
+            screen.get_by_role("button", name="Start Scan").click()
+        assert submission.value.status == 201
+        expect(tab.locator("#screen-findings")).to_be_visible()
+        if label == "Pasted YAML":
+            expect(tab.locator(".finding-row").first).to_be_visible()
+
+
+def test_findings_filters_sort_and_expand(server, tab):
+    origin, scan, _ = server
+    open_screen(tab, origin, "findings", scan)
+    rows = tab.locator(".finding-row")
+    expect(rows.first).to_be_visible()
+    total = rows.count()
+    tab.locator('[data-severity="critical"]').click()
+    assert 0 < rows.count() < total
+    tab.locator('[data-severity="all"]').click()
+    expect(rows).to_have_count(total)
+    tab.locator("#findings-sort").select_option("location")
+    first_position = rows.first.locator("td").nth(3).inner_text()
+    assert first_position.endswith(":7")
+    tab.locator("#findings-sort").select_option("score")
+    assert rows.first.locator("td").nth(4).inner_text() == "10"
+    tab.locator("#findings-search-input").fill("R003")
+    expect(rows).to_have_count(1)
+    button = rows.first.get_by_role("button")
+    button.press("Enter")
+    expect(button).to_have_attribute("aria-expanded", "true")
+    detail = tab.locator(".finding-detail-row:visible")
+    expect(detail.get_by_role("heading", name="Why")).to_be_visible()
+    detail.get_by_role("button", name="Copy diff").click()
+    expect(tab.get_by_text("Diff copied.")).to_be_visible()
+    assert copy_contents(tab).startswith("--- ")
+    button.click()
+    expect(detail).to_have_count(0)
+    button.click()
+    detail.get_by_role("link", name="Open in Remediation Centre").click()
+    expect(tab.locator("#remediation-title")).to_contain_text("PR Head Checkout")
+
+
+def test_graph_switch_node_and_fit(server, tab):
+    origin, scan, _ = server
+    open_screen(tab, origin, "attack-graph", scan)
+    canvas = tab.locator("#cy")
+    expect(canvas).to_be_visible()
+    tab.get_by_role("button", name="List", exact=True).click()
+    expect(tab.locator("#graph-chain-list")).to_contain_text("pwn-request")
+    tab.get_by_role("button", name="Graph", exact=True).click()
+    tab.get_by_role("button", name="Fit graph").click()
+    point = canvas.evaluate("(el) => { const p = el._cyreg.cy.nodes()[0].renderedPosition(); return {x: p.x, y: p.y}; }")
+    canvas.click(position=point)
+    expect(tab.locator("#graph-node-detail")).to_contain_text("pull_request_target")
+
+
+def test_remediation_copy_fix_and_copy_diff(server, tab):
+    origin, scan, _ = server
+    open_screen(tab, origin, "remediation", scan)
+    select = tab.locator("#remediation-select")
+    expect(select).to_be_enabled()
+    finding = select.locator("option").filter(has_text="R003").first
+    select.select_option(value=finding.get_attribute("value"))
+    tab.locator("#btn-copy-fix").click()
+    expect(tab.get_by_text("Suggested fix copied.")).to_be_visible()
+    assert copy_contents(tab).lstrip().startswith("on: pull_request #")
+    tab.locator("#btn-copy-diff").click()
+    expect(tab.get_by_text("Diff copied.")).to_be_visible()
+    assert copy_contents(tab).startswith("--- ")
+    tab.locator("#remediation-raw summary").click()
+    expect(tab.locator("#remediation-raw-patch")).to_be_visible()
+
+
+def test_history_comparison_and_rule_catalogue(server, tab):
+    origin, _, _ = server
+    open_screen(tab, origin, "repositories")
+    row = tab.get_by_role("row", name="Browser demo", exact=False)
+    row.get_by_role("link", name="History").click()
+    expect(tab.locator("#history-tbody tr")).to_have_count(2)
+    baseline = tab.locator("#compare-scan-a-select")
+    target = tab.locator("#compare-scan-b-select")
+    expect(baseline).to_be_enabled()
+    old = baseline.input_value()
+    new = target.input_value()
+    button = tab.locator("#btn-run-comparison")
+    with tab.expect_response(lambda response: "/compare?" in response.url and response.ok):
+        button.click()
+    expect(tab.locator("#comparison-results-container")).to_contain_text("Successfully Remediated")
+    target.select_option(old)
+    button.click()
+    expect(tab.get_by_text("Choose two different scans to compare.")).to_be_visible()
+    baseline.select_option(new)
+    with tab.expect_response(lambda response: "/compare?" in response.url and response.ok):
+        button.click()
+    expect(tab.locator("#comparison-results-container")).to_contain_text("Newly Introduced")
+    tab.locator("#history-tbody a").first.click()
+    expect(tab.locator("#screen-findings")).to_be_visible()
+    tab.locator('.app-sidebar [data-route="policies"]').click()
+    expect(tab.locator("#policies-catalog-list tr").first).to_be_visible()
+    tab.get_by_role("searchbox", name="Filter rules").fill("R003")
+    expect(tab.locator("#policies-catalog-list tr")).to_have_count(1)
+
+
+def test_settings_accents_and_mobile_menu(server, tab):
+    origin, _, _ = server
+    open_screen(tab, origin, "settings")
+    for accent in ("lime", "amber", "emerald"):
+        tab.locator(f'[data-accent-choice="{accent}"]').click()
+        expect(tab.locator("html")).to_have_attribute("data-accent", accent)
+    tab.get_by_role("button", name="System", exact=True).click()
+    expect(tab.locator('[data-theme-choice="system"]')).to_have_attribute("aria-pressed", "true")
+    expect(tab.locator("#github-connection-status")).to_have_text("Public GitHub API limits apply.")
+    expect(tab.locator("#btn-save-github-token")).to_be_disabled()
+    tab.set_viewport_size({"width": 390, "height": 844})
+    menu = tab.locator("#btn-mobile-menu")
+    menu.click()
+    expect(menu).to_have_attribute("aria-expanded", "true")
+    tab.keyboard.press("Escape")
+    expect(menu).to_have_attribute("aria-expanded", "false")
+    menu.click()
+    tab.locator('.app-sidebar [data-route="overview"]').click()
+    expect(menu).to_have_attribute("aria-expanded", "false")
+    expect(tab.locator("#screen-overview")).to_be_visible()
