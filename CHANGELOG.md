@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### UI follow-up
 
+- Added the ZEROVANT project guide in Markdown and PDF with demo screenshots, tested Windows commands, a GitHub integration matrix and measured results.
+
 - Matched the supplied dashboard reference with a 12-column overview, scrollable findings explorer, a three-column real attack graph and separate suggested-fix panels.
 
 - Ported the supplied landing design and connected it to the real app routes, engine counts, and saved theme.
