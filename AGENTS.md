@@ -1,0 +1,73 @@
+# AGENTS.md - ZEROVANT (CI/CD Pipeline Security Auditor)
+
+Read this file first in every session. It is the standing brief for this repository. Phase prompts only add the phase-specific task.
+
+## Project
+ZEROVANT: static analysis of GitHub Actions workflows (`.github/workflows/*.yml|*.yaml`) from a public GitHub repo, pasted YAML or a local directory. It detects misconfigurations, correlates them into attack chains, scores risk deterministically, explains findings (What / Why / How + YAML fix), stores scan history in SQLite and shows everything in a web dashboard.
+Final-year CSE cybersecurity project. It must be viva-defensible: simple, readable, honest, measured.
+
+Repo: https://github.com/amarnath-a-ai/ZEROVANT.git (branch `main`). Project code lives in `cicd-auditor/`.
+
+## Role
+Act as a senior software engineer, cybersecurity engineer, DevSecOps specialist and Python backend developer. Build production-quality code, not a demo.
+
+## Pipeline and stack
+Ingest (GitHub API / local loader) -> YAML parser (line numbers preserved) -> workflow model -> rule engine (30 rules) -> findings -> chain correlation (10 chains) -> deterministic scoring -> explainability (templates, optional LLM) -> SQLite -> Flask REST API -> dashboard.
+Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/vanilla JS, Chart.js, Cytoscape.js. Optional Anthropic API with a template fallback. No new frameworks unless genuinely necessary.
+
+## Current state (update this section at the end of each phase)
+- Phases 0-9 approved and committed. Latest commit: "phase-9: benchmark and evaluation". 242 tests passing, ruff clean.
+- Rules: 30 (10 core + 20 extension). Chains: 10 (5 core + 5 extra), all data-driven.
+- UI: "Obsidian Liquid Glass" dashboard (adaptive light/dark, glass plus solid content panels). Keep it as is unless a phase says otherwise.
+- GitHub integration exists in `app/integrations/github.py` (PAT, repo fetch, HMAC webhook). It has NOT yet had a security review. Phase 10 must review it.
+- Benchmark: Zizmor v1.32.0 ran; Poutine was skipped (no Windows binary), with documented commands. Never invent Poutine numbers.
+- Open phases: 10 (hardening, docs, demo), 11 (large-scale study and advisory enrichment).
+
+## Stable data contracts
+- Workflow: name, file_path, triggers, permissions, env, jobs, line. Job: id, runs_on, permissions, environment, needs, steps, line. Step: name, uses, run, with, env, line.
+- `uses` is parsed into owner, repository, path, ref, ref_type (sha | tag | branch).
+- Finding: id, rule_id, title, severity, file, job, step, line, evidence, tags, base_score, fingerprint.
+- Chain: id, chain_type, finding_ids, nodes, edges, narrative, chain_score.
+- Explanation: finding_id, what, why, how, fix_diff, source ("template" | "llm").
+- Every model element keeps source line numbers.
+
+## Rules of the engine (do not break)
+- Fingerprint = rule_id + file + job + step name or uses/command text. Never the step index or line number.
+- Chains are scoped to the same job (or workflow, where the definition says so). Core definitions: pwn-request, injection-to-exfil, supply-chain-takeover, deploy-blast-radius, runner-persistence; extra: artifact-poisoning, comment-trigger-takeover, credential-persistence, cache-poisoning-escalation, oidc-abuse. Definitions live in `docs/attack_chains.md` and the data module.
+- Deployment-like jobs are detected by job id/name or deploy commands, never by a push trigger alone.
+- A missing permissions block is lower severity than explicit write-all.
+- Reusable-workflow caller jobs have no steps, runs-on or timeout. Rules about those must skip them.
+- Scoring: finding_score = min(10, severity_weight x exploitability_multiplier). Repo score is 0-100, lower is safer, using the rank-decay formula. AI never sets numbers.
+
+## Hard constraints
+- Never execute, import or shell out to anything from a scanned repo. Never evaluate `${{ }}` expressions.
+- Never log, return, commit or put in an exception any token or secret. Tokens come from environment variables only. Evidence containing secret-like values must be redacted everywhere (UI, API, DB, logs, LLM payloads).
+- Never send whole repositories to an LLM. LLM payloads are bounded and treat evidence as untrusted data.
+- Never hardcode fake findings, chains, scans, metrics, benchmark numbers, participant data or tool outputs. Everything shown must come from the real engine or stored scans.
+- CSP is `default-src 'self'`: no inline scripts, no inline event handlers, vendored libraries, self-hosted fonts.
+- SQL is parameterised only. YAML is safe-loaded only, with size/depth/alias limits.
+- Fix suggestions are suggestions only. Placeholders must look like `<FULL_40_CHAR_COMMIT_SHA>`, never a fake-looking real SHA.
+
+## Working rules (every phase)
+1. Work on ONE phase only. Never start the next phase. Never skip one.
+2. Before changing anything: read README.md, docs/, CHANGELOG.md, then run the full test suite and report the real result.
+3. Write tests alongside code. Never weaken a test or edit ground truth just to pass. If the engine and the ground truth disagree, decide by hand which is wrong and explain.
+4. After each implementation step run pytest and `ruff check`, and show REAL output. Never hide failures or skips.
+5. Keep the scope tight. Do not mix unrelated work (UI redesign, new integrations) into a phase commit. Use separate commits for separate topics.
+6. No placeholders for core functionality. Keep code modular and explainable in a viva.
+7. Update CHANGELOG.md and the "Current state" section above.
+8. Report measured numbers only (coverage via pytest-cov, benchmarks via the script). State precision as well as recall, and label comparison caveats honestly.
+
+## Git
+Before each commit and push run these safety checks: working tree contains only intended changes; no `.env`, `.db`, keys or tokens tracked (also scan the diff for secret patterns); tests pass; ruff clean. Then commit with the message the phase specifies and `git push origin main`. Never force push. If a push fails on authentication, stop and tell me; do not retry in a loop.
+Keep phase prompt files outside this repository.
+
+## End-of-phase report (mandatory)
+1. What was implemented
+2. Files created / modified
+3. How it works
+4. Commands to run and verify
+5. Actual test results (real output)
+6. Remaining limitations (honest)
+7. Git commit message
+Then STOP and wait for the message "Proceed to Phase N."
