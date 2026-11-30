@@ -10,6 +10,7 @@ from typing import Any
 from app.config import Config
 from app.storage.db import get_db_connection, init_db, transaction
 from app.storage.errors import DatabaseIntegrityError, RecordNotFoundError
+from app.storage.workflow_history import changed_workflows
 
 
 def synthetic_repo_identity(source_type: str, target: str) -> tuple[str, str | None]:
@@ -142,6 +143,9 @@ class ScanRepository:
                 SELECT r.id, r.name, r.url, r.created_at,
                        COUNT(s.id) AS scan_count,
                        MAX(s.scanned_at) AS latest_scan_at,
+                       (SELECT id FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_scan_id,
+                       (SELECT commit_sha FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_commit,
+                       (SELECT finding_count FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_findings,
                        (SELECT repo_score FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_score,
                        (SELECT risk_level FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_risk_level
                 FROM repos r
@@ -463,10 +467,11 @@ class ScanRepository:
                     conn.execute(
                         """
                         INSERT INTO workflows (
-                            id, scan_id, file_path, name, triggers_json, line_count
-                        ) VALUES (?, ?, ?, ?, ?, ?);
+                            id, scan_id, file_path, name, triggers_json, line_count, content_digest
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?);
                         """,
-                        (wf_id, scan_id, file_path, wf_name, json.dumps(triggers), line_count),
+                        (wf_id, scan_id, file_path, wf_name, json.dumps(triggers), line_count,
+                         hashlib.sha256(raw.encode("utf-8")).hexdigest() if raw else None),
                     )
 
                 return scan_id
@@ -734,6 +739,29 @@ class ScanRepository:
         previous_score = float(scan_a["repo_score"])
         current_score = float(scan_b["repo_score"])
         score_delta = round(current_score - previous_score, 2)
+        conn = self._connect()
+        try:
+            inventories = {}
+            for scan_id in (scan_a_id, scan_b_id):
+                inventories[scan_id] = conn.execute(
+                    "SELECT file_path, content_digest FROM workflows WHERE scan_id = ?", (scan_id,),
+                ).fetchall()
+            earlier = conn.execute(
+                f"""
+                SELECT DISTINCT f.fingerprint FROM findings f JOIN (
+                    SELECT id FROM scans WHERE repo_id = ? AND {self._scan_order_column} <
+                        (SELECT {self._scan_order_column} FROM scans WHERE id = ?)
+                        AND (SELECT {self._scan_order_column} FROM scans WHERE id = ?) <
+                            (SELECT {self._scan_order_column} FROM scans WHERE id = ?)
+                    ORDER BY {self._scan_order_column} DESC LIMIT 32
+                ) old ON old.id = f.scan_id
+                """, (scan_a["repo_id"], scan_a_id, scan_a_id, scan_b_id),
+            ).fetchall()
+        finally:
+            self._close_if_ephemeral(conn)
+        earlier_fingerprints = {row["fingerprint"] for row in earlier}
+        recurring = [item for item in new_findings if item["fingerprint"] in earlier_fingerprints
+                     and item["fingerprint"] not in a_findings_by_fp]
 
         return {
             "previous_scan": {
@@ -761,6 +789,8 @@ class ScanRepository:
             "new_count": len(new_findings),
             "fixed_count": len(fixed_findings),
             "persisting_count": len(persisting_findings),
+            "recurring_findings": recurring,
+            "workflow_changes": changed_workflows(inventories[scan_a_id], inventories[scan_b_id]),
             # Direct aliases
             "new": new_findings,
             "fixed": fixed_findings,

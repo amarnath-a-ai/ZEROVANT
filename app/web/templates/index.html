@@ -18,22 +18,25 @@
   <link id="__________cytoscape_stylesheet" rel="stylesheet" href="/static/css/details.css">
   {% if hosted_mode %}<link rel="stylesheet" href="{{ url_for('static', filename='css/hosted.css') }}">{% endif %}
 </head>
-<body>
+<body{% if hosted_mode %} data-workspace="true"{% endif %}>
   <!-- Toast Notification Container -->
   <div id="toast-container" aria-live="polite"></div>
 
   <!-- ========================================================================= -->
   <!-- 1. PUBLIC LANDING VIEW                                                    -->
   <!-- ========================================================================= -->
+  {% if not hosted_mode %}
   <div id="view-landing" class="landing-page">
     {% include "landing.html" %}
   </div>
+  {% endif %}
 
   <div id="view-workspace" class="app-workspace hidden">
+    <a class="workspace-skip" href="#workspace-main">Skip to workspace content</a>
     <!-- Left Translucent Sidebar -->
     <aside class="app-sidebar glass" id="workspace-navigation">
       <div class="sidebar-header">
-        <a href="#landing" class="brand-logo" data-route="landing">
+        <a href="{{ url_for('home') if hosted_mode else '#landing' }}" class="brand-logo" data-route="landing">
           <span class="sidebar-logo" data-brand-mark="true" data-size="26"></span>
           <span>ZEROVANT</span>
         </a>
@@ -125,7 +128,7 @@
       </header>
 
       <!-- Viewport / Screens -->
-      <main class="app-content">
+      <main class="app-content" id="workspace-main" tabindex="-1">
         {% if hosted_mode %}
         <section id="screen-monitoring" class="app-screen hidden">
           <div class="page-header"><div><h2 class="page-title">Monitoring</h2><p class="page-desc">Track default-branch workflow security. Automatic checks require a running scheduler.</p></div></div>
@@ -175,6 +178,13 @@
             <div><h2 class="page-title">Overview</h2><p class="page-desc">Security posture across stored workflow scans.</p></div>
           </div>
           <p id="overview-status" class="page-status hidden" role="status"></p>
+          {% if hosted_mode %}
+          <article class="solid settings-panel mb-4">
+            <div class="panel-heading"><h3>Workspace activity</h3><a href="{{ url_for('hosted.guide') }}">Getting started</a></div>
+            <p id="workspace-activity-status" class="page-status" role="status">Loading workspace activity…</p>
+            <div id="workspace-activity"></div>
+          </article>
+          {% endif %}
           <div class="overview-grid">
             <article class="solid overview-score-card">
               <div class="overview-gauge">
@@ -270,6 +280,15 @@
           </div>
 
           <div class="glass-card pad-150">
+            <div class="findings-search-wrap">
+              <input class="input-field" id="repository-search" type="search" aria-label="Search repositories" placeholder="Search repositories">
+              {% if hosted_mode %}
+              <select class="select-field" id="repository-connection" aria-label="Filter by repository connection">
+                <option value="">All sources</option><option value="public">Connected public</option>
+                <option value="private">Connected private</option><option value="other">Other scan sources</option>
+              </select>
+              {% endif %}
+            </div>
             <div class="table-responsive">
               <table class="glass-table">
                 <thead>
@@ -278,7 +297,7 @@
                     <th>Target URL</th>
                     <th>Total Scans</th>
                     <th>Latest Risk · Lower Is Safer</th>
-                    <th>First Added</th>
+                    <th>Latest Successful Scan</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -303,6 +322,7 @@
               <h2 class="page-title">Findings</h2>
               <p class="page-desc">Detected security issues in a stored scan.</p>
               <p id="findings-scan-label" class="field-help"></p>
+              <div id="findings-report-links" class="monitor-actions"></div>
             </div>
           </div>
 
@@ -318,8 +338,12 @@
             </div>
 
             <div class="findings-search-wrap">
+              <select class="select-field" id="findings-repository" aria-label="Filter by repository"><option value="">Current scan</option></select>
               <select class="select-field" id="findings-category" aria-label="Filter by category"><option value="">Category: All</option></select>
               <select class="select-field" id="findings-tier" aria-label="Filter by tier"><option value="">Tier: All</option></select>
+              <select class="select-field" id="findings-workflow" aria-label="Filter by workflow"><option value="">Workflow: All</option></select>
+              <select class="select-field" id="findings-rule" aria-label="Filter by rule"><option value="">Rule: All</option></select>
+              <select class="select-field" id="findings-posture" aria-label="Filter by finding status"><option value="">Status: All</option></select>
               <select class="select-field" id="findings-sort" aria-label="Sort findings"><option value="score">Finding score</option><option value="severity">Severity</option><option value="location">File and line</option></select>
               <input type="text" id="findings-search-input" aria-label="Filter findings" class="input-field" placeholder="Search by rule, title, or file...">
             </div>
@@ -348,6 +372,11 @@
                 </tbody>
               </table>
             </div>
+            <div class="monitor-actions findings-pagination">
+              <button type="button" class="btn btn-outline btn-sm" id="findings-previous" hidden>Previous page</button>
+              <button type="button" class="btn btn-outline btn-sm" id="findings-next" hidden>Next page</button>
+              <span id="findings-count-status" class="field-help" role="status"></span>
+            </div>
           </div>
 
           <div class="findings-summary hidden" id="findings-summary"></div>
@@ -358,7 +387,7 @@
         <!-- ================================================================= -->
         <section id="screen-attack-graph" class="app-screen hidden">
           <div class="page-header">
-            <div><h2 class="page-title">Attack Graph</h2><p class="page-desc" id="graph-scan-label">Correlated paths from a stored workflow scan.</p></div>
+              <div><h2 class="page-title">Attack Graph</h2><p class="page-desc">These hypothetical paths describe how findings could combine. They do not establish that an incident occurred.</p><p class="page-desc" id="graph-scan-label">Correlated paths from a stored workflow scan.</p></div>
           </div>
           <div class="segmented neo graph-view-switch" id="graph-view-controls" role="group" aria-label="Attack path view">
             <button class="filter-tab active" id="btn-graph-view" type="button" aria-pressed="true">Graph</button>
@@ -462,6 +491,7 @@
                   <div class="remediation-actions">
                     <button type="button" class="btn btn-outline btn-sm hidden" id="btn-validate-fix">Validate at scanned commit</button>
                     <button type="button" class="btn btn-outline btn-sm hidden" id="btn-approve-fix">Approve local PR plan</button>
+                    <a class="btn btn-outline btn-sm hidden" id="remediation-report">Download validation report</a>
                   </div>
                   <p id="remediation-validation-status" class="page-status" role="status"></p>
                   <pre id="remediation-validated-patch" class="diff-code-body hidden" aria-label="Validated before and after patch"></pre>

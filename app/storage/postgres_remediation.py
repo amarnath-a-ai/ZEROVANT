@@ -44,6 +44,23 @@ class RemediationStore:
         with workspace_transaction(self.engine, principal) as conn:
             return self._get(conn, principal, proposal)
 
+    def pending(self, principal):
+        with workspace_transaction(self.engine, principal) as conn:
+            rows = conn.execute(text("""
+                SELECT scan_id, finding_id FROM zerovant.remediation_proposals
+                WHERE workspace_id=:workspace AND approved_at IS NULL
+                ORDER BY created_at DESC, id LIMIT 100
+            """), {"workspace": principal.workspace_id}).mappings()
+            return [dict(row) for row in rows]
+
+    def report(self, principal, proposal):
+        with workspace_transaction(self.engine, principal) as conn:
+            row = conn.execute(text("""
+                SELECT scan_id, finding_id, base_sha, evidence, approved_at IS NOT NULL AS approved
+                FROM zerovant.remediation_proposals WHERE workspace_id=:workspace AND id=:id
+            """), {"workspace": principal.workspace_id, "id": proposal}).mappings().one_or_none()
+            return dict(row) if row else None
+
     def approve(self, principal, proposal):
         with workspace_transaction(self.engine, principal, require_write=True) as conn:
             conn.execute(text("""

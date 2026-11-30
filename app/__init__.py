@@ -141,8 +141,16 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
         app.logger.warning("Storage operation failed.")
         return jsonify({"error": {"code": "STORAGE_UNAVAILABLE", "message": "Storage is unavailable."}}), 503
 
-    # Web UI Dashboard & Landing Page (Phase 8)
     @app.route("/")
+    def home():
+        if mode == "hosted" and request.headers.get("Accept") != "application/json":
+            return render_template(
+                "public_landing.html", hosted_mode=True, signed_in=bool(g.account_id),
+                rule_count=len(default_registry.list_rules()), chain_count=len(CHAIN_DEFINITIONS),
+            )
+        return index()
+
+    @app.route("/workspace")
     def index():
         if request.headers.get("Accept") == "application/json":
             return jsonify({

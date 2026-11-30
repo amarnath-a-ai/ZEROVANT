@@ -107,7 +107,9 @@ function renderHistory(scans, emptyMessage) {
     const action = node('td');
     link.href = '#findings?scan_id=' + encodeURIComponent(scan.scan_id);
     action.append(link);
-    row.append(node('td', scan.scanned_at || '—'), node('td', displayScore(scan.repo_score)),
+    const when = node('td', scan.scanned_at || '—');
+    when.append(node('div', scan.commit_sha || 'Commit unavailable', 'mono field-help'));
+    row.append(when, node('td', displayScore(scan.repo_score)),
       node('td', scan.finding_count), node('td', scan.chain_count), action);
     return row;
   }));
@@ -224,6 +226,29 @@ async function runComparison() {
       </div>
     ` : ''}
   `;
+  const historySummary = node('section', '', 'solid pad-150 mb-4');
+  historySummary.append(node('h3', 'Risk and workflow changes'));
+  historySummary.append(node('p', 'Risk ' + displayScore(diff.previous_score) + ' → ' +
+    displayScore(diff.current_score) + ' / 100 · lower is safer'));
+  const recurring = diff.recurring_findings || [];
+  historySummary.append(node('p', recurring.length + ' recurring findings within retained comparison history.'));
+  const compareFindings = node('a', 'Explore findings by status', 'btn btn-outline btn-sm');
+  compareFindings.href = '#findings?' + new URLSearchParams({ scan_id: scanB, baseline: scanA });
+  historySummary.append(compareFindings);
+  const changes = diff.workflow_changes;
+  if (changes) {
+    const items = node('ul');
+    for (const [title, paths] of [
+      ['Added', changes.added], ['Edited', changes.edited], ['Removed', changes.removed],
+      ['Renamed (unchanged contents)', changes.renamed.map((item) => item.from + ' → ' + item.to)],
+      ['Edit status unavailable', changes.unverified],
+    ]) {
+      for (const path of paths) items.append(node('li', title + ' · ' + path));
+    }
+    if (items.children.length) historySummary.append(items);
+    else historySummary.append(node('p', 'No workflow changes recorded between these scans.'));
+  }
+  container.prepend(historySummary);
 }
 
 export const ComparisonModule = {

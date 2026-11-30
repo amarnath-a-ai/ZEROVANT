@@ -63,6 +63,11 @@ def test_hosted_guest_scan_and_protected_dashboard(chromium, hosted_tls_server):
         page.on("pageerror", lambda error: errors.append(str(error)))
         response = page.goto(origin)
         assert response.headers["content-security-policy"].startswith("default-src 'self'")
+        expect(page.get_by_role("heading", name=re.compile("Defend Your"))).to_be_visible()
+        page.get_by_role("link", name="Sign Up").click()
+        expect(page.get_by_role("heading", name="Create your ZEROVANT workspace")).to_be_visible()
+        expect(page.get_by_text("Google sign-in is unavailable")).to_be_visible()
+        page.get_by_role("link", name="Sign In", exact=True).click()
         expect(page.get_by_role("heading", name="Sign in to ZEROVANT")).to_be_visible()
         assert page.get_by_role("button", name="Continue with GitHub").count() == 0
         assert page.get_by_role("button", name="Continue with Google").count() == 0
@@ -158,7 +163,7 @@ def test_github_connections_is_visible_only_when_configured(chromium, hosted_tls
             return route.fulfill(json={"monitors": [state]})
 
         page.route(origin + "/api/monitors", monitor_requests)
-        page.goto(origin + "/#monitoring")
+        page.goto(origin + "/workspace#monitoring")
         expect(page.get_by_text("Automatic checks require a running scheduler.", exact=False)).to_be_visible()
         page.get_by_label("Connected repository").select_option("77")
         page.get_by_role("button", name="Monitor connected repository").click()
@@ -177,9 +182,11 @@ def test_github_connections_is_visible_only_when_configured(chromium, hosted_tls
 
 
 def test_remediation_preview_and_local_approval_in_chromium(chromium, hosted_tls_server):
+    from types import SimpleNamespace
+
     origin, app = hosted_tls_server
     app.extensions["hosted_accounts"].add("remediation-member", "test-only browser login")
-    app.extensions["remediation_store"] = object()
+    app.extensions["remediation_store"] = SimpleNamespace(pending=lambda _: [])
     context = chromium.new_context(ignore_https_errors=True)
     scan = {
         "id": "scan-controlled-remediation",
@@ -212,7 +219,7 @@ def test_remediation_preview_and_local_approval_in_chromium(chromium, hosted_tls
         page.route(origin + "/api/scans/" + scan["id"], lambda route: route.fulfill(json=scan))
         page.route(origin + "/api/remediation/preview", preview_request)
         page.route(origin + "/api/remediation/" + "a" * 64 + "/approve", approve_request)
-        page.goto(origin + "/#remediation?scan_id=" + scan["id"])
+        page.goto(origin + "/workspace#remediation?scan_id=" + scan["id"])
         page.get_by_role("button", name="Validate at scanned commit").click()
         expect(page.get_by_text("Static validation passed.", exact=False)).to_be_visible()
         expect(page.get_by_label("Validated before and after patch")).to_contain_text("timeout-minutes")

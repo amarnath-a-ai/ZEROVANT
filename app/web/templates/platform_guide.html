@@ -1,0 +1,17 @@
+{% extends "account_base.html" %}
+{% block title %}Platform guide{% endblock %}
+{% block panel %}guest-panel{% endblock %}
+{% block content %}
+  <h1>Get started with ZEROVANT</h1>
+  <ol class="onboarding-steps">
+    <li><strong>Run a first scan.</strong> Paste a GitHub Actions workflow or enter a public GitHub URL in the guest scanner. Guest results disappear when you leave.</li>
+    <li><strong>Save a scan in your workspace.</strong> Sign in with an available provider. Your first provider sign-in creates an owner workspace. Use Account to see your role or switch workspaces.</li>
+    <li><strong>Connect a repository separately.</strong> As a workspace owner, open Connect GitHub, verify the existing installation, and select an approved repository. The App reads metadata and workflow contents. Signing in with GitHub grants identity access only.</li>
+    <li><strong>Review the result.</strong> Start with Findings, then open the Attack Graph for possible paths. Lower scores indicate fewer or less severe detected risks. The graph models possibilities rather than incidents.</li>
+    <li><strong>Track changes and review fixes.</strong> Monitoring checks the default branch when a scheduler runs. Remediation shows suggested changes. An owner can approve a validated local plan for an eligible exact-commit finding.</li>
+  </ol>
+  <div class="monitor-actions account-actions">
+    <a class="btn btn-primary" href="{{ url_for('identity.guest') }}">Open guest scanner</a>
+    <a class="btn btn-outline" href="{{ url_for('index') if signed_in else url_for('hosted.login') }}">{{ 'Open workspace' if signed_in else 'Sign In' }}</a>
+  </div>
+{% endblock %}

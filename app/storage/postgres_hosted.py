@@ -35,6 +35,7 @@ def check_postgres_ready(engine: Engine) -> None:
     with runtime_transaction(engine) as conn:
         # Check control-plane capabilities and the existing scan relations without reading any records.
         conn.execute(text("SELECT * FROM zerovant.session_workspace('', 0)")).all()
+        conn.execute(text("SELECT content_digest FROM zerovant.workflows LIMIT 0"))
         conn.execute(text("""
             SELECT s.id FROM zerovant.scans s
             JOIN zerovant.repos r ON r.workspace_id = s.workspace_id AND r.id = s.repo_id

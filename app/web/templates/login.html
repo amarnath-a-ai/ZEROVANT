@@ -1,17 +1,22 @@
 {% extends "account_base.html" %}
-{% block title %}Sign in{% endblock %}
+{% block title %}{{ 'Sign up' if signup else 'Sign in' }}{% endblock %}
 {% block content %}
-  <h1>Sign in to ZEROVANT</h1>
+  <h1>{{ 'Create your ZEROVANT workspace' if signup else 'Sign in to ZEROVANT' }}</h1>
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-  {% if providers %}
-    <p>Sign in to view your private workspace and scan history.</p>
-    {% for provider, label in providers.items() %}
+  <p>{{ 'Your first provider sign-in creates a personal workspace.' if signup else 'Sign in to view your workspace and scan history.' }}</p>
+  <p>Signing in with GitHub identifies you. Repository access is a separate step.</p>
+  {% for provider, label in [('github', 'GitHub'), ('google', 'Google')] %}
+    {% if provider in providers %}
     <form action="{{ url_for('identity.start', provider_name=provider) }}" method="post">
       <button class="btn btn-primary" type="submit">Continue with {{ label }}</button>
     </form>
-    {% endfor %}
-  {% else %}
-    <p>Use the account your operator created for you.</p>
+    {% else %}
+    <p class="field-help">{{ label }} sign-in is unavailable on this instance.</p>
+    {% endif %}
+  {% endfor %}
+  {% if operator_login %}
+    <h2>Local development account</h2>
+    <p>Use your pre-provisioned local account.</p>
     <form action="{{ url_for('hosted.login') }}" method="post">
       <label class="input-label" for="username">Username</label>
       <input class="input-field" id="username" name="username" autocomplete="username" maxlength="64" required>
@@ -20,5 +25,8 @@
       <button class="btn btn-primary" type="submit">Sign in</button>
     </form>
   {% endif %}
-  <p><a class="btn btn-outline" href="{{ url_for('identity.guest') }}">Continue as Guest</a></p>
+  <div class="monitor-actions account-actions">
+    <a class="btn btn-outline" href="{{ url_for('identity.guest') }}">Continue as Guest</a>
+    <a class="btn btn-outline" href="{{ url_for('hosted.login') if signup else url_for('hosted.signup') }}">{{ 'Sign In' if signup else 'Sign Up' }}</a>
+  </div>
 {% endblock %}

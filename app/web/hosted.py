@@ -3,6 +3,7 @@
 import os
 import re
 from functools import partial
+from ipaddress import ip_address
 from pathlib import Path
 from threading import BoundedSemaphore
 from urllib.parse import urlsplit
@@ -71,7 +72,10 @@ def _attempts_exhausted(client_id: str, username: str) -> int:
 
 
 def _login_page(message: str = "", status: int = 200):
-    return make_response(render_template("login.html", error=message, providers=providers()), status)
+    return make_response(render_template(
+        "login.html", error=message, providers=providers(),
+        operator_login=current_app.extensions["hosted_operator_login"],
+    ), status)
 
 
 @hosted.route("/login", methods=["GET", "POST"])
@@ -82,6 +86,8 @@ def login():
         return _login_page("Your session ended. Sign in again." if request.args.get("expired") == "1" else "")
     if providers():
         return _login_page("Choose an available sign-in provider.", 405)
+    if not current_app.extensions["hosted_operator_login"]:
+        return _login_page("Sign-in is unavailable on this instance.", 405)
 
     request.max_content_length = 4096
     username = request.form.get("username", "")
@@ -106,6 +112,18 @@ def login():
         return _login_page("The username or password was incorrect.", 401)
 
     return session_response(token, "index", _anchor="overview")
+
+
+@hosted.get("/signup")
+def signup():
+    if g.account_id:
+        return redirect(url_for("index", _anchor="overview"), code=303)
+    return render_template("login.html", providers=providers(), signup=True)
+
+
+@hosted.get("/guide")
+def guide():
+    return render_template("platform_guide.html", signed_in=bool(g.account_id))
 
 
 @hosted.post("/logout")
@@ -209,11 +227,16 @@ def register_hosted(app: Flask) -> None:
 def _register_identity(app: Flask):
     configured = any(os.environ.get(f"ZEROVANT_SUPABASE_{provider}_{setting}")
                      for provider in ("GITHUB", "GOOGLE") for setting in ("URL", "KEY"))
-    mode = os.environ.get("ZEROVANT_HOSTED_AUTH", "supabase" if configured else "operator")
-    if mode not in {"operator", "supabase"} or (mode == "operator" and configured):
+    mode = os.environ.get("ZEROVANT_HOSTED_AUTH") or (
+        "supabase" if configured else "operator" if app.testing else "disabled"
+    )
+    if mode not in {"disabled", "operator", "supabase"} or (mode != "supabase" and configured):
         raise RuntimeError("Select a valid hosted authentication mode.")
+    if mode == "operator" and not app.testing and not _loopback(urlsplit(app.config["PUBLIC_ORIGIN"]).hostname):
+        raise RuntimeError("Operator sign-in requires a loopback HTTPS origin.")
+    app.extensions["hosted_operator_login"] = mode == "operator"
     app.extensions["hosted_providers"] = {}
-    if mode == "operator":
+    if mode != "supabase":
         return
     if "hosted_readiness" not in app.extensions:
         raise RuntimeError("Supabase authentication requires hosted PostgreSQL.")
@@ -238,6 +261,15 @@ def _register_identity(app: Flask):
     app.extensions["hosted_identity"] = store
     app.extensions["hosted_accounts"].external_only = True
     app.extensions["hosted_readiness"] = readiness
+
+
+def _loopback(host):
+    if host == "localhost":
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def _register_postgres(app: Flask, database_url: str):
@@ -312,7 +344,11 @@ def _protect_hosted(app: Flask, origin: str):
                 return response, status, {"Retry-After": str(retry_after)}
             return reserve_hosted_scan_slot()
 
-        g.account_id = _account_store().account_for_session(request.cookies.get(COOKIE, ""))
+        token = request.cookies.get(COOKIE)
+        auth_enabled = app.extensions["hosted_operator_login"] or app.extensions.get("hosted_identity")
+        g.account_id = _account_store().account_for_session(token) if token and auth_enabled else None
+        if endpoint in {"home", "hosted.signup", "hosted.guide"}:
+            return None
         if g.account_id and endpoint in {"api.trigger_scan", "github_app.scan"}:
             accounts = _account_store()
             if hasattr(accounts, "admit_scan"):
@@ -327,7 +363,7 @@ def _protect_hosted(app: Flask, origin: str):
             return None
         if request.path.startswith("/api/"):
             return _error(401, "SIGN_IN_REQUIRED", "Sign in to access this workspace.")
-        return redirect(url_for("hosted.login"), code=303)
+        return redirect(url_for("hosted.login", expired=1 if token else None), code=303)
 
     @app.teardown_request
     def release_scan_slot(_error):

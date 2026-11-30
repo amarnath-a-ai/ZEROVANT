@@ -204,15 +204,16 @@ def markdown_summary(report: dict) -> str:
 
 
 def sarif_report(report: dict) -> dict:
-    info = report["provenance"]
+    info = report.get("provenance")
+    provenance = {"versionControlProvenance": [{
+        "repositoryUri": "https://github.com/" + info["repository"], "revisionId": info["commit_sha"],
+    }]} if info else {}
     return {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",
         "runs": [{
             "tool": {"driver": {"name": "ZEROVANT"}},
-            "versionControlProvenance": [{
-                "repositoryUri": "https://github.com/" + info["repository"], "revisionId": info["commit_sha"],
-            }],
+            **provenance,
             "results": [{
                 "ruleId": f["rule_id"],
                 "level": "error" if f["severity"] in {"HIGH", "CRITICAL"} else "warning",

@@ -61,10 +61,56 @@ function renderAudits(scans) {
   });
 }
 
+async function renderWorkspace(version) {
+  const status = document.getElementById('workspace-activity-status');
+  if (!status) return;
+  const output = document.getElementById('workspace-activity');
+  output.replaceChildren();
+  setStatus(status, 'Loading workspace activity…');
+  const result = await api.request('/workspace-summary');
+  if (version !== fetchVersion || window.router.currentRoute !== 'overview') return;
+  if (!result.ok) {
+    setStatus(status, result.message);
+    return;
+  }
+  setStatus(status);
+  const { connected, monitoring, pending } = result.data;
+  const latest = monitoring.filter((item) => item.last_checked)
+    .sort((a, b) => b.last_checked - a.last_checked);
+  const failures = monitoring.filter((item) => Number(item.failure_count) > 0 || item.last_status === 'revoked');
+  const rows = node('ul');
+  const monitoringLabel = node('a', 'Monitoring');
+  monitoringLabel.href = '#monitoring';
+  output.append(
+    node('p', (connected == null ? 'GitHub App unavailable' : connected + ' connected repositories') +
+      ' · ' + monitoring.filter((item) => item.enabled).length + ' enabled schedules · ' +
+      (pending == null ? 'Validated plans unavailable' : pending.length + ' plans awaiting owner approval')),
+    node('p', failures.length ? failures.length + ' monitors need attention.' : 'No monitor failures recorded.'),
+    monitoringLabel,
+  );
+  for (const item of latest.slice(0, 5)) {
+    const row = node('li', item.repository + ' · ' + new Date(item.last_checked * 1000).toLocaleString());
+    if (item.changes) {
+      const { introduced, resolved, persistent, recurring } = item.changes;
+      row.append(node('span', ` · ${introduced} introduced · ${resolved} resolved · ${persistent} persistent · ${recurring} recurring`));
+    }
+    rows.append(row);
+  }
+  for (const item of (pending || []).slice(0, 5)) {
+    const link = node('a', 'Review validated plan');
+    link.href = '#remediation?' + new URLSearchParams({ scan_id: item.scan_id, finding_id: item.finding_id });
+    const row = node('li');
+    row.append(link);
+    rows.append(row);
+  }
+  if (rows.children.length) output.append(rows);
+}
+
 async function init() {
   const version = ++fetchVersion;
   const status = document.getElementById('overview-status');
   setStatus(status, 'Loading scan history…');
+  const workspace = renderWorkspace(version);
   const result = await api.getStats();
   if (version !== fetchVersion || window.router.currentRoute !== 'overview') return;
   if (!result.ok) {
@@ -101,6 +147,7 @@ async function init() {
   }));
   renderAudits(stats.recent_scans || []);
   renderCharts();
+  await workspace;
 }
 
 window.addEventListener('themeChanged', () => {

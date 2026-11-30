@@ -53,6 +53,11 @@ def init_db(db_path: str | Path | None = None, *, hosted_workspace: bool = False
     try:
         schema = SCHEMA_FILE.read_text(encoding="utf-8")
         conn.executescript(schema)
+        # Serialize inspection and upgrade across local Flask workers.
+        if not any(row[1] == "content_digest" for row in conn.execute("PRAGMA table_info(workflows)")):
+            conn.execute("BEGIN IMMEDIATE")
+            if not any(row[1] == "content_digest" for row in conn.execute("PRAGMA table_info(workflows)")):
+                conn.execute("ALTER TABLE workflows ADD COLUMN content_digest TEXT")
         conn.commit()
     except sqlite3.Error as exc:
         if getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_FULL:

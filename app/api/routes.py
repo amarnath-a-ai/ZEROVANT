@@ -1,6 +1,7 @@
 """Flask API route handlers."""
 
 import hashlib
+import re
 from contextlib import closing
 
 from flask import Blueprint, current_app, g, jsonify, request
@@ -158,6 +159,22 @@ def trigger_scan():
     return _submit_scan()
 
 
+@api_bp.get("/workspace-summary")
+def workspace_summary():
+    if current_app.config["ZEROVANT_MODE"] != "hosted":
+        return "", 404
+    extensions = current_app.extensions
+    account = g.account_id
+    monitors = extensions["hosted_monitors"].list(account)
+    connections = extensions.get("github_app_store")
+    remediation = extensions.get("remediation_store")
+    return jsonify({
+        "connected": len(connections.repositories(account)) if connections else None,
+        "monitoring": monitors,
+        "pending": remediation.pending(account) if remediation else None,
+    })
+
+
 @api_bp.post("/guest/scan")
 def guest_scan():
     """Return a one-time result without making it available through history APIs."""
@@ -288,6 +305,43 @@ def get_scan(scan_id: str):
     return jsonify(scan), 200
 
 
+@api_bp.get("/scans/<scan_id>/export/<kind>")
+def export_scan(scan_id, kind):
+    """Download an authorized stored scan. Markdown is served as an attachment."""
+    types = {"json": "application/json", "sarif": "application/sarif+json", "markdown": "text/markdown"}
+    if kind not in types or not 1 <= len(scan_id) <= 128:
+        return "", 404
+    scan = get_repository().get_scan(scan_id)
+    if scan is None:
+        return "", 404
+
+    if kind == "sarif":
+        from app.action_scan import sarif_report
+
+        findings = [{"rule_id": item["rule_id"], "severity": item["severity"],
+                     "file": item["file_path"], "line": item["line_number"]} for item in scan["findings"]]
+        response = jsonify(sarif_report({"findings": findings}))
+    elif kind == "markdown":
+        lines = ["# ZEROVANT scan summary", "",
+                 f"- Repository risk: **{scan['repo_score']:.2f}/100** (lower is safer)",
+                 f"- Findings: {len(scan['findings'])} · Chains: {len(scan['chains'])}"]
+        if re.fullmatch(r"[0-9a-f]{40}", scan["commit_sha"] or ""):
+            lines.append(f"- Commit: `{scan['commit_sha']}`")
+        lines += ["", "## Findings by rule", ""]
+        for rule in default_registry.list_rules():
+            count = sum(item["rule_id"] == rule.id for item in scan["findings"])
+            if count:
+                lines.append(f"- {rule.id}: {count}")
+        response = current_app.response_class("\n".join(lines) + "\n")
+    else:
+        response = jsonify(scan)
+    response.mimetype = types[kind]
+    suffix = "md" if kind == "markdown" else kind
+    response.headers["Content-Disposition"] = f'attachment; filename="zerovant-scan.{suffix}"'
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @api_bp.route("/repos", methods=["GET"])
 def list_repos():
     """List registered repositories with summary statistics and scan counts."""
@@ -306,6 +360,11 @@ def list_repos():
 
     repo_mgr = get_repository()
     repos = repo_mgr.list_repos(limit=limit, offset=offset)
+    if store := current_app.extensions.get("github_app_store"):
+        connected = {f"github-app:{row['id']}": row for row in store.repositories(g.account_id)}
+        for repo in repos:
+            if grant := connected.get(repo["name"]):
+                repo["connection"] = "private" if grant["private"] else "public"
     return jsonify({"repos": repos, "total": len(repos)}), 200
 
 

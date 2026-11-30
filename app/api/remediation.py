@@ -136,3 +136,15 @@ def approve(proposal):
     if not store.approve(g.account_id, proposal):
         raise AppDenied()
     return jsonify({"status": "approved_locally", "branch": branch_for(proposal), "remote_write": False})
+
+
+@remediation.get("/<proposal>/report")
+def report(proposal):
+    if not re.fullmatch(r"[a-f0-9]{64}", proposal):
+        raise AppDenied()
+    record = current_app.extensions["remediation_store"].report(g.account_id, proposal)
+    if not record:
+        raise AppDenied()
+    response = jsonify(record | {"remote_write": False})
+    response.headers["Content-Disposition"] = 'attachment; filename="zerovant-remediation.json"'
+    return response

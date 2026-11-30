@@ -19,6 +19,7 @@ let selectedVersion = 0;
 let proposal = null;
 const validate = document.getElementById('btn-validate-fix');
 const approve = document.getElementById('btn-approve-fix');
+const report = document.getElementById('remediation-report');
 const validationStatus = document.getElementById('remediation-validation-status');
 const validatedPatch = document.getElementById('remediation-validated-patch');
 const supported = new Set(['missing-timeout', 'persist-credentials']);
@@ -53,6 +54,8 @@ function render() {
     approve.disabled = false;
     validate.classList.toggle('hidden', !connectedScan || !supported.has(item.rule_id));
     approve.classList.add('hidden');
+    report.classList.add('hidden');
+    report.removeAttribute('href');
     validatedPatch.classList.add('hidden');
     validatedPatch.textContent = '';
     setStatus(validationStatus, !connectedScan || supported.has(item.rule_id) ? '' : 'Human review required for this rule.');
@@ -120,6 +123,7 @@ validate?.addEventListener('click', async () => {
   proposal = null;
   validate.disabled = true;
   approve.classList.add('hidden');
+  report.classList.add('hidden');
   validatedPatch.classList.add('hidden');
   setStatus(validationStatus, 'Checking the exact workflow snapshot…');
   const res = await api.request('/remediation/preview', {
@@ -133,6 +137,8 @@ validate?.addEventListener('click', async () => {
   }
   const data = res.data;
   proposal = data.id;
+  report.href = '/api/remediation/' + encodeURIComponent(proposal) + '/report';
+  report.classList.remove('hidden');
   setStatus(validationStatus, `Static validation passed. Repository risk ${data.before_risk} → ${data.after_risk}. ${data.resolved_count} resolved, ${data.new_count} new. ${data.warning}`);
   validatedPatch.textContent = data.patch;
   validatedPatch.classList.remove('hidden');

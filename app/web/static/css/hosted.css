@@ -13,6 +13,11 @@
 }
 
 .account-panel p { margin-top: .6rem; }
+.account-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; margin-bottom: 1.4rem; }
+.account-navigation button { margin-inline-start: auto; min-width: 44px; min-height: 44px; }
+.account-actions { margin-top: 1rem; }
+.onboarding-steps { padding-inline-start: 1.5rem; }
+.onboarding-steps li { margin-block: .8rem; }
 .account-panel form { display: grid; gap: .65rem; margin-top: 1.25rem; }
 .account-panel form .btn { justify-self: start; margin-top: .5rem; }
 .account-panel h2 { margin-top: 1.3rem; font-size: 1.05rem; }
@@ -35,3 +40,13 @@
 .monitor-list li { padding-block: .75rem; border-top: 1px solid var(--border-solid); }
 .monitor-list p { margin-block: .25rem .65rem; overflow-wrap: anywhere; }
 .monitor-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+@media (max-width: 920px) {
+  [data-workspace] .app-topbar { flex-wrap: wrap; padding-block: .5rem; }
+  [data-workspace] .topbar-left { flex: 1 1 11rem; width: auto; }
+  [data-workspace] .topbar-right { flex-wrap: wrap; gap: .5rem; }
+}
+@media (max-width: 690px) {
+  [data-workspace] .topbar-left { flex-basis: 100%; }
+  [data-workspace] .app-sidebar { top: 8.25rem; }
+}

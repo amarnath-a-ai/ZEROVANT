@@ -83,6 +83,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-route]');
     if (button) router.navigate(button.dataset.route);
+    if (event.target.closest('.workspace-skip')) {
+      event.preventDefault();
+      document.getElementById('workspace-main').focus();
+    }
   });
 
   const mobileToggle = document.getElementById('btn-mobile-menu');

@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS workflows (
     name TEXT,
     triggers_json TEXT,
     line_count INTEGER,
+    content_digest TEXT,
     FOREIGN KEY(scan_id) REFERENCES scans(id) ON DELETE CASCADE
 );
 

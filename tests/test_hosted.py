@@ -71,7 +71,12 @@ def test_hosted_public_surface_and_session_headers(hosted_app):
     client = hosted_app.test_client()
     store = hosted_app.extensions["hosted_accounts"]
     store.add("Alice", PASSWORD)
-    assert get(client, "/").location == "/login"
+    home = get(client, "/")
+    assert home.status_code == 200 and b"Continue as Guest" in home.data
+    assert b'id="view-workspace"' not in home.data
+    assert get(client, "/workspace").location == "/login"
+    assert get(client, "/signup").status_code == 200
+    assert get(client, "/guide").status_code == 200
     assert get(client, "/register").status_code == 404
     assert get(client, "/api/stats").status_code == 401
     assert get(client, "/api/health").status_code == 200
@@ -98,7 +103,7 @@ def test_hosted_public_surface_and_session_headers(hosted_app):
     assert cookie.startswith(COOKIE + "=")
     assert all(attribute in cookie for attribute in ("Secure", "HttpOnly", "SameSite=Lax", "Path=/"))
     assert "Domain=" not in cookie
-    shell = get(client, "/")
+    shell = get(client, "/workspace")
     assert shell.status_code == 200
     assert shell.headers["Cache-Control"] == "no-store"
     assert b"Sign out" in shell.data

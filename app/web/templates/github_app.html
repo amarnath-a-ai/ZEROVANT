@@ -5,6 +5,7 @@
   <h1>GitHub connections</h1>
   <p><a href="{{ url_for('index', _anchor='overview') }}">Back to dashboard</a></p>
   <p>Repository metadata and contents are read-only. GitHub sign-in and repository access are managed separately.</p>
+  {% if manage %}<p>Verify the existing installation, open Select repositories, and connect an authorized repository. Then scan it here or schedule a check in Monitoring.</p>{% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   {% if manage %}
   <p><a href="{{ install_url }}" rel="noreferrer" target="_blank">Install or manage this App on GitHub</a></p>

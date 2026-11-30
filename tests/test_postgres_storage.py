@@ -243,7 +243,7 @@ def test_app_monitor_push_poll_and_finding_lifecycle(app_monitoring, monkeypatch
     assert _post(item.owner, path, json={"github_repo_id": "843", "workspace_id": "forged"}).status_code == 400
     monitor = _post(item.owner, path, json={"github_repo_id": "843", "interval_hours": 1})
     assert monitor.status_code == 201
-    assert b"Monitor connected repository" in item.owner.get("/", base_url=ORIGIN).data
+    assert b"Monitor connected repository" in item.owner.get("/workspace", base_url=ORIGIN).data
     monitor_id = monitor.json["id"]
     assert _post(item.other, f"{path}/{monitor_id}/check").status_code == 404
     assert item.run() == {"scanned": 1}
@@ -338,6 +338,12 @@ def test_validated_remediation_approval_is_scoped_and_commit_pinned(app_monitori
     assert "timeout-minutes: 15" in proposal.json["patch"] and "echo" not in proposal.json["patch"]
     assert proposal.json["new_count"] == 0 and proposal.json["after_risk"] < proposal.json["before_risk"]
     assert _post(item.owner, url, json=request_data).json["id"] == proposal.json["id"]
+    report_path = "/api/remediation/" + proposal.json["id"] + "/report"
+    assert item.owner.get(report_path, base_url=ORIGIN).json["approved"] is False
+    assert item.other.get(report_path, base_url=ORIGIN).status_code == 404
+    assert item.owner.get("/api/workspace-summary", base_url=ORIGIN).json["pending"] == [
+        {"scan_id": local_scan, "finding_id": finding["id"]},
+    ]
     route = "/api/remediation/" + proposal.json["id"] + "/approve"
     assert _post(item.other, route, json={"confirmed": True}).status_code == 404
     assert _post(item.owner, route, json={"confirmed": False}).status_code == 400
@@ -347,6 +353,7 @@ def test_validated_remediation_approval_is_scoped_and_commit_pinned(app_monitori
     assert approval.status_code == 200, approval.json
     assert approval.json["status"] == "approved_locally" and not approval.json["remote_write"]
     assert _post(item.owner, route, json={"confirmed": True}).json == approval.json
+    assert item.owner.get(report_path, base_url=ORIGIN).json["approved"] is True
     assert reads == [expected] * 3
     with workspace_transaction(databases[1], item.stranger) as conn:
         assert not conn.execute(text("SELECT * FROM zerovant.remediation_proposals")).all()
@@ -354,6 +361,7 @@ def test_validated_remediation_approval_is_scoped_and_commit_pinned(app_monitori
         assert conn.execute(text("SELECT count(*) FROM zerovant.remediation_proposals")).scalar_one() == 1
     item.grants.flag(item.principal, item.installation.id, [item.repository.id])
     assert _post(item.owner, route, json={"confirmed": True}).status_code == 404
+    assert item.owner.get(report_path, base_url=ORIGIN).status_code == 404
 
 
 def test_app_monitor_retry_leases_rate_limit_and_revocation(app_monitoring, monkeypatch):
@@ -531,7 +539,7 @@ def test_oauth_pkce_flow_state_replay_and_safe_redirects(oauth_app):
     client.set_cookie(FLOW_COOKIE, binding, domain="phase-three.test")
     assert _oauth_done(client, code, "google").status_code == 400 and not calls
     done = _oauth_done(client, code, next="https://outside.invalid/")
-    assert done.status_code == 303 and done.location == "/#overview"
+    assert done.status_code == 303 and done.location == "/workspace#overview"
     assert done.headers["Referrer-Policy"] == "no-referrer"
     assert done.headers["Cache-Control"] == "no-store"
     assert len(calls) == 1 and calls[0][2] != redirect_fields["code_challenge"][0]
@@ -719,7 +727,7 @@ def test_github_app_private_scan_authorization_and_webhook_revocation(hosted_pos
     owner, principal = _hosted_login(app, names)
     stranger, stranger_principal = _hosted_login(app, names)
     assert app.test_client().get("/github-app", base_url=ORIGIN).status_code == 303
-    assert b"Connect GitHub" in owner.get("/", base_url=ORIGIN).data
+    assert b"Connect GitHub" in owner.get("/workspace", base_url=ORIGIN).data
     assert b"No connected installations" in owner.get("/github-app/setup?installation_id=89", base_url=ORIGIN).data
     assert owner.post("/github-app/connect", base_url=ORIGIN, headers={"Origin": "https://wrong.invalid"}).status_code == 403
     assert owner.get("/github-app/callback?state=bad", base_url=ORIGIN).status_code == 400
@@ -910,6 +918,13 @@ def test_worker_leases_and_cross_tenant_completion(hosted_postgres, monkeypatch)
     scan_id = first.get(path, base_url=ORIGIN).json["monitors"][0]["scan_id"]
     assert first.get(f"/api/scans/{scan_id}", base_url=ORIGIN).status_code == 200
     assert second.get(f"/api/scans/{scan_id}", base_url=ORIGIN).status_code == 404
+    for kind in ("json", "markdown", "sarif"):
+        export_path = f"/api/scans/{scan_id}/export/{kind}"
+        assert first.get(export_path, base_url=ORIGIN).status_code == 200
+        assert second.get(export_path, base_url=ORIGIN).status_code == 404
+        assert app.test_client().get(export_path, base_url=ORIGIN).status_code == 401
+    assert second.get("/api/workspace-summary", base_url=ORIGIN).json["monitoring"] == []
+    assert len(first.get("/api/workspace-summary", base_url=ORIGIN).json["monitoring"]) == 1
     assert first.delete(f"{path}/{monitor_id}", base_url=ORIGIN, headers={"Origin": ORIGIN}).status_code == 204
 
 
