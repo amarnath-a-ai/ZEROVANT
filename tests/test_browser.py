@@ -113,6 +113,37 @@ def test_provider_navigation_keeps_self_only_form_policy(chromium, hosted_tls_se
         context.close()
 
 
+def test_github_connections_is_visible_only_when_configured(chromium, hosted_tls_server):
+    from types import SimpleNamespace
+
+    from app.api.limiter import InMemoryRateLimiter
+    from app.web.github_app import github_app
+
+    origin, app = hosted_tls_server
+    app.extensions["hosted_accounts"].add("browser-member", "test-only browser login")
+    app.extensions["github_app"] = SimpleNamespace(install_url="https://github.com/apps/test-only/installations/new")
+    app.extensions["github_app_store"] = SimpleNamespace(
+        installations=lambda _: [{"id": 51, "login": "example", "kind": "User", "active": True}],
+        repositories=lambda _: [{"id": 77, "url": "https://github.com/example/private", "private": True}],
+        can_manage=lambda _: True,
+    )
+    app.extensions["github_app_limiter"] = InMemoryRateLimiter()
+    app.register_blueprint(github_app)
+    context = chromium.new_context(ignore_https_errors=True)
+    try:
+        page = context.new_page()
+        page.goto(origin + "/login")
+        page.get_by_label("Username").fill("browser-member")
+        page.get_by_label("Password").fill("test-only browser login")
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.get_by_role("link", name="Connect GitHub").click()
+        expect(page.get_by_role("heading", name="GitHub connections")).to_be_visible()
+        expect(page.get_by_text("Private · Connected", exact=False)).to_be_visible()
+        expect(page.get_by_role("button", name="Revoke workspace access")).to_be_visible()
+    finally:
+        context.close()
+
+
 @pytest.fixture
 def server(tmp_path, monkeypatch):
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)

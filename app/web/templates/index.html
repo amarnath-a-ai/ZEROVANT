@@ -98,6 +98,9 @@
         </div>
 
         <div class="topbar-right">
+          {% if github_app_enabled %}
+          <a class="btn btn-outline" href="{{ url_for('github_app.dashboard') }}">Connect GitHub</a>
+          {% endif %}
           <button class="btn btn-icon theme-toggle-btn neo" aria-label="Toggle Theme" title="Toggle Theme">
             <span class="theme-icon-container"><i data-lucide="sun" data-size="18"></i></span>
           </button>

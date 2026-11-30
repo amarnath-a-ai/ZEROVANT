@@ -2,6 +2,9 @@
 
 # ruff: noqa: E402
 
+import hashlib
+import hmac
+import json
 import os
 import re
 import sqlite3
@@ -377,6 +380,136 @@ def test_oauth_mode_rejects_legacy_session(oauth_app, hosted_postgres):
                       domain="phase-three.test")
     assert client.get("/api/repos", base_url=ORIGIN).status_code == 401
     assert _post(client, "/login", data={"username": names[-1], "password": PASSWORD}).status_code == 405
+
+
+def test_github_app_private_scan_authorization_and_webhook_revocation(hosted_postgres, tmp_path, monkeypatch, databases):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from app.ingest.github_client import GitHubInstallationClient
+    from app.integrations.github_app import AppDenied, AppRepository, GitHubApp, Installation
+    from app.web.github_app import APP_STATE
+
+    _, config, names = hosted_postgres
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    path = tmp_path / "test-only-app.pem"
+    path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                      serialization.NoEncryption()))
+    path.chmod(0o600)
+    hook_secret = "locally generated test setting alone"
+    inputs = {"ID": "91", "SLUG": "zerovant-controlled", "CLIENT_ID": "Iv1.testing05",
+              "CLIENT_SECRET": "test-only-client-setting", "KEY_FILE": str(path), "WEBHOOK_SECRET": hook_secret}
+    for name, value in inputs.items():
+        monkeypatch.setenv("ZEROVANT_GITHUB_APP_" + name, value)
+    app = create_app("testing", config)
+    install = Installation(41, 12, "sample-owner", "User")
+    repo = AppRepository(51, "sample-owner/private-workflow", True)
+    allowed = {repo.id: repo}
+    upstream_calls = []
+
+    def discover(_app, code, callback, verifier):
+        assert callback == ORIGIN + "/github-app/callback" and code == "controlled-github-code"
+        assert len(verifier) >= 43
+        upstream_calls.append("discovery")
+        return [install]
+
+    def installation(_app, iid):
+        upstream_calls.append(iid)
+        if iid != install.id:
+            raise AppDenied()
+        return install
+
+    def scoped(_app, item, rid):
+        assert item == install
+        if rid not in allowed:
+            raise AppDenied()
+        return allowed[rid], "test-only-installation-token"
+
+    def pinned(self, slug):
+        assert self.session.headers["Authorization"] == "Bearer test-only-installation-token"
+        assert slug == repo.name
+        return "b" * 40
+
+    monkeypatch.setattr(GitHubApp, "discover_installations", discover)
+    monkeypatch.setattr(GitHubApp, "installation", installation)
+    monkeypatch.setattr(GitHubApp, "repositories", lambda *_: list(allowed.values()))
+    monkeypatch.setattr(GitHubApp, "scoped_repository", scoped)
+    monkeypatch.setattr(GitHubInstallationClient, "fetch_default_branch_commit", pinned)
+
+    def contents(_client, slug, ref, **kwargs):
+        assert slug == "https://github.com/" + repo.name and ref == "b" * 40 and kwargs["require_pinned"]
+        return [(".github/workflows/ci.yml", WORKFLOW)]
+
+    monkeypatch.setattr(GitHubInstallationClient, "fetch_workflows", contents)
+
+    owner, principal = _hosted_login(app, names)
+    stranger, stranger_principal = _hosted_login(app, names)
+    assert app.test_client().get("/github-app", base_url=ORIGIN).status_code == 303
+    assert b"Connect GitHub" in owner.get("/", base_url=ORIGIN).data
+    assert b"No connected installations" in owner.get("/github-app/setup?installation_id=89", base_url=ORIGIN).data
+    assert owner.post("/github-app/connect", base_url=ORIGIN, headers={"Origin": "https://wrong.invalid"}).status_code == 403
+    assert owner.get("/github-app/callback?state=bad", base_url=ORIGIN).status_code == 400
+
+    def offer_for(client):
+        assert _post(client, "/github-app/connect").status_code == 200
+        state = client.get_cookie(APP_STATE, domain="phase-three.test").value
+        callback_path = f"/github-app/callback?state={state}&code=controlled-github-code"
+        assert stranger.get(callback_path, base_url=ORIGIN).status_code == 400
+        offered = client.get(callback_path, base_url=ORIGIN)
+        match = re.search(rb'name="offer" value="([A-Za-z0-9_-]+)"', offered.data)
+        assert offered.status_code == 200 and match
+        client.set_cookie(APP_STATE, state, domain="phase-three.test")
+        assert client.get(callback_path, base_url=ORIGIN).status_code == 400
+        return match[1].decode()
+
+    offer = offer_for(owner)
+    assert _post(owner, "/github-app/attach", data={"offer": offer, "installation": "99"}).status_code == 404
+    assert 99 not in upstream_calls
+    assert _post(owner, "/github-app/attach", data={"offer": offer, "installation": "41"}).status_code == 404
+    offer = offer_for(owner)
+    assert _post(stranger, "/github-app/attach", data={"offer": offer, "installation": "41"}).status_code == 404
+    assert _post(owner, "/github-app/attach", data={"offer": offer, "installation": "41"}).status_code == 303
+
+    repo_path = "/github-app/installations/41/repositories"
+    assert stranger.get(repo_path, base_url=ORIGIN).status_code == 404
+    assert b"Private" in owner.get(repo_path, base_url=ORIGIN).data
+    assert _post(owner, repo_path + "/52").status_code == 404
+    assert _post(owner, repo_path + "/51").status_code == 303
+    result = _post(owner, "/github-app/repositories/51/scan")
+    assert result.status_code == 303, result.get_data(as_text=True)
+    scan_id = result.location.split("scan_id=")[1]
+    assert b"test-only-installation-token" not in result.data
+    assert owner.get(f"/api/scans/{scan_id}", base_url=ORIGIN).json["commit_sha"] == "b" * 40
+    assert stranger.get(f"/api/scans/{scan_id}", base_url=ORIGIN).status_code == 404
+    assert _post(stranger, "/github-app/repositories/51/scan").status_code == 404
+    assert b"private-workflow" not in stranger.get("/github-app", base_url=ORIGIN).data
+    _, runtime = databases
+    with workspace_transaction(runtime, stranger_principal) as conn:
+        assert not conn.execute(text("SELECT * FROM zerovant.github_app_grants")).all()
+
+    def webhook(payload, event="installation_repositories", valid=True):
+        raw = json.dumps(payload).encode()
+        signature = hmac.new(hook_secret.encode(), raw, hashlib.sha256).hexdigest() if valid else "0" * 64
+        return app.test_client().post("/github-app/webhook", base_url=ORIGIN, data=raw, content_type="application/json",
+                                      headers={"X-Hub-Signature-256": "sha256=" + signature,
+                                               "X-GitHub-Event": event, "X-GitHub-Delivery": str(uuid4())})
+
+    base_event = {"action": "removed", "installation": {"id": 41, "account": {"id": 12}, "app_id": 91}}
+    assert webhook(base_event, valid=False).status_code == 401
+    assert webhook(base_event).status_code == 400
+    removal = base_event | {"repositories_removed": [{"id": 51}]}
+    assert webhook(removal).json == {"status": "accepted"}
+    assert webhook(removal).json == {"status": "duplicate"}
+    assert owner.get(f"/api/scans/{scan_id}", base_url=ORIGIN).status_code == 404
+    with workspace_transaction(runtime, principal) as conn:
+        assert not conn.execute(text("SELECT id FROM zerovant.findings WHERE scan_id=:id"), {"id": scan_id}).all()
+    del allowed[51]
+    assert _post(owner, repo_path + "/51").status_code == 404
+    uninstall = base_event | {"action": "deleted"}
+    assert webhook(uninstall, event="installation").json == {"status": "accepted"}
+    assert b"Disconnected" in owner.get("/github-app", base_url=ORIGIN).data
+    assert owner.get(repo_path, base_url=ORIGIN).status_code == 404
+    app.extensions["hosted_accounts"].engine.dispose()
 
 
 def test_hosted_routes_guest_and_tenant_boundaries(hosted_postgres, monkeypatch):

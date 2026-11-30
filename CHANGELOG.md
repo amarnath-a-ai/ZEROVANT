@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### GitHub App repository access
+
+- Added separate GitHub App authorization, selected repository grants, read-only manual scans at a full commit SHA, and signed removal handling backed by PostgreSQL tenant policies.
+- Added a hosted connections page, workspace revocation, and conditional configuration. Existing local and guest scanning remain available.
+
 ### Hosted authentication
 
 - Added server-side Supabase social PKCE for GitHub and Google with local JWT signature verification, browser-bound callbacks, and revocable PostgreSQL sessions.

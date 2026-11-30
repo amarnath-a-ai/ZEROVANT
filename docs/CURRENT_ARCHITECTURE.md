@@ -27,6 +27,7 @@ flowchart LR
 | Guest scanning | `/guest` uses the existing bounded scan endpoint to show risk score, findings and suggestions for pasted YAML or public GitHub URLs. | Hosted only. Guest results remain available in the current page and are excluded from persistent history. |
 | Public monitoring | Track a public repository's default branch, resolve a full commit, fetch its exact workflows and write one result for each monitored commit. | An explicit worker claims and releases durable leases. The public GitHub client is anonymous. Incomplete workflow inputs do not replace an earlier complete result. |
 | Webhook intake | The local integration validates a signed push or supported PR event and checks the signed commit. Hosted public intake advances existing schedules and a different signed endpoint executes one due check. | Raw-body HMAC, repository allowlists, replay controls and request bounds apply. The hosted routes require separate secrets and refuse private push signals. |
+| GitHub App | Hosted PostgreSQL workspaces can separately authorize selected repositories and manually scan their workflows at an exact commit. | Owners manage access. Installation tokens are read-only. Signed App lifecycle events quarantine removed repository grants and inaccessible scan history. Verification uses controlled upstream responses. |
 | Presentation | Inspect overview, evidence, graphs, scan history and suggested changes. | Requests read existing scan records. CSP is self-only and the browser libraries are vendored. Hosted stats, histories and comparisons are scoped to the active account. |
 
 ## Data flow and invariants
@@ -34,7 +35,7 @@ flowchart LR
 | Scan input | Entry and ingestion | Verification |
 | --- | --- | --- |
 | Public GitHub | Flask validates the repository URL and optional ref before `GitHubClient` reads workflow files. Hosted mode uses anonymous access. The public monitor additionally pins the commit and validates the download path. | Live anonymous scan of ZEROVANT at `45bdabb0e748c784898fbeb50b0c4f2a0d6aae90`. |
-| Private GitHub | The local API uses its server-configured PAT with the fixed GitHub API host. Raw downloads omit the Authorization header. Hosted mode disables the shared PAT and legacy integration. | Authenticated API scan and persisted output verified with a mocked upstream. Live private access remains unverified. |
+| Private GitHub | The local API uses its server-configured PAT. Hosted mode uses a fresh installation token scoped to one verified repository and fetches workflow files over the fixed GitHub Contents API. | Commit pinning, private ingestion and post-revocation history isolation are exercised locally. Live private access remains unverified. |
 | Pasted YAML | The API accepts a bounded JSON string. The parser's explicit `pasted.yml` identifier keeps the input on the text path. | Valid and malformed input tests, plus file-backed SQLite verification across Flask instances. |
 | Local files | The CLI accepts a file or directory. HTTP requires a configured local scan root. The loader discovers workflow YAML and enforces path containment and per-file limits. | Fixture demo, Chromium scanner tests, and empty and malformed directory regressions. |
 
@@ -50,6 +51,6 @@ The legacy webhook verifies its signature and allowlist before claiming a receip
 
 ## Migration boundary
 
-Hosted Flask and scheduled workers use PostgreSQL when configured. The CLI and standalone application preserve SQLite. Scan IDs, fingerprints, metadata and scoring semantics survive SQLite import. GitHub and Google callbacks were exercised with controlled identities. Live provider verification, private GitHub access, and a public hosting retention and recovery exercise remain release work.
+Hosted Flask and scheduled workers use PostgreSQL when configured. The CLI and standalone application preserve SQLite. Scan IDs, fingerprints, metadata and scoring semantics survive SQLite import. GitHub and Google callbacks and private repository authorization were exercised with controlled providers. Live provider verification and a public hosting retention and recovery exercise remain release work.
 
 See [database architecture](DATABASE_ARCHITECTURE.md), [tenant isolation](TENANT_ISOLATION.md), [authentication architecture](AUTHENTICATION_ARCHITECTURE.md), [migration procedure](DATABASE_MIGRATION.md), and [current progress](../PROJECT_PROGRESS.md).

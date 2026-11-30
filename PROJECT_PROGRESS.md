@@ -20,7 +20,8 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | 2. Zero-cost architecture | Refreshed and verified locally | [Architecture and recovery](docs/ZERO_COST_ARCHITECTURE.md) compares provider limits and defines guest, authenticated, monitoring and deployment paths. |
 | 3. PostgreSQL and private user records | Implemented and tested locally | Hosted Flask uses PostgreSQL for accounts, tenant-scoped API queries, scans and monitoring. [Database design](docs/DATABASE_ARCHITECTURE.md) · [Isolation](docs/TENANT_ISOLATION.md) · [Migration](docs/DATABASE_MIGRATION.md) |
 | 4. GitHub and Google authentication | Implemented and verified locally | [Authentication architecture](docs/AUTHENTICATION_ARCHITECTURE.md) · [External setup](docs/OAUTH_SETUP.md) · [Identity security](docs/IDENTITY_SECURITY.md). Live provider verification is pending account configuration and authorization. |
-| 5–10. Local implementation and security work | Pending | Follow each roadmap phase after Phase 4. Reuse the features already delivered below. |
+| 5. GitHub App integration | Implemented locally | [Architecture](docs/GITHUB_APP_ARCHITECTURE.md) · [Setup](docs/GITHUB_APP_SETUP.md) · [Security](docs/GITHUB_APP_SECURITY.md). Live verification remains an activation gate. |
+| 6–10. Local implementation and security work | Pending | Follow each roadmap phase after Phase 5. |
 | 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
 
 ## Earlier platform milestones
@@ -110,3 +111,17 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - The baseline reported `363 passed, 1 skipped in 60.05s`. Final verification reported `379 passed, 1 skipped in 53.99s`, including 16 Chromium checks and 14 tests using locally signed JWTs or controlled transport failures. The skipped module ran against disposable PostgreSQL 17.12 and reported `19 passed in 10.56s`. Ruff passed, Compose validated, and the workflow self-audit returned `0.0/100`.
 - The Dockerfile image ran locally through Podman. SQLite and PostgreSQL scans survived restarts. The hosted image passed HTTPS readiness and rendered both configured OAuth buttons with test values. Chromium separately followed the GitHub navigation to an intercepted provider while retaining the self-only CSP and exercised guest findings and remediation on local TLS.
 - No external Auth projects or OAuth apps were created. Live consent, projects and client registration, redirect behavior, key rotation and provider-side session termination require external verification. Public hosting remains deferred to Phase 11. Phase 5 was not started.
+
+## Free-tier decision and external setup plan
+
+- Supabase Free permits two active projects. Use one project for GitHub Auth and the ZEROVANT database, and the second for Google Auth. The second project's incidental PostgreSQL allocation needs no application schema. A separate third project would exceed the allowance. Keep distinct authentication projects for provider identity isolation. [Supabase pricing](https://supabase.com/pricing)
+- At review, Free listed 500 MB per database, 50,000 monthly active Auth users, 5 GB egress and 5 GB cached egress, and a pause after a week of inactivity. These caps, absent automatic backups, owner account eligibility, use by unrelated projects, provider pause recovery, and the application's retention policy remain launch checks. Local testing avoids all of those dependencies.
+- Real GitHub and Google OAuth do not gate Phase 5. The App ownership flow runs separately from account sign-in, and disposable PostgreSQL plus controlled providers exercise the authorization boundary. Live consent, exact callbacks, project separation, JWT rotation, environment secrets, managed database role grants and TLS, and provider logout remain deployment verification requirements.
+- Once authorized, use the owner's existing GitHub and Google accounts and automate provider setup with available tools. The owner handles only required sign-in, approvals, consent, or account verification. Use the [OAuth setup](docs/OAUTH_SETUP.md) and [App setup](docs/GITHUB_APP_SETUP.md) instructions. Do not enable payment methods or paid services. Public activation remains deferred to Phase 11.
+
+## Roadmap Phase 5 GitHub App
+
+- Added read-only GitHub App repository management, separate from GitHub and Google sign-in. The existing scanner reads verified repositories at an exact commit SHA. Signed lifecycle events connect revocation to the existing PostgreSQL workspace and scan policies.
+- The baseline reported `379 passed, 1 skipped in 59.23s`. The final suite reported `390 passed, 1 skipped in 61.78s`, including 17 Chromium checks. The PostgreSQL module ran separately against disposable PostgreSQL 17.12 and reported `20 passed in 13.35s`. Ruff passed, the Compose config validated, and the workflow self-audit returned `0.0/100`.
+- The Dockerfile image passed local SQLite and PostgreSQL smoke tests under Podman, including persistence across a container restart and hosted HTTPS readiness. With the App enabled, the non-root image loaded a generated test key from a restricted secret mount and served the authenticated connections page.
+- Live App registration, organization consent, private-repository access, token rotation, and webhook delivery need real GitHub credentials and a suitable ingress later. Private scheduled scanning and remediation writes remain out of this phase.

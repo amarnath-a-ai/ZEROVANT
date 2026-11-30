@@ -1,0 +1,73 @@
+{% extends "account_base.html" %}
+{% block title %}GitHub connections{% endblock %}
+{% block panel %}guest-panel{% endblock %}
+{% block content %}
+  <h1>GitHub connections</h1>
+  <p><a href="{{ url_for('index', _anchor='overview') }}">Back to dashboard</a></p>
+  <p>Repository metadata and contents are read-only. GitHub sign-in and repository access are managed separately.</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if manage %}
+  <p><a href="{{ install_url }}" rel="noreferrer" target="_blank">Install or manage this App on GitHub</a></p>
+  <form method="post" action="{{ url_for('github_app.connect') }}">
+    <button type="submit" class="btn btn-primary">Verify GitHub installations</button>
+  </form>
+  {% endif %}
+  {% if candidates %}
+  <h2>Verified installations</h2>
+  <form method="post" action="{{ url_for('github_app.attach') }}">
+    <input type="hidden" name="offer" value="{{ offer }}">
+    <label class="input-label" for="installation">Installation</label>
+    <select class="input-field" name="installation" id="installation" required>
+      {% for item in candidates %}<option value="{{ item.id }}">{{ item.login }} ({{ item.kind }})</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary">Connect installation</button>
+  </form>
+  {% endif %}
+  {% if installations is defined %}
+  <h2>Installations in this workspace</h2>
+  <ul class="monitor-list">
+    {% for item in installations %}
+    <li>
+      <p>{{ item.login }} ({{ item.kind }}) · {% if item.active %}Connected{% else %}Disconnected{% endif %}</p>
+      {% if manage and item.active %}
+      <a href="{{ url_for('github_app.discover', installation_id=item.id) }}">Select repositories</a>
+      <form method="post" action="{{ url_for('github_app.disconnect', installation_id=item.id) }}">
+        <button type="submit" class="btn btn-outline">Disconnect locally</button>
+      </form>
+      {% endif %}
+    </li>
+    {% else %}<li>No connected installations.</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if available is defined %}
+  <h2>Select repositories from {{ installation.login }}</h2>
+  <ul class="monitor-list">
+    {% for repo in available %}
+    <li>
+      <form method="post" action="{{ url_for('github_app.select_repo', installation_id=installation.id, repository_id=repo.id) }}">
+        <span>{{ repo.name }} · {% if repo.private %}Private{% else %}Public{% endif %}</span>
+        <button type="submit" class="btn btn-outline">Connect repository</button>
+      </form>
+    </li>
+    {% else %}<li>No repositories are available to connect.</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if linked is defined %}
+  <h2>Authorized repositories</h2>
+  <ul class="monitor-list">
+    {% for repo in linked %}
+    <li>
+      <p>{{ repo.url }} · {% if repo.private %}Private{% else %}Public{% endif %} · Connected</p>
+      <form method="post" action="{{ url_for('github_app.scan', repository_id=repo.id) }}">
+        <button type="submit" class="btn btn-primary">Scan repository</button>
+      </form>
+      {% if manage %}
+      <form method="post" action="{{ url_for('github_app.revoke', repository_id=repo.id) }}">
+        <button type="submit" class="btn btn-outline">Revoke workspace access</button>
+      </form>
+      {% endif %}
+    </li>
+    {% else %}<li>No authorized repositories.</li>{% endfor %}
+  </ul>
+  {% endif %}
+{% endblock %}

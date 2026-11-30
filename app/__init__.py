@@ -154,6 +154,7 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
             "index.html", rule_count=len(default_registry.list_rules()), chain_count=len(CHAIN_DEFINITIONS),
             hosted_mode=mode == "hosted",
             external_auth=bool(app.extensions.get("hosted_identity")),
+            github_app_enabled=bool(app.extensions.get("github_app")),
         )
 
     @app.route("/health")

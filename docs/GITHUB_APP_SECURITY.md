@@ -1,0 +1,14 @@
+# GitHub App security
+
+| Boundary | Enforcement |
+| --- | --- |
+| Browser enrollment | Exact HTTPS origin, origin-checked POST, S256 PKCE, a constant-time state check, and five-minute single-use records bound to the browser session and selected workspace. GitHub-supplied setup identifiers are never accepted as proof. |
+| GitHub installation ownership | Scoped GitHub App user token proves access to the installation. Personal account IDs must match the authenticated GitHub user. Organization installs require active administrator membership. The App JWT then checks the actual install ID, owner, selection mode, and read-only permissions. |
+| Workspace permissions | Owners manage connections and repositories. Owners and editors may run a scan. Viewers may read accessible results. App-backed history is tenant-scoped and hidden by PostgreSQL when the grant is revoked. |
+| Credentials | RS256 App JWTs have short expirations. GitHub installation tokens normally expire after one hour. Metadata-only discovery tokens are cached in memory for up to one minute, with a 32-entry cap. Individual scan tokens are fresh, repository-scoped, and never stored. The key file is reread on signing. [GitHub App token lifetime and scope](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) |
+| Repo reads | The installation token must return exactly the requested repository and verified numeric owner. YAML is read from the fixed REST Contents API at a full SHA with redirects disabled and bounded deadlines and bytes. No raw-host credentials, clone, or workflow execution. |
+| Signed events | HMAC SHA-256 uses the raw body and the existing constant-time verifier. Recognized events validate shape and delivery ID, look up the existing installation and applicable grant, and persist a namespaced digest in the same transaction as revocation. Payloads and credentials are excluded from durable logs. |
+
+Connections require selected-repository installations and bounded discovery. Installations already bound to another workspace cannot be reassigned through the browser. Disconnect retains a quarantined registration so a workspace cannot accidentally release its history to another tenant. Scope rechecks cover a missed revocation event on the next authorized discovery or scan. Until the event or a recheck detects the change, prior authorized results are still visible in the original workspace.
+
+Webhook replay records use the existing seven-day retention and shared cap. No App webhook schedules a scan, grants access, or restores revoked access. Keep callback query strings out of future proxy access logs. Live organization access, transfers, permission changes, and delivery after cold starts require production-like verification before activation.

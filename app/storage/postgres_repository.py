@@ -7,7 +7,7 @@ from app.storage.errors import DatabaseIntegrityError, StorageError
 from app.storage.postgres import WorkspacePrincipal, workspace_transaction
 from app.storage.repository import ScanRepository
 
-INTERNAL_COLUMNS = {"workspace_id", "sort_order", "installation_id"}
+INTERNAL_COLUMNS = {"workspace_id", "sort_order", "installation_id", "github_repo_id"}
 
 
 def _legacy_record(row):

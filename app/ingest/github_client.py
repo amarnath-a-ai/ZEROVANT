@@ -268,6 +268,24 @@ class GitHubClient:
             client.session.proxies["https"] = proxy
         return client
 
+    def _private_workflow(self, api_url: str, name: str, ref: str, limit: int, deadline: float) -> bytes:
+        """Read authenticated content on the fixed REST host, never a supplied download URL."""
+        from urllib.parse import quote
+
+        response = self._make_request(f"{api_url}/{quote(name, safe='')}", {"ref": ref}, deadline)
+        self._check_response_status(response)
+        try:
+            obj = response.json()
+            if (obj.get("type") != "file" or obj.get("path") != f".github/workflows/{name}"
+                    or obj.get("encoding") != "base64"):
+                raise ValueError
+            body = base64.b64decode("".join(obj["content"].splitlines()), validate=True)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise GitHubClientError("Invalid GitHub workflow content.") from None
+        if len(body) > limit:
+            raise GitHubPayloadTooLargeError("GitHub workflow exceeded size limit.")
+        return body
+
     def fetch_default_branch_commit(self, repo_input: str) -> str:
         """Resolve the newest default-branch commit for an immutable monitoring scan."""
         owner, repo, _ = parse_and_validate_github_url(repo_input)
@@ -307,6 +325,9 @@ class GitHubClient:
             GitHubNetworkError: If connection times out or fails.
             GitHubPayloadTooLargeError: If response exceeds maximum byte limits.
         """
+        return self._fetch_workflows(repo_input, ref, require_pinned=require_pinned, private_api=False)
+
+    def _fetch_workflows(self, repo_input, ref, *, require_pinned, private_api):
         owner, repo, url_ref = parse_and_validate_github_url(repo_input)
         target_ref = ref or url_ref
         if require_pinned and not re.fullmatch(r"[0-9a-f]{40}", target_ref or ""):
@@ -353,6 +374,14 @@ class GitHubClient:
             if require_pinned and item.get("type") != "file":
                 raise GitHubClientError("Monitored workflows must be regular files.")
 
+            if private_api:
+                if item.get("path") != file_path:
+                    raise GitHubClientError("Invalid GitHub workflow listing path.")
+                body = self._private_workflow(api_url, name, target_ref, min(remaining, self.max_file_size), deadline)
+                remaining -= len(body)
+                workflows.append((file_path, body.decode("utf-8", errors="replace")))
+                continue
+
             # If content is present directly in the API response (base64 encoded)
             if item.get("encoding") == "base64" and item.get("content"):
                 try:
@@ -388,7 +417,10 @@ class GitHubClient:
     def _make_request(self, url: str, params: dict[str, Any], deadline: float) -> requests.Response:
         """Execute HTTP GET request with timeout and error handling."""
         try:
-            resp = self.session.get(url, params=params, timeout=self.timeout, stream=True, allow_redirects=False)
+            timeout = min(self.timeout, deadline - time.monotonic())
+            if timeout <= 0:
+                raise GitHubNetworkError("GitHub scan request timed out.")
+            resp = self.session.get(url, params=params, timeout=timeout, stream=True, allow_redirects=False)
             try:
                 if 300 <= resp.status_code < 400:
                     raise GitHubSSRFError("Redirect detected from GitHub API.")
@@ -439,3 +471,10 @@ class GitHubClient:
             raise GitHubClientError(
                 f"GitHub API returned error status {resp.status_code}."
             )
+
+
+class GitHubInstallationClient(GitHubClient):
+    """Pinned workflow reads with an installation credential scoped to one repository."""
+
+    def fetch_workflows(self, repo_input, ref=None, *, require_pinned=True):
+        return self._fetch_workflows(repo_input, ref, require_pinned=True, private_api=True)

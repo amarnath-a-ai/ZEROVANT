@@ -42,7 +42,7 @@ from app.web.identity import (
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PUBLIC_ENDPOINTS = {"static", "health", "ready", "api.health_check"}
-SIGNED_ENDPOINTS = {"automation_api.github_push", "automation_api.worker_tick"}
+SIGNED_ENDPOINTS = {"automation_api.github_push", "automation_api.worker_tick", "github_app.webhook"}
 GUEST_SCAN_ENDPOINT = "api.guest_scan"
 LOCAL_GITHUB_ENDPOINTS = {
     "api.github_integration_status", "api.github_connect_token", "api.github_list_repos",
@@ -198,6 +198,10 @@ def register_hosted(app: Flask) -> None:
     app.register_blueprint(identity)
     app.register_blueprint(monitor_bp)
     app.register_blueprint(automation_bp)
+    if any(key.startswith("ZEROVANT_GITHUB_APP_") and value for key, value in os.environ.items()):
+        from app.web.github_app import register_github_app
+
+        register_github_app(app)
     app.cli.add_command(monitor_due)
     _protect_hosted(app, origin)
 
@@ -309,7 +313,7 @@ def _protect_hosted(app: Flask, origin: str):
             return reserve_hosted_scan_slot()
 
         g.account_id = _account_store().account_for_session(request.cookies.get(COOKIE, ""))
-        if g.account_id and endpoint == "api.trigger_scan":
+        if g.account_id and endpoint in {"api.trigger_scan", "github_app.scan"}:
             accounts = _account_store()
             if hasattr(accounts, "admit_scan"):
                 allowed, retry_after = accounts.admit_scan(g.account_id)
@@ -335,6 +339,6 @@ def _protect_hosted(app: Flask, origin: str):
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
         if request.endpoint != "static":
             response.headers["Cache-Control"] = "no-store"
-        if request.endpoint in {"identity.start", "identity.callback"}:
+        if request.endpoint in {"identity.start", "identity.callback", "github_app.connect", "github_app.callback"}:
             response.headers["Referrer-Policy"] = "no-referrer"
         return response
