@@ -2,13 +2,13 @@
 
 ## Technical Development Report
 
-**Version 1.5 · 1 December 2026**
+**Version 1.6 · 1 December 2026**
 
-**Engineering baseline:** `codex/zerovant-platform` · `49cdd9af0752244d7c2f3179dd7a6b976acc473e`
+**Engineering baseline:** `codex/zerovant-platform` · `3c03ab416e042861574cb53e84d4236c8f7dd36a`
 
 **Audience:** project owner, computer science students, examiners and maintainers
 
-**Scope:** original auditor, roadmap Phases 0–9, and live verification of the authorized GitHub App
+**Scope:** original auditor, roadmap Phases 0–10, and live verification of the authorized GitHub App
 
 <!-- report-cover-end -->
 
@@ -21,6 +21,8 @@ The scanner, tenant database and identity controls have local verification. The 
 Phase 8 adds validated edits for missing job timeouts and checkout credential persistence. An authorized workspace can preview the change and an owner can record approval. Draft pull-request execution was verified with a controlled writer. Live repository access remains read-only. The authorized credential cleanup preserved the active signing key and revoked its confirmed unused predecessor.
 
 Phase 9 unifies the existing landing page, guest scanner, sign-in and workspace under one HTTPS origin. The interface keeps the original ZEROVANT visual identity and adds authorized activity, historical comparisons and report downloads. A local launcher reuses the PostgreSQL volume and a stable project environment. No public infrastructure or external permissions changed.
+
+Phase 10 hardens parsing, hosted origin checks, secret redaction, saved scan limits and build tooling. Disposable PostgreSQL recovery and a local load assessment support a conditional pilot decision. Public TLS, managed recovery, live OAuth, ingress admission and production artifact scanning still gate deployment. Expenditure remains zero.
 
 ### Table of contents
 
@@ -89,6 +91,7 @@ The original phase numbers describe the scanner and UI releases. The platform up
 | 7 · `fb6b41c` | Packaged a Linux composite with hash-pinned dependencies. One analyzer now serves the CLI, Flask and Action. Added provenance, runner reports and optional gates. | Windows reported 436 passed and 1 skipped. PostgreSQL passed 23. Local composite steps read live Git objects successfully. Publishing and hosted execution remain pending. |
 | 8 · `4f5759c` | Added deterministic edits, pinned rescans, bounded PostgreSQL evidence and owner approval. The draft PR workflow checks scope, source freshness and duplicates using a controlled writer. | Windows reported 458 passed and 1 skipped. PostgreSQL passed 24 and Chromium passed 18. Complex YAML and behavior-sensitive changes require human review. Live GitHub writes remain disabled. |
 | 9 · `49cdd9a` | Joined public pages and authenticated workspace behind one origin. Added a stable Windows launcher, scoped workspace activity, workflow history comparisons and exports using the original UI. | Windows reported 462 passed and 1 skipped. Disposable PostgreSQL passed 24 and Chromium passed 18. Live OAuth remains unconfigured. |
+| 10 · `3c03ab4` | Hardened workflow completeness, resource budgets, origin, evidence redaction, legacy suggestions, scan IDs and packaging tools. Added repeatable assessments and a Python SBOM. | Windows 470 passed with 1 skip. PostgreSQL passed 24, Chromium passed 18, and disposable backup recovery succeeded. Deployment remains conditional. |
 
 The preceding hosted milestones introduced local access boundaries in `b786c4f`, durable public monitoring in `f4603bc`, and signed automation callbacks in `dc879a2`. These foundations explain why the roadmap phases extend the existing stores and worker paths instead of creating parallel systems. Chapter 12 records pending phases separately.
 
@@ -368,6 +371,24 @@ The first snippet is representative interface use with a `Finding` emitted by th
 
 ## 9. Testing and benchmark evidence
 
+### Phase 10 trust boundaries and measured evidence
+
+```flow
+Guest or member → Canonical HTTPS and admission limits → Scoped web operations
+Source workflow or signed event → Structural validation → Static findings → Redacted evidence → Scoped storage and exports
+Provider session → Verified issuer and claims → Local opaque session → Membership and forced row policy
+```
+
+| Phase 10 evidence | Observed result |
+| --- | --- |
+| Regression and role coverage | Windows 470 passed, 1 skipped in 60.53s. PostgreSQL 24 passed in 27.07s. Chromium 18 passed in 35.53s as a subset of the Windows suite. |
+| Recovery and operation | Disposable PostgreSQL dump and restore recovered an authenticated scan and monitor. Local stop took 4.57 s, restart took 11.15 s, and both HTTPS probes returned 200. |
+| Detection | 90 reference workflows reproduced 89.04% precision, 100% recall and 94.20% F1. Author and tool-assisted labels limit interpretation. |
+| Performance | A 120-job scan took 65.682 ms median and 69.436 ms p95. The benchmark process peaked at 94.70 MiB. Guest contention produced deliberate 429 responses. |
+| Dependencies and privacy | The fixed Windows Python environment reported zero known advisory matches among 32 indexed packages. One local package was skipped. Seven application and tooling findings were fixed. Earlier evidence and backups require retention decisions. |
+
+STRIDE organizes threats by spoofing, tampering, repudiation, information disclosure, denial of service and elevation of privilege. Several threats cross the browser, external provider and database boundaries. A local pass cannot establish managed service behavior or a production capacity budget. [Threat model](../THREAT_MODEL.md) · [Security assessment](../SECURITY_ASSESSMENT.md) · [Performance](../PERFORMANCE_BENCHMARKS.md) · [Accuracy and formula](../SCANNER_ACCURACY.md) · [Privacy draft](../PRIVACY_AND_DATA_RETENTION.md)
+
 | Area | Evidence and limits |
 | --- | --- |
 | Unit tests | Parser, rules, correlation, score and evidence tests cover branch-specific behavior and API input limits. |
@@ -510,7 +531,7 @@ Potential future costs include always-on workers, greater egress, retention, bac
 | 7 · Reusable GitHub Action | Controlled local run verified with live Git reads | Publication and a GitHub-hosted run remain pending. Runner reports have caller provenance. Hosted uploads remain deferred. |
 | 8 · Automated remediation | Validated plans and approval verified locally | Two deterministic edits, immutable validation evidence, opt-in owner approval and a controlled draft PR writer. Live writing requires explicit authorization, a production adapter and the additional GitHub permissions documented in the Phase 8 report. |
 | 9 · Public website and dashboard | Unified platform verified locally | One origin for landing, sign-in, guest, guide and workspace. Credentialed provider callbacks and live webhooks await approved external configuration. |
-| 10 · Security assessment and benchmark | Baseline evidence exists, roadmap gate planned | Review external auth and App boundaries, validate rate limits, test recovery, refresh evidence and remediate findings. |
+| 10 · Security assessment and benchmark | Verified locally, conditionally ready | Local hardening, recovery and measurements passed. The deployment checklist covers public TLS, managed backups, live identity, ingress limits, artifact security and privacy. |
 | 11 · Actual free cloud deployment | Deferred | Requires explicit approval, approved external accounts, verified zero-billing setup, exact endpoints and live security checks. |
 | 12 · Automatic deployment and maintenance | Planned | Require protected CI gates, migration checks, rollback, notifications and dependency maintenance. |
 
@@ -571,6 +592,10 @@ Potential future costs include always-on workers, greater egress, retention, bac
 53. **When should the pilot refuse a scan?** Refuse on missing authority, invalid input, quota exhaustion or incomplete source.
 54. **What is verified live?** The new key authenticated the App, GitHub granted read-only access to one repository, an exact-commit scan succeeded, and GitHub denied a private repository outside the installation.
 55. **What is the zero-cost design trade-off?** Strict spending controls reduce availability and throughput. Bounded jobs and retention make a small pilot feasible.
+56. **Why reject a partial scan?** A missing workflow can hide findings. A failure keeps the prior successful result distinguishable from a newly clean scan.
+57. **Why measure tenant isolation against real PostgreSQL?** Row policies, grants and transaction scope can behave differently from mocked responses.
+58. **What does a 429 during a load test mean?** Admission rejected the request. Count it separately from useful throughput and from server faults.
+59. **What does an SBOM tell an operator?** It records component versions in the measured environment. Advisory coverage and the deployed OS still need separate verification.
 
 ## Glossary
 
@@ -600,6 +625,7 @@ Potential future costs include always-on workers, greater egress, retention, bac
 - [Supabase pricing](https://supabase.com/pricing), [Render Free documentation](https://render.com/docs/free) and [PythonAnywhere free account features](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/).
 - [Phase 8 completion and security evidence](phase_08_automated_remediation.md) · [Remediation permission and isolation model](../REMEDIATION_SECURITY.md)
 - [Phase 9 completion evidence and accessibility measurements](phase_09_dashboard_ux.md) · [Dashboard onboarding](../DASHBOARD.md) · [Local platform](../LOCAL_PLATFORM.md)
-- Source baseline is local Git revision `49cdd9af0752244d7c2f3179dd7a6b976acc473e`. Run `git show --stat 49cdd9a` in the development checkout. The owner-supplied roadmap remains an external project brief.
+- [Phase 10 completion report](phase_10_security_assessment.md) · [Deployment readiness checklist](../DEPLOYMENT_READINESS.md)
+- Source baseline is local Git revision `3c03ab416e042861574cb53e84d4236c8f7dd36a`. Run `git show --stat 3c03ab4` in the development checkout. The owner-supplied roadmap remains an external project brief.
 
 <!-- Rebuild with python docs/reports/render_technical_report.py using the free Markdown and Playwright packages with Chromium installed. -->

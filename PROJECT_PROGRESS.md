@@ -25,7 +25,7 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | 7. Reusable GitHub Action | Verified locally with a live GitHub API read | [Integration guide](docs/GITHUB_ACTION_INTEGRATION.md) · [Distributed scanning](docs/DISTRIBUTED_SCANNING.md). Publication and a GitHub-hosted run remain pending. |
 | 8. Automated remediation | Validated plans and approval verified locally | [Remediation](docs/AUTOMATED_REMEDIATION.md) · [Security](docs/REMEDIATION_SECURITY.md) · [Completion report](docs/reports/phase_08_automated_remediation.md). Draft PR execution uses a controlled writer. Live writes remain disabled. |
 | 9. Professional dashboard and platform integration | Implemented and verified locally | [Dashboard](docs/DASHBOARD.md) · [Local launcher](docs/LOCAL_PLATFORM.md) · [Phase 9 report](docs/reports/phase_09_dashboard_ux.md). Live provider configuration and publication remain deferred. |
-| 10. Security review | Pending | Wait for explicit Phase 10 authorization. |
+| 10. Security review | Verified locally, conditionally ready | [Assessment](docs/SECURITY_ASSESSMENT.md) · [Readiness and gates](docs/DEPLOYMENT_READINESS.md) · [Phase 10 report](docs/reports/phase_10_security_assessment.md). Phase 11 requires explicit authorization. |
 | 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
 
 ## Earlier platform milestones
@@ -188,3 +188,10 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - The overview shows real scan data, monitor changes and queued owner approvals. History includes commit identifiers, workflow changes derived from content digests, and bounded recurrence. Legacy scans report uncertainty when a digest is missing. The dashboard keeps its original visual identity.
 - The full suite reported `462 passed, 1 skipped in 63.54s`. Disposable PostgreSQL separately reported `24 passed in 27.54s` and Chromium reported `18 passed in 35.77s`. Ruff, Compose, Podman and the workflow self-audit passed. Local stop and restart preserved the data volume.
 - Public deployment, live provider callbacks and authorized webhook delivery remain deferred. The GitHub App remains Metadata Read and Contents Read. No external configuration changed and expenditure was ₹0. [Screenshots and verification](docs/reports/phase_09_dashboard_ux.md)
+
+## Roadmap Phase 10 security assessment
+
+- `3c03ab4` adds stricter YAML and GitHub listing checks, bounded local inputs and saved findings, redaction, safer suggestions, stable unique scan IDs, exact hosted browser origin and fixed packaging tools. The UI and risk formulas remain unchanged.
+- Full Windows pytest returned `470 passed, 1 skipped in 60.53s`. The separately run PostgreSQL module returned `24 passed in 27.07s`. Chromium returned `18 passed in 35.53s` and overlaps the Windows count. Ruff, Compose, Podman, restart and workflow self-audit passed. A disposable PostgreSQL dump and restore recovered a scan and its monitor.
+- The 90-workflow reference rerun retained 89.04% precision, 100% recall and 94.20% F1 against author and tool-assisted labels. The structural panel rejected all four invalid cases and exposed one policy coverage difference. Windows pip-audit found zero known issues among 32 indexed packages after upgrades, with the local package skipped.
+- [Performance](docs/PERFORMANCE_BENCHMARKS.md) · [Accuracy](docs/SCANNER_ACCURACY.md) · [Privacy draft](docs/PRIVACY_AND_DATA_RETENTION.md) · [Threat model](docs/THREAT_MODEL.md). A limited beta remains conditional on approved deployment, managed recovery, HTTPS, rate controls, live OAuth and production artifact verification. No provider settings, App grants or billing changed. Expenditure was ₹0.

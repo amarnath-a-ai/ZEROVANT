@@ -1,5 +1,11 @@
 # Changelog
 
+## Roadmap Phase 10 · Security assessment
+
+- Reject incomplete workflow listings and ambiguous YAML. Bound expanded scalar processing, local input and saved results.
+- Redact recognized secrets at scan storage and read boundaries. Suppress secret-bearing suggestions and preserve unique finding IDs within a scan.
+- Require the configured hosted browser origin and update launcher, CI and image bootstrap dependencies. Add measured accuracy, performance and recovery evidence.
+
 ## Roadmap Phase 9 · Unified platform
 
 - Unified the existing ZEROVANT landing, guest scan, provider sign-in, onboarding, and workspace on one canonical origin. Added a loopback-only Windows launcher and retained standalone mode.

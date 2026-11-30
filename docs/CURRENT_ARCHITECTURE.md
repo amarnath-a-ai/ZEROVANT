@@ -14,6 +14,8 @@ flowchart LR
 
 The workspace backs its existing dashboard with scan data, monitored activity and pending validation records. Scan comparisons use stored workflow paths and SHA-256 digests, without retrieving old raw YAML. Changes to older files without digests remain unverified. The launcher preserves the original PostgreSQL volume and standalone SQLite files. [Local launcher](LOCAL_PLATFORM.md) · [Dashboard and onboarding](DASHBOARD.md)
 
+Phase 10 ties browser routes to the complete canonical HTTPS origin, rejects incomplete input before creating scan history, and applies redaction when saving or returning report data. Separate HMAC endpoints and scope checks protect machine-delivered events. [Threat model](THREAT_MODEL.md) · [Security assessment](SECURITY_ASSESSMENT.md)
+
 ```mermaid
 flowchart LR
     CLI["CLI and demo"] --> Input
