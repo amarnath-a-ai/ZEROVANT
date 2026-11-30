@@ -7,11 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Reusable GitHub Action
+
+- Added a Linux composite Action that reads exact-commit workflow blobs, shares the CLI and API analysis engine and applies optional risk and severity gates.
+- Added JSON, Markdown and SARIF output plus the GitHub job summary. The release example uses a full commit pin and read-only access. Publishing and hosted report intake remain deferred.
+- Verified the new protected GitHub App key, live installation scope, token expiry metadata and exact-commit scanning. GitHub denied access to an excluded private repository.
+
 ### Continuous workflow monitoring
 
 - Added PostgreSQL monitoring for connected GitHub App repositories, exact-commit push jobs, scheduled default-branch reconciliation and changed-workflow detection.
 - Added leased retries, quota deferral, commit-scoped storage and tenant-isolated monitoring history, with dashboard controls and posture summaries.
-- Verified the implementation locally. The App remains private and read-only with live webhook delivery disabled. Signing-key retrieval still blocks live repository and token checks.
+- Verified the implementation locally. The App remains private and read-only with live webhook delivery disabled.
 
 ### GitHub App repository access
 

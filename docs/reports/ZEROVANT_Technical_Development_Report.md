@@ -2,13 +2,13 @@
 
 ## Technical Development Report
 
-**Version 1.1 · 30 November 2026**
+**Version 1.2 · 30 November 2026**
 
-**Engineering baseline:** `codex/zerovant-platform` · `3eb5b9d` plus the Phase 6 monitoring revision
+**Engineering baseline:** `codex/zerovant-platform` · `fb6b41c412bc127b5e0a26ba627676807179d907`
 
 **Audience:** project owner, computer science students, examiners and maintainers
 
-**Scope:** original auditor, roadmap Phases 0–6, and the authorized GitHub App registration
+**Scope:** original auditor, roadmap Phases 0–7, and live verification of the authorized GitHub App
 
 <!-- report-cover-end -->
 
@@ -16,7 +16,7 @@
 
 ZEROVANT reads GitHub Actions workflow files as data and reports security misconfigurations, how those misconfigurations interact, and ways to reduce the risk. Its original local scanner now also supports an opt-in hosted runtime with PostgreSQL workspaces, guest scanning, and adapters for GitHub and Google sign-in. The GitHub App integration separates access to a repository from the identity used to sign in.
 
-The scanner, tenant database and identity controls have local verification. GitHub confirmed registration of the private ZEROVANT Security App and accepted installation on the single selected ZEROVANT repository. The PEM remained absent from the protected store, runtime configuration and Downloads at the start of Phase 6 after Edge blocked retrieval. Live API scope, token expiry and workflow scan verification are pending. Phase 6 implements local verification of public and connected private monitoring, durable signed-push jobs and recovery polling. Live OAuth, public webhooks, managed database ingress and public hosting are pending. The App's permissions remain Metadata Read and Contents Read. Automatic remediation and GitHub Check Runs require later approval and work. The project incurred **zero expenditure** in the work documented here.
+The scanner, tenant database and identity controls have local verification. The private ZEROVANT Security App has live verification for its sole selected repository, exact read-only token grants, a commit-pinned scan and denial for an excluded private repository. Phase 6 added durable push jobs and recovery polling. Phase 7 adds an unpublished composite Action that reads committed Git objects and emits JSON, Markdown and SARIF with optional CI gating. Its Bash steps ran in a controlled Linux container against the live Git API. Live browser sign-in, webhook delivery, hosted execution and public hosting remain pending. Total expenditure was **zero**.
 
 ### Table of contents
 
@@ -45,7 +45,7 @@ A CI workflow can test, publish or deploy code under a service identity. A workf
 | Local directories, pasted YAML and public GitHub workflows | The same inputs, with a separately authorized GitHub App path for selected private repositories |
 | SQLite scan history | SQLite locally and PostgreSQL with explicit tenant authorization and migrations |
 | Findings, chains, deterministic scoring and suggested fixes | The same engine viewed through the dashboard, APIs and tenant-bound history |
-| Interactive scanning | Bounded public and connected-repository default-branch monitoring, durable push jobs and missed-event polling. Live App event delivery remains disabled. |
+| Interactive scanning | Bounded default-branch monitoring, durable push jobs, missed-event polling and a reusable runner-local audit. Live App delivery remains disabled. |
 
 The intended users include developers maintaining workflows, reviewers triaging CI risk and students explaining why a particular combination matters. The project's concrete differences are its job-scoped chain model, visible deterministic scoring, historical comparisons and a local dashboard with remediation explanations. Zizmor is the external comparator exercised in the tracked benchmark. The measured rows in Chapter 9 are cohort results, with label and coverage caveats.
 
@@ -80,8 +80,9 @@ The original phase numbers describe the scanner and UI releases. The platform up
 | 2 · `0c61b56`, `66d91b9` | Prepared Gunicorn, container configuration, production startup checks, liveness/readiness and bounded operation. Documented zero-cost options in `docs/ZERO_COST_ARCHITECTURE.md`. | Verified Gunicorn behind local TLS, forwarded-scheme rejection, non-root Podman and persistence. Windows reported 362 passed, 1 skipped. Disposable PostgreSQL passed 7. Free-tier reliability and egress need a launch check. |
 | 3 · `fa3cef9`, `d1b15ab`, `4c2f644` | Connected PostgreSQL stores to Flask and scheduled public monitoring. Extended SQLAlchemy, Psycopg and Alembic infrastructure with tenant-specific repository/scan access, durable quotas and audit records. Retained SQLite and an explicit migration path. | Tested runtime role enforcement, concurrent writes, import integrity and hosted isolation. Windows reported 363 passed, 1 skipped. PostgreSQL 17.12 passed 13. Managed-service role and upstream TLS verification remain pending. |
 | 4 · `2086358` | Added Supabase authentication adapters, identity routes and hosted account templates. Used separate provider issuers, one-time PKCE challenges, verified JWTs, persistent revocable application sessions, and an unpersisted public/YAML guest path. | Local provider substitutes exercised success, cancellation and failure. Windows reported 379 passed, 1 skipped, including 16 Chromium. Real PostgreSQL passed 19. Live provider consent and rotation remain pending. |
-| 5 · `a7cd2f5` | Added App adapter, workspace connections, lifecycle webhooks, repository selection and exact-commit scanning using read-only scoped GitHub tokens. The migration added tenant-owned installation grants and replay state. | Windows reported 390 passed, 1 skipped, including 17 Chromium. PostgreSQL passed 20. The private App has been registered and installed in GitHub. Signing-key retrieval and live access/scope checks remain pending. |
-| 6 · Monitoring revision | Extended the existing PostgreSQL leases, scanner and dashboard. Added exact App push jobs, default-branch reconciliation, snapshot digests, retry state and permission checks. | Windows reported 393 passed and 1 skipped. Real PostgreSQL passed 23 and Chromium passed 17. Signing-key and public ingress checks remain pending. |
+| 5 · `a7cd2f5` | Added App adapter, workspace connections, lifecycle webhooks, repository selection and exact-commit scanning using read-only scoped GitHub tokens. The migration added tenant-owned installation grants and replay state. | Windows reported 390 passed, 1 skipped, including 17 Chromium. PostgreSQL passed 20. The live scope and scan were verified in Phase 7 after importing the new key. |
+| 6 · `64680f2` | Extended PostgreSQL leases, scanner and dashboard with exact App push jobs, reconciliation, snapshot digests and retries. | Windows reported 393 passed and 1 skipped. PostgreSQL passed 23 and Chromium passed 17. Approved public ingress remains pending. |
+| 7 · `fb6b41c` | Packaged a Linux composite with hash-pinned dependencies. One analyzer now serves the CLI, Flask and Action. Added provenance, runner reports and optional gates. | Windows reported 436 passed and 1 skipped. PostgreSQL passed 23. Local composite steps read live Git objects successfully. Publishing and hosted execution remain pending. |
 
 The preceding hosted milestones introduced local access boundaries in `b786c4f`, durable public monitoring in `f4603bc`, and signed automation callbacks in `dc879a2`. These foundations explain why the roadmap phases extend the existing stores and worker paths instead of creating parallel systems. Chapter 12 records pending phases separately.
 
@@ -137,7 +138,7 @@ Workspace owner → GitHub App installation on selected repositories → Explici
 Authorized manual scan → Revalidate installation and repository ID → Mint repository-scoped token → Read exact commit and workflow YAML → Run scanner
 ```
 
-Registration and one-repository installation are live GitHub actions. End-to-end user authorization and installation-token data access need live verification.
+Registration, single-repository installation, installation-token grants and a pinned scan are live-verified. The hosted browser consent flow and organization enrollment remain separate checks.
 
 ### 3.6 Tenant isolation · implemented locally
 
@@ -190,6 +191,14 @@ Free external scheduler or authorized Actions → Signed bounded request → Dur
 
 The cloud web filesystem is assumed ephemeral. Database migrations run with a separate role. Fail-closed deployment, quotas and recovery need live verification before an owner-approved public pilot. No paid workers or Redis are required by the current design.
 
+### 3.12 Distributed GitHub Action · locally verified with a live API read
+
+```flow
+Push, PR, manual run or schedule → Pinned composite and wheels → GitHub commit, trees and YAML blobs → Shared analyzer → Runner reports and policy gate
+```
+
+The Action reads the exact caller event SHA with a repository-scoped read token. It skips checkout entirely, so a fork's workflow files cannot alter the pinned scanner code or its wheel lock. Scheduled or PR callers still need a reviewed, trusted workflow and GitHub branch controls. Reports can be consumed in the caller job. Hosted uploads are deferred until an out-of-run producer identity and tenant-write policy can be verified. [Distributed scanning](../DISTRIBUTED_SCANNING.md)
+
 ## 4. Technology stack
 
 | Technology | What it is and how ZEROVANT uses it | Status |
@@ -202,8 +211,8 @@ The cloud web filesystem is assumed ephemeral. Database migrations run with a se
 | Alembic | Applies ordered schema revisions and supports the separate administrative migration process. | Implemented |
 | Supabase | Proposed external Auth provider and persistent PostgreSQL host. Auth serves signed identity tokens. | Adapter verified locally. No live projects. |
 | GitHub OAuth and Google OAuth | Upstream sign-in consent providers reached through Supabase. GitHub App user authorization also verifies installations through a distinct flow. | Provider adapters local. Live sign-in pending. |
-| GitHub Apps | Installation-scoped repository access with signed App JWTs, a read scope and short-lived tokens. | Registered and selected installation accepted. Live API verification pending. |
-| GitHub Actions | Existing project CI and workflow files under analysis. Reusable Action packaging is a later phase. | Existing CI tracked in Git |
+| GitHub Apps | Installation-scoped repository access with signed App JWTs, a read scope and short-lived tokens. | Live read-only scope and pinned scan verified for the selected repository. |
+| GitHub Actions | Existing CI and a Linux composite that audits a caller commit and writes reports. | Composite steps tested locally with a live API read. Published run pending. |
 | Docker and Podman | Build and run the same OCI-compatible application image. Compose describes local services. Phase verification used Podman for the image and tested persistent data. | Local verification |
 | Pytest and pytest-cov | Regression tests and measured Python statement coverage. | Implemented |
 | Playwright and Chromium | Exercise real browser behavior, page actions, assets and policy enforcement. | Local verification |
@@ -284,14 +293,14 @@ Verification in disposable environments demonstrates the exercised boundaries. L
 | Service | Actions, effective permission and activity | Credentials and revocation |
 | --- | --- | --- |
 | Existing GitHub account and repository | Used the owner's already signed-in Edge session to administer the existing ZEROVANT repository's App installation. No paid usage activated. | Existing credentials stayed with GitHub and Edge. Account access can be managed in GitHub settings. |
-| ZEROVANT Security GitHub App | GitHub confirmed a private App under `amarnath-a-ai`, with the ZEROVANT repository as homepage. Installation was accepted for only `amarnath-a-ai/ZEROVANT`. Repository permissions are Metadata Read and Contents Read. Organization and account permissions are empty. Webhook delivery is disabled. | App ID and Client ID identify the App. A client secret was generated and stored outside Git under the current user's protected local ZEROVANT App-registration directory. A locally generated webhook secret is inactive. GitHub recorded signing-key creation, with local PEM retrieval pending. Uninstall from Installed GitHub Apps to remove repository access. Revoke App keys or client secrets from App settings. |
+| ZEROVANT Security GitHub App | Private and installed only on `amarnath-a-ai/ZEROVANT`. Live token grants are Metadata Read and Contents Read. Organization and account permissions are empty. Webhook delivery is disabled. | Client secret and verified signing key are stored outside Git in the protected local App-registration directory. The locally generated webhook secret is inactive. Uninstall from Installed GitHub Apps or revoke credentials from App settings. |
 | Supabase Auth and PostgreSQL | Two projects proposed. One would serve GitHub identity and application PostgreSQL. The other would isolate Google identity. No projects were provisioned. | No live Supabase credentials issued. Revoke future service keys or remove a provider from the authorized project if provisioned. |
 | GitHub OAuth and Google Cloud OAuth | Future Supabase sign-in provider setup. The App's client credentials serve a separate GitHub App ownership flow. No standalone login OAuth apps or Google Cloud projects were created. | Future client secrets belong in provider settings and an approved secret store. Revoke an app through provider account settings or delete its client registration. |
 | Render, PythonAnywhere, Neon and public hosting | Evaluated as options. No service provisioned, public ingress enabled or payment setup performed. | No service credentials. A future deployment can be disabled from its approved provider console. |
 
 Exact initial local URLs are `https://localhost:5086/github-app/callback` and `https://localhost:5086/github-app/setup`. The dormant webhook route is `/github-app/webhook`. These paths are taken from the implementation and setup guide. The local callback requires trusted local HTTPS. GitHub-side App settings have user-token expiry enabled and automatic authorization during installation disabled. A workspace owner must explicitly verify installations after sign-in. GitHub's installation-token documentation specifies a one-hour token lifetime. The app uses bounded discovery caches and passes repository scope explicitly for scan access.
 
-Phase 5 and Phase 6 integration used realistic controlled responses and real disposable PostgreSQL. GitHub confirmed private registration and accepted the selected installation. The protected store and environment did not contain the signing key during the Phase 6 check. App JWT authentication, live token minting and expiry, exact-commit scan and denial of an unselected repository therefore remain pending. Controlled expiry and scope tests exercise the local fail-closed behavior. Use the key recovery steps in the [App setup guide](../GITHUB_APP_SETUP.md). No external account, permission, scheduler or paid service was added in Phase 6.
+The replacement PEM passed a local ACL check, and its public fingerprint matched the newer key in GitHub. The earlier unused key awaits action-time deletion approval. Live App authentication verified the personal owner and sole selected repository. The token had 3,598 seconds remaining when checked. At `45bdabb0e748c784898fbeb50b0c4f2a0d6aae90`, GitHub returned one workflow and the scan reported zero findings, zero chains and 0.00 risk. GitHub refused token minting for an unselected repository and returned HTTP 404 for an excluded private repository's metadata. Its workflow contents were left untouched. Controlled expired-token tests cover rejection after expiry. No account, permission, scheduler or paid service was added. [App setup](../GITHUB_APP_SETUP.md)
 
 ## 8. Source code walkthrough
 
@@ -309,6 +318,7 @@ Phase 5 and Phase 6 integration used realistic controlled responses and real dis
 | `app/web/github_app.py`, `app/integrations/github_app.py` | Workspace-owned connection flow and scoped GitHub API access |
 | `app/api/routes.py`, `app/api/automation.py`, `app/monitoring.py` | HTTP scan contract, signed scheduling, exact workflow snapshots and monitoring |
 | `app/storage/postgres_monitors.py`, `migrations/postgres/versions/20261130_06_monitor_jobs.py` | Tenant leases, durable exact-commit jobs and posture summaries |
+| `action.yml`, `action-requirements.txt`, `app/action_scan.py`, `app/analysis.py` | Composite packaging, hash-locked wheels, immutable Git object reads and shared analysis |
 | `app/web/templates/`, `app/web/static/` | Dashboard, sign-in, guest and connections pages |
 | `tests/`, `benchmark/`, `study/`, `demo/` | Regression tests, controlled evaluation, public workflow study and disposable demo |
 | `.github/workflows/`, `Dockerfile`, `compose.yaml`, `docs/` | Project CI, reproducible runtime and design/evidence records |
@@ -344,6 +354,9 @@ The first snippet is representative interface use with a `Finding` emitted by th
 | Phase 6 Windows suite | **393 passed, 1 skipped in 62.55s**. The PostgreSQL module ran separately because the disposable DB URLs were absent from Windows. Ruff passed. |
 | Phase 6 PostgreSQL and browser | Disposable PostgreSQL 17.12 reported **23 passed in 17.38s**, covering concurrent signed receipts, authorization, exact commits, lifecycle changes, crash recovery and retry. Standalone Chromium reported **17 passed in 36.27s**. |
 | Phase 6 container and self-audit | Podman verified non-root startup, local HTTPS readiness, restart persistence and the restricted test key mount. Compose validation passed. The workflow self-audit returned **0.0/100**. |
+| Phase 7 Windows suite | **436 passed, 1 skipped in 63.69s**. The 43 Action cases covered invalid and empty sources, fork context, thresholds, output and scanner parity. |
+| Phase 7 PostgreSQL and browser | **23 passed in 17.59s** on disposable PostgreSQL 17.12. Chromium reported **17 passed in 34.99s**. Ruff and Compose passed. |
+| Phase 7 composite and containers | Podman verified both app modes. A controlled Linux runner executed the composite Bash steps and created all three reports from one live commit. GitHub-hosted execution awaits publication approval. |
 
 Phase-specific test counts and evidence sources are recorded in Chapter 2. No current coverage percentage was measured for this report. The benchmark data below is the tracked Phase 9 result, reproduced by the Phase 1 audit.
 
@@ -390,6 +403,7 @@ The demo uses bundled fixtures and a hand-hardened replacement. It creates dispo
 2. Follow `docs/OAUTH_SETUP.md` for isolated GitHub and Google issuer settings, callbacks and environment configuration. Live login requires authorized provider accounts. Guest mode remains available for public URLs and YAML.
 3. After authorized live App configuration and successful sign-in, open **Connect GitHub** as workspace owner. Verify installations, choose an authorized repository, start a manual scan and inspect its commit. Use **Disconnect** when access should end.
 4. For monitoring, register a public URL or select a connected App repository. Set its interval, run the CLI worker or configure a locally authorized scheduler, and use the monitor list to inspect activity and compare scans. App webhook delivery and Check Runs remain inactive.
+5. For a CI gate, use the approved public caller example after its full Action pin is published. Set the path and optional risk or severity thresholds. The summary appears in the run, and JSON, Markdown and SARIF remain runner-local unless published. [GitHub Action guide](../GITHUB_ACTION_INTEGRATION.md)
 
 | Symptom | Check |
 | --- | --- |
@@ -424,9 +438,9 @@ Potential future costs include always-on workers, greater egress, retention, bac
 | 2 · Zero-cost architecture | Verified locally, cloud design proposed | Confirm no overage risk, database roles, quotas and availability on the selected service. |
 | 3 · PostgreSQL and private records | Verified locally | Validate managed instance roles, TLS, backup and recovery under the real account. |
 | 4 · Authentication | Verified locally, live pending | Configure two issuer projects and consent clients. Verify callback, token expiry, rotation and logout in approved environments. |
-| 5 · GitHub App | Locally verified and registered on GitHub | Retrieve the PEM securely. Verify a live exact-commit scan and unselected repository denial. Verify owner/org flows and lifecycle delivery separately when ingress is authorized. |
-| 6 · Continuous monitoring | Default-branch monitoring verified locally | Public and selected App repositories use workflow change detection, durable reconciliation, comparisons and retry. Live App scope and approved HTTPS ingress remain pending. PR events and Check Runs require separate permission approval. |
-| 7 · Reusable GitHub Action | Planned | Package scanner and severity policy, validate output and provenance, authenticate optional uploads, and check workflow pins and private usage limits. |
+| 5 · GitHub App | Personal installation access verified live | The protected key, scope, exact commit and denial checks passed. Browser consent, organization enrollment and lifecycle delivery remain separate. |
+| 6 · Continuous monitoring | Default-branch monitoring verified locally | Public and selected App repositories use change detection, reconciliation and retries. Approved HTTPS ingress is pending. App PR events and Check Runs require separate permissions. |
+| 7 · Reusable GitHub Action | Controlled local run verified with live Git reads | Publication and a GitHub-hosted run remain pending. Runner reports have caller provenance. Hosted uploads remain deferred. |
 | 8 · Automated remediation | Planned | Preserve suggestions-only default. Require separate write approval, minimal patch validation, rescans, duplicate controls and guarded pull requests. |
 | 9 · Public website and dashboard | Existing UI, roadmap work planned | Improve onboarding and public/tenant workflows after the underlying capabilities are verified. |
 | 10 · Security assessment and benchmark | Baseline evidence exists, roadmap gate planned | Review external auth and App boundaries, validate rate limits, test recovery, refresh evidence and remediate findings. |
@@ -488,7 +502,7 @@ Potential future costs include always-on workers, greater egress, retention, bac
 51. **Why does a self-audit score of zero have limits?** It means the tested configuration produced no scored modeled condition at that revision.
 52. **How do suggestions differ from an automated PR?** A suggestion is text for review. An automated PR would authenticate writes and need independent authorization, validation and audit.
 53. **When should the pilot refuse a scan?** Refuse on missing authority, invalid input, quota exhaustion or incomplete source.
-54. **What is verified live?** GitHub confirms private registration and the selected installation. Token grants, expiry, and exact-commit scans await a locally imported signing key.
+54. **What is verified live?** The new key authenticated the App, GitHub granted read-only access to one repository, an exact-commit scan succeeded, and GitHub denied a private repository outside the installation.
 55. **What is the zero-cost design trade-off?** Strict spending controls reduce availability and throughput. Bounded jobs and retention make a small pilot feasible.
 
 ## Glossary
@@ -513,9 +527,10 @@ Potential future costs include always-on workers, greater egress, retention, bac
 - Technical foundations: [scoring](../scoring.md), [rules](../rules.md), [chains](../attack_chains.md), [security review](../security_review.md), [identity](../IDENTITY_SECURITY.md), [database](../DATABASE_ARCHITECTURE.md) and [tenant isolation](../TENANT_ISOLATION.md).
 - Integration and setup: [App architecture](../GITHUB_APP_ARCHITECTURE.md), [App setup](../GITHUB_APP_SETUP.md), [OAuth setup](../OAUTH_SETUP.md), [monitoring](../monitoring.md) and [hosting options](../ZERO_COST_ARCHITECTURE.md).
 - Phase 6 operations: [continuous monitoring](../CONTINUOUS_MONITORING.md), [webhook processing](../WEBHOOK_PROCESSING.md) and [background jobs](../BACKGROUND_JOBS.md).
+- Phase 7: [Action integration](../GITHUB_ACTION_INTEGRATION.md), [distributed scanning](../DISTRIBUTED_SCANNING.md) and [completion report](phase_07_github_action.md).
 - Evaluation artifacts: [benchmark report](../../benchmark/results/benchmark_report.md), [benchmark CSV](../../benchmark/results/summary.csv) and [public workflow study](../../study/results/report.md).
 - [GitHub App registration documentation](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) and [installation access tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app).
 - [Supabase pricing](https://supabase.com/pricing), [Render Free documentation](https://render.com/docs/free) and [PythonAnywhere free account features](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/).
-- Source baseline: [Git revision a7cd2f5](https://github.com/amarnath-a-ai/ZEROVANT/tree/a7cd2f5), on the local development branch. The revision may be unavailable on GitHub until publication. The owner-supplied roadmap remains an external project brief.
+- Source baseline is local Git revision `fb6b41c412bc127b5e0a26ba627676807179d907`. Run `git show --stat fb6b41c` in the development checkout. The owner-supplied roadmap remains an external project brief.
 
 <!-- Rebuild with python docs/reports/render_technical_report.py using the free Markdown and Playwright packages with Chromium installed. -->

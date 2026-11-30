@@ -56,6 +56,7 @@ Hosted workspaces can track public repositories on a schedule and review remedia
 - [Database architecture](docs/DATABASE_ARCHITECTURE.md), [tenant isolation](docs/TENANT_ISOLATION.md), and [SQLite-to-PostgreSQL migration](docs/DATABASE_MIGRATION.md)
 - [Authentication architecture](docs/AUTHENTICATION_ARCHITECTURE.md), [Supabase setup](docs/OAUTH_SETUP.md), and [identity security](docs/IDENTITY_SECURITY.md)
 - [GitHub App architecture](docs/GITHUB_APP_ARCHITECTURE.md), [registration](docs/GITHUB_APP_SETUP.md), and [security boundaries](docs/GITHUB_APP_SECURITY.md)
+- [Reusable GitHub Action](docs/GITHUB_ACTION_INTEGRATION.md) and [distributed scanning trust boundaries](docs/DISTRIBUTED_SCANNING.md)
 - [All 30 rules](docs/rules.md) and [all 10 chains](docs/attack_chains.md)
 - [Scoring](docs/scoring.md) and [API](docs/api.md)
 - [Testing](docs/testing.md) and [security review](docs/security_review.md)

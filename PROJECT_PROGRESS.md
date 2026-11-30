@@ -20,9 +20,10 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | 2. Zero-cost architecture | Refreshed and verified locally | [Architecture and recovery](docs/ZERO_COST_ARCHITECTURE.md) compares provider limits and defines guest, authenticated, monitoring and deployment paths. |
 | 3. PostgreSQL and private user records | Implemented and tested locally | Hosted Flask uses PostgreSQL for accounts, tenant-scoped API queries, scans and monitoring. [Database design](docs/DATABASE_ARCHITECTURE.md) · [Isolation](docs/TENANT_ISOLATION.md) · [Migration](docs/DATABASE_MIGRATION.md) |
 | 4. GitHub and Google authentication | Implemented and verified locally | [Authentication architecture](docs/AUTHENTICATION_ARCHITECTURE.md) · [External setup](docs/OAUTH_SETUP.md) · [Identity security](docs/IDENTITY_SECURITY.md). Live provider verification is pending account configuration and authorization. |
-| 5. GitHub App integration | Verified locally, App registered | [Architecture](docs/GITHUB_APP_ARCHITECTURE.md) · [Setup](docs/GITHUB_APP_SETUP.md) · [Security](docs/GITHUB_APP_SECURITY.md). GitHub accepted the one-repository installation. Live access and scope verification remain an activation gate. |
+| 5. GitHub App integration | Read-only installation access verified live | [Architecture](docs/GITHUB_APP_ARCHITECTURE.md) · [Setup](docs/GITHUB_APP_SETUP.md) · [Security](docs/GITHUB_APP_SECURITY.md). One installed repository and denial for an excluded private repository verified. Webhook delivery is disabled. |
 | 6. Continuous monitoring | Implemented and verified locally | [Monitoring](docs/CONTINUOUS_MONITORING.md) · [Webhooks](docs/WEBHOOK_PROCESSING.md) · [Jobs](docs/BACKGROUND_JOBS.md). Live delivery and private App access depend on external verification. |
-| 7–10. Local implementation and security work | Pending | Follow each authorized roadmap phase separately. |
+| 7. Reusable GitHub Action | Verified locally with a live GitHub API read | [Integration guide](docs/GITHUB_ACTION_INTEGRATION.md) · [Distributed scanning](docs/DISTRIBUTED_SCANNING.md). Publication and a GitHub-hosted run remain pending. |
+| 8–10. Local implementation and security work | Pending | Follow each authorized roadmap phase separately. |
 | 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
 
 ## Earlier platform milestones
@@ -126,7 +127,7 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - The baseline reported `379 passed, 1 skipped in 59.23s`. The final suite reported `390 passed, 1 skipped in 61.78s`, including 17 Chromium checks. The PostgreSQL module ran separately against disposable PostgreSQL 17.12 and reported `20 passed in 13.35s`. Ruff passed, the Compose config validated, and the workflow self-audit returned `0.0/100`.
 - The Dockerfile image passed local SQLite and PostgreSQL smoke tests under Podman, including persistence across a container restart and hosted HTTPS readiness. With the App enabled, the non-root image loaded a generated test key from a restricted secret mount and served the authenticated connections page.
 - GitHub confirmed registration of the private **ZEROVANT Security** App and accepted installation with only `amarnath-a-ai/ZEROVANT` selected. Metadata and Contents are read-only. Organization and account permissions are empty. Webhook delivery is disabled. The GitHub-side acceptance is separate from application access verification.
-- The App client secret is stored in a restricted local directory outside Git. GitHub recorded signing-key creation, and Edge blocked the automated download. Phase 6 checked the protected store, key-path environment setting and Downloads without finding a PEM. The owner authorized Phase 6 work independently of this gate. Follow the [key recovery steps](docs/GITHUB_APP_SETUP.md#retrieve-the-pilot-signing-key), then verify live token expiry and grants, the authorized exact-commit scan and denial for an unselected repository. Organization consent, live OAuth, token rotation and live webhook delivery remain separate launch checks.
+- At the Phase 6 checkpoint, Edge had blocked the first key download. The owner authorized independent monitoring work. The replacement key and live verification results are recorded below. Organization consent, live OAuth and live webhook delivery remain separate launch checks.
 
 ## Roadmap Phase 6 monitoring
 
@@ -141,3 +142,18 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - The [Markdown report](docs/reports/ZEROVANT_Technical_Development_Report.md) and [PDF](docs/reports/ZEROVANT_Technical_Development_Report.pdf) describe the original auditor, the current platform, measured results and remaining roadmap gates.
 - Windows verification for the report baseline returned `390 passed, 1 skipped in 66.76s`. The skipped PostgreSQL module has the separate Phase 5 result above.
 - Phase 6 updated both report formats and added a [concise completion report](docs/reports/phase_06_continuous_monitoring.md).
+
+## Phase 5 and 6 live GitHub App verification
+
+- Imported the replacement PEM into the protected local credential store outside Git and verified the file ACL. Compared its public fingerprint to GitHub's newer key entry. The earlier unused key remains pending action-time deletion approval.
+- Authenticated with the App JWT and verified the personal owner, selected-repository mode and sole repository `amarnath-a-ai/ZEROVANT`. The minted token granted exactly Metadata Read and Contents Read and had 3,598 seconds remaining when checked. Expired-token rejection remains covered by controlled tests.
+- At commit `45bdabb0e748c784898fbeb50b0c4f2a0d6aae90`, the scoped read returned one workflow and the scan reported zero findings, zero chains and 0.00 risk. GitHub refused to mint a token for an unselected repository and returned HTTP 404 for metadata of a separately confirmed excluded private repository. No attempt was made to retrieve its workflow contents.
+- No additional App permission, OAuth registration, repository installation, hosting or webhook delivery was enabled. Organization enrollment, managed hosting, live browser sign-in and event delivery remain separate verification items.
+
+## Roadmap Phase 7 reusable GitHub Action
+
+- `fb6b41c` adds a Linux x64 composite, hash-pinned Python wheel dependencies and a fixed-host Git object reader. The CLI, Flask pipeline and Action use one analysis implementation.
+- The Action audits the caller's push, pull request, manual dispatch or scheduled commit. It retrieves only workflow blobs, avoids checkout and publishes no artifacts or hosted results by default. Optional risk and severity gates preserve runner-local JSON, Markdown and SARIF.
+- The final Windows suite reported `436 passed, 1 skipped in 63.69s`, including 43 new Action cases. The separate PostgreSQL 17.12 suite reported `23 passed in 17.59s`. Chromium reported `17 passed in 34.99s`, and Ruff and Compose passed. Podman verified the local and hosted images, persistence, TLS readiness and the protected test key mount.
+- The actual composite Bash steps and lock ran in a controlled Linux runner simulation against the authorized live Git API. One workflow at the pinned commit generated three reports and a 0.00 score. No GitHub-hosted run was started. The repository self-audit reported 0.0/100. The inactive consumer example reported 36.0/100 with one Medium finding for calling an externally published Action.
+- No publication, push, public hosting, new permissions or paid services were activated. Hosted uploads remain deferred. The complete Markdown and PDF reports and the [Phase 7 completion report](docs/reports/phase_07_github_action.md) contain the detailed evidence.

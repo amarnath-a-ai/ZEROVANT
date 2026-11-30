@@ -1,6 +1,6 @@
 # GitHub App setup
 
-The integration is optional and requires hosted PostgreSQL with current Alembic migrations. Local verification uses a disposable database and controlled GitHub responses. GitHub accepted registration of the private **ZEROVANT Security** App and installation on `amarnath-a-ai/ZEROVANT` only. Live installation access checks and webhook delivery are pending. Webhook delivery is disabled.
+The integration is optional and requires hosted PostgreSQL with current Alembic migrations. GitHub confirmed the private **ZEROVANT Security** App is installed on `amarnath-a-ai/ZEROVANT` only. A live read-only token and pinned workflow scan verified the installed repository. An excluded private repository returned HTTP 404. Live webhook delivery is disabled.
 
 The registered local test callback is `https://localhost:5086/github-app/callback`. The setup URL is `https://localhost:5086/github-app/setup`. The repository is the registered homepage. Only Metadata Read and Contents Read were granted. See [project progress](../PROJECT_PROGRESS.md) for signing-key retrieval and verification status.
 

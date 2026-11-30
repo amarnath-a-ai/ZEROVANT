@@ -1,0 +1,30 @@
+name: ZEROVANT workflow audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Audit committed workflow files
+        id: zerovant
+        # Verified local revision. Available on GitHub after an authorized publication.
+        uses: amarnath-a-ai/ZEROVANT@fb6b41c412bc127b5e0a26ba627676807179d907
+        with:
+          target: .github/workflows
+          max-risk: '65'
+          fail-on-severity: HIGH
+          fail-on-threshold: 'true'

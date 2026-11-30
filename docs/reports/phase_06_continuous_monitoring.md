@@ -23,7 +23,7 @@ The retry regression found a transient failure could inherit an earlier job's ex
 
 ## External verification and outstanding work
 
-GitHub previously confirmed private registration and accepted installation only on `amarnath-a-ai/ZEROVANT`. Metadata Read and Contents Read are the entire granted scope. The protected signing key is missing. Live App authentication, token expiry and permissions, exact-commit scan, and excluded repository denial remain pending. The local tests cover expired credentials without making a live claim.
+At the end of Phase 6, GitHub had confirmed private registration and installation only on `amarnath-a-ai/ZEROVANT`, with Metadata Read and Contents Read. The protected signing key was missing at that checkpoint. The [Phase 7 follow-up](phase_07_github_action.md#live-github-app-evidence) records live App authentication, token scope and expiry metadata, exact-commit scanning and excluded private repository denial.
 
 No App webhook, live scheduler, hosting account or new permission was enabled. Public HTTPS is needed for live delivery and a hosted signed scheduler callback. A separately scheduled local CLI can exercise polling. PR event monitoring and Check Runs depend on separate permission approval. Polling can miss intermediate states. No push, merge, public deployment or paid service was involved. **Expenditure was zero.**
 

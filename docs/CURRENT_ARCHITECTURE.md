@@ -7,11 +7,14 @@ flowchart LR
     CLI["CLI and demo"] --> Input
     API["Flask scan API"] --> Input
     Monitor["Tenant-bound monitor worker"] --> Input
+    Action["Pinned GitHub Action"] --> Blobs["Exact-commit Git API blobs"]
+    Blobs --> Parser
     Input["GitHub workflow files, pasted YAML, local files"] --> Parser["Bounded YAML loader"]
     Parser --> Rules["Workflow model and 30 rules"]
     Rules --> Chains["10 correlation patterns"]
     Chains --> Score["Deterministic scores"]
     Score --> Fix["Explanations and suggested patches"]
+    Score --> RunnerReports["Runner reports and policy gate"]
     Fix --> Storage["SQLite or tenant-scoped PostgreSQL"]
     Storage --> View["REST reads, dashboard and comparison"]
     PublicPush["HMAC-verified public push"] --> Queue["Durable leases and schedules"]
@@ -31,6 +34,7 @@ flowchart LR
 | Webhook intake | The local integration validates its supported signed events. Hosted public intake advances existing schedules. The App receiver can queue a default-branch push or quarantine a revoked connection. | Raw-body HMAC, replay controls, repository authorization and request bounds apply. A distinct signed tick dispatches one due check. |
 | GitHub App | Hosted PostgreSQL workspaces separately authorize selected repositories for manual scanning and monitoring. | Owners manage access. Installation tokens are read-only, repository-scoped and revalidated by the worker. Controlled fixtures cover push and lifecycle handling. Live delivery is disabled. |
 | Presentation | Inspect overview, evidence, graphs, scan history and suggested changes. | Requests read existing scan records. CSP is self-only and the browser libraries are vendored. Hosted stats, histories and comparisons are scoped to the active account. |
+| Distributed Action | Audit the caller repository at its GitHub event SHA, including the merge snapshot for a PR. | Pinned scanner and wheel lock, repository read token, no checkout or execution of caller code, bounded Git API, runner-local JSON, Markdown and SARIF. No hosted ingestion. |
 
 ## Data flow and invariants
 
@@ -46,13 +50,13 @@ flowchart LR
 The legacy webhook verifies its signature and allowlist before claiming a receipt and invoking the scanner at the signed commit. A rejected scan leaves the receipt claimed and creates no scan. Hosted automation uses the separate routes and scheduler described above. The repository's [CI workflow](../.github/workflows/zerovant-audit.yml) uses pinned actions, read-only contents, Chromium and the scanner's workflow audit.
 
 - `app/ingest` and `app/parser` enforce source, size and structure limits and retain YAML source locations. Scan paths do not execute or import workflow code.
-- `app/rules` and `app/correlation` emit deterministic findings and chains before `app/scoring` computes risk. A fingerprint uses rule, file, job, stable step identity and redacted evidence. It excludes the line and step index.
+- `app/analysis.py` shares rule, chain, and score calculation across the CLI, Flask pipeline and Action. A fingerprint uses rule, file, job, stable step identity and redacted evidence. It excludes the line and step index.
 - `app/explain` builds suggestions and validated optional CLI enrichment. The dashboard uses templates. Score and detection are independent of optional explanations and advisories.
 - `app/storage` uses bound SQL values, foreign keys and atomic scan writes. PostgreSQL forces tenant RLS and verifies active membership on every workspace transaction. Stored findings keep fingerprints for historical comparison.
 - `app/__init__.py` and `app/web/hosted.py` select the HTTP security boundary. `run.py` is the local development entry point. The signed automation receivers are registered only in hosted mode.
 
 ## Migration boundary
 
-Hosted Flask and scheduled workers use PostgreSQL when configured. The CLI and standalone application preserve SQLite. Scan IDs, fingerprints, metadata and scoring semantics survive SQLite import. GitHub and Google callbacks and private repository authorization were exercised with controlled providers. Live provider verification and a public hosting retention and recovery exercise remain release work.
+Hosted Flask and scheduled workers use PostgreSQL when configured. The CLI and standalone application preserve SQLite. Scan IDs, fingerprints, metadata and scoring semantics survive SQLite import. GitHub and Google sign-in callbacks were exercised with controlled providers. The App verified live read-only access to its single installed repository and denial of an excluded private repository. Live sign-in, hosted delivery, retention and recovery remain release work.
 
-See [database architecture](DATABASE_ARCHITECTURE.md), [tenant isolation](TENANT_ISOLATION.md), [authentication architecture](AUTHENTICATION_ARCHITECTURE.md), [migration procedure](DATABASE_MIGRATION.md), [monitoring](CONTINUOUS_MONITORING.md), [webhooks](WEBHOOK_PROCESSING.md), [jobs](BACKGROUND_JOBS.md) and [current progress](../PROJECT_PROGRESS.md).
+See [database architecture](DATABASE_ARCHITECTURE.md), [tenant isolation](TENANT_ISOLATION.md), [authentication architecture](AUTHENTICATION_ARCHITECTURE.md), [migration procedure](DATABASE_MIGRATION.md), [monitoring](CONTINUOUS_MONITORING.md), [webhooks](WEBHOOK_PROCESSING.md), [jobs](BACKGROUND_JOBS.md), [distributed scanning](DISTRIBUTED_SCANNING.md) and [current progress](../PROJECT_PROGRESS.md).
