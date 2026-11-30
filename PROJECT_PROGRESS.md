@@ -24,7 +24,8 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | 6. Continuous monitoring | Implemented and verified locally | [Monitoring](docs/CONTINUOUS_MONITORING.md) · [Webhooks](docs/WEBHOOK_PROCESSING.md) · [Jobs](docs/BACKGROUND_JOBS.md). Live delivery and private App access depend on external verification. |
 | 7. Reusable GitHub Action | Verified locally with a live GitHub API read | [Integration guide](docs/GITHUB_ACTION_INTEGRATION.md) · [Distributed scanning](docs/DISTRIBUTED_SCANNING.md). Publication and a GitHub-hosted run remain pending. |
 | 8. Automated remediation | Validated plans and approval verified locally | [Remediation](docs/AUTOMATED_REMEDIATION.md) · [Security](docs/REMEDIATION_SECURITY.md) · [Completion report](docs/reports/phase_08_automated_remediation.md). Draft PR execution uses a controlled writer. Live writes remain disabled. |
-| 9–10. Dashboard and security work | Pending | Follow each authorized roadmap phase separately. |
+| 9. Professional dashboard and platform integration | Implemented and verified locally | [Dashboard](docs/DASHBOARD.md) · [Local launcher](docs/LOCAL_PLATFORM.md) · [Phase 9 report](docs/reports/phase_09_dashboard_ux.md). Live provider configuration and publication remain deferred. |
+| 10. Security review | Pending | Wait for explicit Phase 10 authorization. |
 | 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
 
 ## Earlier platform milestones
@@ -179,4 +180,11 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - Source revision `4f5759c` adds validated literal edits for missing job timeouts and checkout credential persistence. The validator requires ordinary GitHub Actions structure and compares the complete pinned workflow snapshot before and after. It rejects an unresolved target, new findings, unrelated resolved findings and increased risk.
 - PostgreSQL stores a bounded tenant-scoped record without raw workflow text. Owner approval is separate from preview, runs under the existing session and workspace authorization, and regenerates the plan before approval. The draft PR workflow uses a controlled writer with explicit authorization, duplicate handling and conditional cleanup. GitHub repository writes remain disabled.
 - Windows reported `458 passed, 1 skipped in 62.56s`. The skipped PostgreSQL module separately reported `24 passed in 21.57s` on disposable PostgreSQL 17.12. Chromium reported `18 passed in 37.44s` and targeted remediation tests reported `21 passed in 0.17s`. Ruff, Compose validation, Podman smoke checks and workflow self-audit passed. The audit reported 0.0/100.
-- [Technical report source](docs/reports/ZEROVANT_Technical_Development_Report.md) · [PDF](docs/reports/ZEROVANT_Technical_Development_Report.pdf) · [Verification and limits](docs/reports/phase_08_automated_remediation.md). Expenditure was ₹0. Phase 9 remains pending.
+- [Technical report source](docs/reports/ZEROVANT_Technical_Development_Report.md) · [PDF](docs/reports/ZEROVANT_Technical_Development_Report.pdf) · [Phase 8 verification and limits](docs/reports/phase_08_automated_remediation.md). Expenditure was ₹0.
+
+## Roadmap Phase 9 platform UX
+
+- `49cdd9a` integrates public and authenticated views on one canonical HTTPS origin. The protected workspace and exports use the existing session and repository authorization. The Windows launcher uses the checkout's `.venv`, retains the PostgreSQL volume and uses the protected local store. Standalone SQLite remains optional.
+- The overview shows real scan data, monitor changes and queued owner approvals. History includes commit identifiers, workflow changes derived from content digests, and bounded recurrence. Legacy scans report uncertainty when a digest is missing. The dashboard keeps its original visual identity.
+- The full suite reported `462 passed, 1 skipped in 63.54s`. Disposable PostgreSQL separately reported `24 passed in 27.54s` and Chromium reported `18 passed in 35.77s`. Ruff, Compose, Podman and the workflow self-audit passed. Local stop and restart preserved the data volume.
+- Public deployment, live provider callbacks and authorized webhook delivery remain deferred. The GitHub App remains Metadata Read and Contents Read. No external configuration changed and expenditure was ₹0. [Screenshots and verification](docs/reports/phase_09_dashboard_ux.md)

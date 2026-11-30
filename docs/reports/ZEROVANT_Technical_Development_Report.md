@@ -2,13 +2,13 @@
 
 ## Technical Development Report
 
-**Version 1.4 · 30 November 2026**
+**Version 1.5 · 1 December 2026**
 
-**Engineering baseline:** `codex/zerovant-platform` · `4f5759ce8c78dc153ddeec7c5705dc41f387bef7`
+**Engineering baseline:** `codex/zerovant-platform` · `49cdd9af0752244d7c2f3179dd7a6b976acc473e`
 
 **Audience:** project owner, computer science students, examiners and maintainers
 
-**Scope:** original auditor, roadmap Phases 0–8, and live verification of the authorized GitHub App
+**Scope:** original auditor, roadmap Phases 0–9, and live verification of the authorized GitHub App
 
 <!-- report-cover-end -->
 
@@ -19,6 +19,8 @@ ZEROVANT reads GitHub Actions workflow files as data and reports security miscon
 The scanner, tenant database and identity controls have local verification. The private ZEROVANT Security App has live verification for its sole selected repository, exact read-only token grants, a commit-pinned scan and denial for an excluded private repository. Phase 6 added durable push jobs and recovery polling. Phase 7 adds an unpublished composite Action that reads committed Git objects and emits JSON, Markdown and SARIF with optional CI gating. Its Bash steps ran in a controlled Linux container against the live Git API. Live browser sign-in, webhook delivery, hosted execution and public hosting remain pending. Total expenditure was **zero**.
 
 Phase 8 adds validated edits for missing job timeouts and checkout credential persistence. An authorized workspace can preview the change and an owner can record approval. Draft pull-request execution was verified with a controlled writer. Live repository access remains read-only. The authorized credential cleanup preserved the active signing key and revoked its confirmed unused predecessor.
+
+Phase 9 unifies the existing landing page, guest scanner, sign-in and workspace under one HTTPS origin. The interface keeps the original ZEROVANT visual identity and adds authorized activity, historical comparisons and report downloads. A local launcher reuses the PostgreSQL volume and a stable project environment. No public infrastructure or external permissions changed.
 
 ### Table of contents
 
@@ -86,6 +88,7 @@ The original phase numbers describe the scanner and UI releases. The platform up
 | 6 · `64680f2` | Extended PostgreSQL leases, scanner and dashboard with exact App push jobs, reconciliation, snapshot digests and retries. | Windows reported 393 passed and 1 skipped. PostgreSQL passed 23 and Chromium passed 17. Approved public ingress remains pending. |
 | 7 · `fb6b41c` | Packaged a Linux composite with hash-pinned dependencies. One analyzer now serves the CLI, Flask and Action. Added provenance, runner reports and optional gates. | Windows reported 436 passed and 1 skipped. PostgreSQL passed 23. Local composite steps read live Git objects successfully. Publishing and hosted execution remain pending. |
 | 8 · `4f5759c` | Added deterministic edits, pinned rescans, bounded PostgreSQL evidence and owner approval. The draft PR workflow checks scope, source freshness and duplicates using a controlled writer. | Windows reported 458 passed and 1 skipped. PostgreSQL passed 24 and Chromium passed 18. Complex YAML and behavior-sensitive changes require human review. Live GitHub writes remain disabled. |
+| 9 · `49cdd9a` | Joined public pages and authenticated workspace behind one origin. Added a stable Windows launcher, scoped workspace activity, workflow history comparisons and exports using the original UI. | Windows reported 462 passed and 1 skipped. Disposable PostgreSQL passed 24 and Chromium passed 18. Live OAuth remains unconfigured. |
 
 The preceding hosted milestones introduced local access boundaries in `b786c4f`, durable public monitoring in `f4603bc`, and signed automation callbacks in `dc879a2`. These foundations explain why the roadmap phases extend the existing stores and worker paths instead of creating parallel systems. Chapter 12 records pending phases separately.
 
@@ -400,6 +403,45 @@ The separate public study scored 54 repositories and 843 workflows. Its 40-findi
 
 ## 10. Practical user guide
 
+### 10.0 Unified Windows platform
+
+```powershell
+.\deploy\local-platform.ps1 start
+.\deploy\local-platform.ps1 stop
+```
+
+Start ZEROVANT at `https://localhost:5086/`. The launcher needs local CPython, Ubuntu WSL and an available PostgreSQL 17 Podman image. It checks HTTPS health and readiness, retains PostgreSQL history, and leaves standalone SQLite history available. Configure a local owner from the existing account helper if necessary. [Startup and account guide](../LOCAL_PLATFORM.md)
+
+```flow
+Canonical HTTPS origin → Public landing, guide and guest scan
+Sign in or sign up → Existing provider verification → Private workspace → Tenant-scoped PostgreSQL
+Workspace owner → Separate GitHub App authorization → Read-only scan, monitoring and remediation preview
+```
+
+The following figures show the Phase 9 browser flow. Scan numbers come from submitted test YAML. The connection interface contains a controlled example installation.
+
+#### Landing and entry choices
+
+![Public landing with guest, sign-up and sign-in choices](phase09-ui/landing.jpg)
+
+#### Login in local development
+
+![Local login with unavailable provider status and local account inputs](phase09-ui/login.jpg)
+
+#### Guest scanner
+
+![Guest scanner and an actual local scan result](phase09-ui/guest.jpg)
+
+#### Authenticated workspace
+
+![Workspace overview with authorized activity and stored scan data](phase09-ui/overview.jpg)
+
+#### Read-only repository connections
+
+![GitHub App connection interface in a controlled local workspace](phase09-ui/connections.jpg)
+
+At desktop, tablet and mobile widths, the glass hero, emerald palette, typography and dashboard shell were retained. The toolbar wraps at smaller widths. Public and account screens share a theme. A keyboard link skips workspace navigation, and the charts and graphs retain textual labels and supporting lists. [Dashboard guide](../DASHBOARD.md)
+
 ### 10.1 Local Windows start
 
 ```powershell
@@ -467,7 +509,7 @@ Potential future costs include always-on workers, greater egress, retention, bac
 | 6 · Continuous monitoring | Default-branch monitoring verified locally | Public and selected App repositories use change detection, reconciliation and retries. Approved HTTPS ingress is pending. App PR events and Check Runs require separate permissions. |
 | 7 · Reusable GitHub Action | Controlled local run verified with live Git reads | Publication and a GitHub-hosted run remain pending. Runner reports have caller provenance. Hosted uploads remain deferred. |
 | 8 · Automated remediation | Validated plans and approval verified locally | Two deterministic edits, immutable validation evidence, opt-in owner approval and a controlled draft PR writer. Live writing requires explicit authorization, a production adapter and the additional GitHub permissions documented in the Phase 8 report. |
-| 9 · Public website and dashboard | Existing UI, roadmap work planned | Improve onboarding and public/tenant workflows after the underlying capabilities are verified. |
+| 9 · Public website and dashboard | Unified platform verified locally | One origin for landing, sign-in, guest, guide and workspace. Credentialed provider callbacks and live webhooks await approved external configuration. |
 | 10 · Security assessment and benchmark | Baseline evidence exists, roadmap gate planned | Review external auth and App boundaries, validate rate limits, test recovery, refresh evidence and remediate findings. |
 | 11 · Actual free cloud deployment | Deferred | Requires explicit approval, approved external accounts, verified zero-billing setup, exact endpoints and live security checks. |
 | 12 · Automatic deployment and maintenance | Planned | Require protected CI gates, migration checks, rollback, notifications and dependency maintenance. |
@@ -557,6 +599,7 @@ Potential future costs include always-on workers, greater egress, retention, bac
 - [GitHub App registration documentation](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) and [installation access tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app).
 - [Supabase pricing](https://supabase.com/pricing), [Render Free documentation](https://render.com/docs/free) and [PythonAnywhere free account features](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/).
 - [Phase 8 completion and security evidence](phase_08_automated_remediation.md) · [Remediation permission and isolation model](../REMEDIATION_SECURITY.md)
-- Source baseline is local Git revision `4f5759ce8c78dc153ddeec7c5705dc41f387bef7`. Run `git show --stat 4f5759c` in the development checkout. The owner-supplied roadmap remains an external project brief.
+- [Phase 9 completion evidence and accessibility measurements](phase_09_dashboard_ux.md) · [Dashboard onboarding](../DASHBOARD.md) · [Local platform](../LOCAL_PLATFORM.md)
+- Source baseline is local Git revision `49cdd9af0752244d7c2f3179dd7a6b976acc473e`. Run `git show --stat 49cdd9a` in the development checkout. The owner-supplied roadmap remains an external project brief.
 
 <!-- Rebuild with python docs/reports/render_technical_report.py using the free Markdown and Playwright packages with Chromium installed. -->

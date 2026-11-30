@@ -1,5 +1,11 @@
 # Changelog
 
+## Roadmap Phase 9 · Unified platform
+
+- Unified the existing ZEROVANT landing, guest scan, provider sign-in, onboarding, and workspace on one canonical origin. Added a loopback-only Windows launcher and retained standalone mode.
+- Integrated workspace activity and pending remediation, repository filters, historical finding status, commit details, workflow changes, and authorized scan and validation downloads.
+- Preserved the original glass design, chart and graph libraries, read-only GitHub permissions, OAuth verification and PostgreSQL tenant authorization.
+
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),

@@ -1,6 +1,18 @@
 # Current architecture
 
-This audit distinguishes the original loopback tool from the opt-in account and monitoring features on the development branch. The roadmap's deployment target is separate from the current runtime.
+The Phase 9 platform serves the public landing, guest scanner, guide and protected workspace from one canonical HTTPS origin. The original standalone Flask and SQLite mode remains available for local use. The public deployment target remains separate from the current loopback runtime.
+
+```mermaid
+flowchart LR
+    Browser --> Origin["One HTTPS origin"]
+    Origin --> Public["Landing, guide, sign-up and guest"]
+    Origin --> Login["Existing identity and session checks"]
+    Login --> App["Private workspace and authorized exports"]
+    App --> Postgres["PostgreSQL with workspace membership and RLS"]
+    App --> GitHub["Separate read-only GitHub App grant"]
+```
+
+The workspace backs its existing dashboard with scan data, monitored activity and pending validation records. Scan comparisons use stored workflow paths and SHA-256 digests, without retrieving old raw YAML. Changes to older files without digests remain unverified. The launcher preserves the original PostgreSQL volume and standalone SQLite files. [Local launcher](LOCAL_PLATFORM.md) · [Dashboard and onboarding](DASHBOARD.md)
 
 ```mermaid
 flowchart LR

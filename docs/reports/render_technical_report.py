@@ -1,6 +1,7 @@
 """Render the technical report with Markdown and Playwright installed locally."""
 
 import re
+from base64 import b64encode
 from html import escape
 from pathlib import Path
 
@@ -25,6 +26,9 @@ h2, h3 { color: #174f46; break-after: avoid; }
 [id="1-project-overview"] { break-before: page; }
 h3 { margin: 5mm 0 1.5mm; font-size: 13pt; }
 p { margin: 1.3mm 0 3mm; widows: 3; orphans: 3; }
+.report-main img { display: block; max-width: 100%; max-height: 116mm; margin: 2mm auto; }
+.report-main p:has(> img) { break-inside: avoid; }
+.report-main h4:has(+ p > img) { break-after: avoid; }
 a { color: #14584a; text-decoration-color: #8fb8ad; }
 #table-of-contents + ol { columns: 2; margin: 3mm 0 0; padding: 4mm 9mm;
   background: #ebf5f2; }
@@ -74,6 +78,12 @@ def main():
         report, extensions=["fenced_code", "tables", "toc", "sane_lists"],
         extension_configs={"toc": {"toc_depth": "2-2"}},
     )
+
+    def embed_screenshot(match):
+        image = REPORT_DIR / "phase09-ui" / match.group(1)
+        return 'src="data:image/jpeg;base64,' + b64encode(image.read_bytes()).decode("ascii") + '"'
+
+    report_html = re.sub(r'src="phase09-ui/([a-z]+\.jpg)"', embed_screenshot, report_html)
     document = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>ZEROVANT Technical Development Report</title>
 <style>{STYLES}</style><body>

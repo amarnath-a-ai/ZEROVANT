@@ -34,6 +34,8 @@ The demo builds a disposable local layout using the project's existing synthetic
 
 ## Scan and inspect
 
+For the unified Windows platform, run `.\deploy\local-platform.ps1 start` and open [https://localhost:5086/](https://localhost:5086/). It serves the landing, guest scanner, sign-in and workspace on one loopback origin. [Prerequisites, local accounts and shutdown](docs/LOCAL_PLATFORM.md) · [Dashboard walkthrough](docs/DASHBOARD.md)
+
 ```sh
 python cli.py scan .github/workflows --exit-code
 python cli.py scan .github/workflows --format json
