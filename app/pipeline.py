@@ -3,14 +3,11 @@
 import re
 from pathlib import Path
 
-from app.correlation import ChainCorrelator
+from app.analysis import analyze_workflows
 from app.explain import RemediationExplainer
 from app.ingest import GitHubClient
 from app.parser import load_workflows
 from app.parser.model import Workflow
-from app.rules import default_registry
-from app.rules.base import Finding
-from app.scoring.scorer import compute_scores
 from app.storage.repository import ScanRepository, synthetic_repo_identity
 
 
@@ -123,28 +120,7 @@ def run_scan(
     if not workflows and workflow_snapshot != []:
         raise IncompleteWorkflowScan("No workflow definitions were found.")
 
-    # 2. Rule evaluation (all 30 rules)
-    findings: list[Finding] = []
-    seen_ids: set[str] = set()
-    for wf in workflows:
-        wf_findings = default_registry.run_all(wf)
-        for f in wf_findings:
-            if f.id in seen_ids:
-                wf_stem = Path(wf.file_path).stem if wf.file_path else "wf"
-                f.id = f"{f.id}-{wf_stem}"
-            seen_ids.add(f.id)
-        findings.extend(wf_findings)
-
-    # 3. Attack chain correlation
-    correlator = ChainCorrelator()
-    chains = []
-    for wf in workflows:
-        wf_findings = [f for f in findings if f.file == wf.file_path]
-        correlated_chains = correlator.correlate(wf_findings, workflow=wf)
-        chains.extend(correlated_chains)
-
-    # 4. Deterministic risk scoring
-    scoring_result = compute_scores(findings, chains, workflows)
+    findings, chains, scoring_result = analyze_workflows(workflows)
     repo_score = scoring_result.repo_score
     if repo_score >= 75.0:
         risk_level = "CRITICAL"

@@ -1,0 +1,79 @@
+name: ZEROVANT Workflow Audit
+description: Audit committed GitHub Actions workflow YAML with the deterministic ZEROVANT engine.
+inputs:
+  target:
+    description: Repository-relative workflow directory or YAML file.
+    default: .github/workflows
+  max-risk:
+    description: Optional maximum risk score from 0 through 100.
+    default: ''
+  fail-on-severity:
+    description: Optional minimum finding severity from INFO through CRITICAL.
+    default: ''
+  fail-on-threshold:
+    description: Return exit 1 when a configured threshold is crossed.
+    default: 'false'
+outputs:
+  json-report:
+    description: Absolute runner path of the JSON report.
+    value: ${{ steps.audit.outputs.json-report }}
+  markdown-report:
+    description: Absolute runner path of the Markdown report.
+    value: ${{ steps.audit.outputs.markdown-report }}
+  sarif-report:
+    description: Absolute runner path of the SARIF report.
+    value: ${{ steps.audit.outputs.sarif-report }}
+  risk-score:
+    description: Repository risk score on the 0 to 100 scale.
+    value: ${{ steps.audit.outputs.risk-score }}
+  status:
+    description: Passed or threshold_exceeded for a completed scan.
+    value: ${{ steps.audit.outputs.status }}
+runs:
+  using: composite
+  steps:
+    - name: Verify runner and event
+      shell: bash
+      run: |
+        if [[ "$RUNNER_OS:$RUNNER_ARCH" != "Linux:X64" ]]; then
+          printf '%s\n' 'ZEROVANT requires a Linux x64 runner.' >&2
+          exit 2
+        fi
+        case "$GITHUB_EVENT_NAME" in
+          push|pull_request|workflow_dispatch|schedule) ;;
+          *) printf '%s\n' 'ZEROVANT does not accept this event.' >&2; exit 2 ;;
+        esac
+    - name: Set up Python
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      with:
+        python-version: '3.11'
+    - name: Install the pinned scanner dependencies
+      id: runtime
+      shell: bash
+      env:
+        ZEROVANT_ACTION_PATH: ${{ github.action_path }}
+      working-directory: ${{ runner.temp }}
+      run: |
+        set -euo pipefail
+        work_dir="$(mktemp -d "$RUNNER_TEMP/zerovant.XXXXXXXX")"
+        python -I -m venv "$work_dir/venv"
+        PIP_CONFIG_FILE=/dev/null timeout 120s "$work_dir/venv/bin/python" -I -m pip --isolated install \
+          --disable-pip-version-check --no-input --only-binary=:all: --require-hashes \
+          --index-url https://pypi.org/simple -r "$ZEROVANT_ACTION_PATH/action-requirements.txt"
+        printf 'work-dir=%s\n' "$work_dir" >> "$GITHUB_OUTPUT"
+    - name: Audit the exact workflow snapshot
+      id: audit
+      shell: bash
+      env:
+        ZEROVANT_ACTION_PATH: ${{ github.action_path }}
+        ZEROVANT_WORK_DIR: ${{ steps.runtime.outputs.work-dir }}
+        ZEROVANT_SCAN_TARGET: ${{ inputs.target }}
+        ZEROVANT_MAX_RISK: ${{ inputs.max-risk }}
+        ZEROVANT_FAIL_ON_SEVERITY: ${{ inputs.fail-on-severity }}
+        ZEROVANT_FAIL_ON_THRESHOLD: ${{ inputs.fail-on-threshold }}
+        GITHUB_TOKEN: ${{ github.token }}
+      working-directory: ${{ runner.temp }}
+      run: |
+        exec timeout 120s "$ZEROVANT_WORK_DIR/venv/bin/python" -I -c \
+          'import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module("app.action_scan", run_name="__main__")' \
+          "$ZEROVANT_ACTION_PATH" "$ZEROVANT_WORK_DIR/reports"

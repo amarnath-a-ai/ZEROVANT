@@ -5,14 +5,14 @@ import json
 import sys
 from pathlib import Path
 
-from app.correlation import Chain, ChainCorrelator
+from app.analysis import analyze_workflows
+from app.correlation import Chain
 from app.ingest import GitHubClient
 from app.ingest.github_client import GitHubClientError
 from app.parser import load_workflows
 from app.parser.model import Workflow
 from app.rules import default_registry
 from app.rules.base import Finding, Severity
-from app.scoring.scorer import compute_scores
 
 
 def parse_args(args=None):
@@ -147,7 +147,6 @@ def run_scan(args) -> int:
         print("[-] --advisories requires --format json.", file=sys.stderr)
         return 2
     target_path = args.path or args.target
-    findings: list[Finding] = []
     workflows: list[Workflow] = []
 
     if args.repo:
@@ -161,7 +160,6 @@ def run_scan(args) -> int:
                         print("[-] Invalid GitHub workflow definition.", file=sys.stderr)
                         return 2
                     if res.is_valid and res.workflow:
-                        findings.extend(default_registry.run_all(res.workflow))
                         workflows.append(res.workflow)
         except (GitHubClientError, ValueError):
             print("[-] Unable to read GitHub workflow definitions.", file=sys.stderr)
@@ -179,7 +177,6 @@ def run_scan(args) -> int:
                 print("[-] Invalid local workflow definition.", file=sys.stderr)
                 return 2
             if res.is_valid and res.workflow:
-                findings.extend(default_registry.run_all(res.workflow))
                 workflows.append(res.workflow)
     else:
         print("[-] Must provide either a local path or --repo to scan.", file=sys.stderr)
@@ -189,16 +186,7 @@ def run_scan(args) -> int:
         print("[-] No valid workflow definitions were found.", file=sys.stderr)
         return 2
 
-    # Run attack chain correlation
-    correlator = ChainCorrelator()
-    all_chains: list[Chain] = []
-    for wf in workflows:
-        wf_findings = [f for f in findings if f.file == wf.file_path]
-        chains = correlator.correlate(wf_findings, workflow=wf)
-        all_chains.extend(chains)
-
-    # Compute deterministic risk scores (Phase 4)
-    scoring_result = compute_scores(findings, all_chains, workflows)
+    findings, all_chains, scoring_result = analyze_workflows(workflows)
 
     action_advisories = None
     if advisory_mode:
