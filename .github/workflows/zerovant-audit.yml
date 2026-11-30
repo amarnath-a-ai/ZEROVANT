@@ -24,7 +24,9 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: |
+          python -m pip --isolated install --index-url https://pypi.org/simple -r deploy/requirements-bootstrap.txt
+          python -m pip --isolated install --index-url https://pypi.org/simple -r requirements-dev.txt
 
       - name: Install Chromium for browser tests
         run: python -m playwright install --with-deps chromium

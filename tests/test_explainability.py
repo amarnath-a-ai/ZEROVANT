@@ -234,6 +234,8 @@ def test_apply_fix_and_rescan_removes_finding_extension_fixtures():
                 placeholder_sha="0123456789abcdef0123456789abcdef01234567",
                 placeholder_digest="sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
             )
+            if f.rule_id == "curl-pipe-shell":
+                assert fix is None
             if fix is not None:
                 # Re-parse modified workflow YAML
                 res_fixed = load_workflows(fix, file_path=str(yml_file))
@@ -258,7 +260,6 @@ def test_apply_fix_and_rescan_removes_finding_extension_fixtures():
         "bot-actor-spoofing",
         "unpinned-reusable-workflow",
         "unpinned-docker-image",
-        "curl-pipe-shell",
         "insecure-commands-enabled",
         "permissions-overbroad-job",
         "continue-on-error-security-step",

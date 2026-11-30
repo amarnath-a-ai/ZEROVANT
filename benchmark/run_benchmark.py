@@ -505,7 +505,8 @@ def run_benchmark(
         "Each Zizmor diagnostic contributes one primary location and can satisfy at most one label.",
         "Unmatched diagnostics count against measured precision even when the benchmark has no label for",
         "their audit. Review them before interpreting them as incorrect detections.",
-        "Zizmor ran offline with configuration loading disabled. Poutine was skipped in this run.", "",
+        ("Zizmor ran offline with configuration loading disabled." if zizmor_bin
+         else "Zizmor was unavailable in this run.") + " Poutine was skipped.", "",
         "| Tool | Cohort | Workflows | TP | FP | FN | Precision | All-rule recall | F1 | Shared labels | Shared-rule recall |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         *("| " + " | ".join(map(str, row.values())) + " |" for row in summary_rows), "",

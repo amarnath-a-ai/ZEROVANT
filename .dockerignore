@@ -4,6 +4,7 @@
 !deploy/
 !deploy/gunicorn.conf.py
 !deploy/requirements-wsgi.txt
+!deploy/requirements-bootstrap.txt
 !deploy/wsgi.py
 !pyproject.toml
 !README.md

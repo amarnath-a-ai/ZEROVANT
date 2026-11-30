@@ -68,8 +68,11 @@ def test_checkout_fix_only_edits_the_selected_option(existing):
     WORKFLOW.replace("steps:", "runs-on: ubuntu-22.04\n    steps:"),
 ])
 def test_ambiguous_yaml_requires_manual_review(source):
+    workflow = load_workflows(WORKFLOW, file_path=PATH)[0].workflow
+    original, _, _ = analyze_workflows([workflow])
+    target = next(item for item in original if item.rule_id == "missing-timeout")
     with pytest.raises(ManualReview):
-        preview(source)
+        validate_fix([(PATH, source)], path=PATH, fingerprint=target.fingerprint, rule=target.rule_id)
 
 
 def test_unsupported_invalid_and_path_traversal():

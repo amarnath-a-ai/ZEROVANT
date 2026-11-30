@@ -21,10 +21,15 @@ MAX_WORKFLOW_BYTES = 1024 * 1024
 MAX_YAML_DEPTH = 48
 MAX_YAML_NODES = 20000
 MAX_YAML_ALIASES = 32
+MAX_EXPANDED_SCALAR_BYTES = 2 * MAX_WORKFLOW_BYTES
 
 
 class WorkflowLimitError(yaml.YAMLError):
     """The workflow exceeds a resource or safe-tag limit."""
+
+
+class WorkflowStructureError(yaml.YAMLError):
+    """A YAML mapping cannot be interpreted unambiguously."""
 
 
 class BoundedWorkflowLoader(yaml.SafeLoader):
@@ -52,6 +57,7 @@ class BoundedWorkflowLoader(yaml.SafeLoader):
 def validate_expanded_yaml(root: yaml.Node) -> None:
     """Bound traversal after alias expansion, including recursive alias references."""
     nodes = 0
+    scalar_bytes = 0
     pending = [(root, 1)]
     while pending:
         node, depth = pending.pop()
@@ -60,9 +66,18 @@ def validate_expanded_yaml(root: yaml.Node) -> None:
             raise WorkflowLimitError
         if node.tag.startswith("tag:yaml.org,2002:python"):
             raise WorkflowLimitError
-        if isinstance(node, yaml.SequenceNode):
+        if isinstance(node, yaml.ScalarNode):
+            scalar_bytes += len(node.value.encode("utf-8"))
+            if scalar_bytes > MAX_EXPANDED_SCALAR_BYTES:
+                raise WorkflowLimitError
+        elif isinstance(node, yaml.SequenceNode):
             pending.extend((child, depth + 1) for child in node.value)
         elif isinstance(node, yaml.MappingNode):
+            keys = set()
+            for key, _ in node.value:
+                if not isinstance(key, yaml.ScalarNode) or key.value in keys or key.tag == "tag:yaml.org,2002:merge":
+                    raise WorkflowStructureError
+                keys.add(key.value)
             pending.extend((child, depth + 1) for pair in node.value for child in pair)
 
 
@@ -241,6 +256,13 @@ class WorkflowLoader:
                 )],
                 file_path=file_path,
             )
+        except WorkflowStructureError:
+            return ParseResult(
+                workflow=None,
+                errors=[ParseError(message="Workflow mappings require unique scalar keys.",
+                                   line=1, column=1, file_path=file_path, error_code="INVALID_MAPPING")],
+                file_path=file_path,
+            )
         except yaml.YAMLError as exc:
             line = getattr(getattr(exc, "problem_mark", None), "line", 0) + 1
             col = getattr(getattr(exc, "problem_mark", None), "column", 0) + 1
@@ -313,11 +335,7 @@ class WorkflowLoader:
             key_line = k_node.start_mark.line + 1
 
             # Check for YAML 1.1 'on' key quirk
-            is_on_key = (
-                key_raw == "on"
-                or k_node.tag == "tag:yaml.org,2002:bool"
-                or str(key_raw).lower() in ("true", "on")
-            )
+            is_on_key = key_raw == "on"
 
             if key_raw == "name":
                 name_val, _ = _node_to_python(v_node)
@@ -361,7 +379,7 @@ class WorkflowLoader:
                 file_path=file_path,
             )
 
-        if jobs_node is None:
+        if jobs_node is None or not jobs_node.value:
             return ParseResult(
                 workflow=None,
                 errors=[
@@ -382,8 +400,23 @@ class WorkflowLoader:
             job_line = job_id_node.start_mark.line + 1
 
             if not isinstance(job_def_node, yaml.MappingNode):
-                # Job definition must be a mapping
-                continue
+                return ParseResult(
+                    workflow=None,
+                    errors=[ParseError(message="Each workflow job must be a mapping.",
+                                       line=job_line, column=1, file_path=file_path,
+                                       error_code="INVALID_JOBS_STRUCTURE")],
+                    file_path=file_path,
+                )
+            for key, value in job_def_node.value:
+                if key.value == "steps" and (not isinstance(value, yaml.SequenceNode)
+                                              or any(not isinstance(step, yaml.MappingNode) for step in value.value)):
+                    return ParseResult(
+                        workflow=None,
+                        errors=[ParseError(message="Workflow steps must be a sequence of mappings.",
+                                           line=key.start_mark.line + 1, column=1, file_path=file_path,
+                                           error_code="INVALID_STEPS_STRUCTURE")],
+                        file_path=file_path,
+                    )
 
             job = self._build_job(job_id, job_line, job_def_node)
             jobs_dict[job_id] = job

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from app.config import Config
+from app.rules.base import redact_report, redact_secret_value
 from app.storage.db import get_db_connection, init_db, transaction
 from app.storage.errors import DatabaseIntegrityError, RecordNotFoundError
 from app.storage.workflow_history import changed_workflows
@@ -325,7 +326,7 @@ class ScanRepository:
                                 exp_obj.get("source") if isinstance(exp_obj, dict) else "template"
                             ),
                         }
-                        exp_json = json.dumps(exp_dict)
+                        exp_json = json.dumps(redact_report(exp_dict))
 
                     conn.execute(
                         """
@@ -344,7 +345,7 @@ class ScanRepository:
                             job_id,
                             step_id,
                             line_number,
-                            evidence,
+                            redact_secret_value(evidence),
                             tags_json,
                             base_score,
                             fingerprint,
@@ -381,7 +382,7 @@ class ScanRepository:
                             id, scan_id, finding_id, what, why, how, fix_diff, source
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
                         """,
-                        (exp_id, scan_id, target_finding_db_id, what, why, how, fix_diff, source),
+                        (exp_id, scan_id, target_finding_db_id, *redact_report([what, why, how, fix_diff]), source),
                     )
 
                 # 4. Insert chains
@@ -433,10 +434,10 @@ class ScanRepository:
                             chain_type,
                             json.dumps(finding_ids),
                             job_id,
-                            json.dumps(nodes),
-                            json.dumps(edges),
-                            graph_json,
-                            narrative,
+                            json.dumps(redact_report(nodes)),
+                            json.dumps(redact_report(edges)),
+                            redact_secret_value(graph_json),
+                            redact_secret_value(narrative),
                             chain_score,
                         ),
                     )
@@ -558,7 +559,7 @@ class ScanRepository:
                 else {}
             )
 
-            return {
+            return redact_report({
                 "id": scan_row["id"],
                 "repo_id": scan_row["repo_id"],
                 "repo_name": scan_row["repo_name"],
@@ -575,7 +576,7 @@ class ScanRepository:
                 "findings": findings,
                 "chains": chains,
                 "explanations": explanations_by_finding,
-            }
+            })
         finally:
             self._close_if_ephemeral(conn)
 

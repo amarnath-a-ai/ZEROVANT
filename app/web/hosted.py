@@ -330,11 +330,12 @@ def _protect_hosted(app: Flask, origin: str):
         if endpoint in LOCAL_GITHUB_ENDPOINTS:
             return _error(404, "NOT_FOUND", "This integration is unavailable in hosted mode.")
 
+        if request.host_url.rstrip("/") != origin:
+            return _error(400, "INVALID_ORIGIN", "Use the configured HTTPS origin.")
+
         if request.method not in SAFE_METHODS and request.headers.get("Origin") != origin:
             return _error(403, "ORIGIN_NOT_ALLOWED", "Send this request from the configured HTTPS origin.")
 
-        if endpoint in {"identity.start", "identity.callback"} and request.host_url.rstrip("/") != origin:
-            return _error(400, "INVALID_AUTH_ORIGIN", "Authentication requires the configured HTTPS origin.")
         if endpoint == "identity.guest":
             return None
         if endpoint == GUEST_SCAN_ENDPOINT:

@@ -357,17 +357,16 @@ class GitHubClient:
             raise GitHubResourceNotFoundError(
                 f"Path '.github/workflows' in '{owner}/{repo}' is not a directory."
             )
-        if require_pinned and len(items) >= 1000:
+        if len(items) >= 1000:
             raise GitHubPayloadTooLargeError("GitHub workflow listing may be incomplete.")
 
         workflows: list[tuple[str, str]] = []
+        workflow_paths = set()
         remaining = DEFAULT_MAX_DIR_SIZE
 
         for item in items:
             if not isinstance(item, dict):
-                if require_pinned:
-                    raise GitHubClientError("Invalid GitHub workflow listing item.")
-                continue
+                raise GitHubClientError("Invalid GitHub workflow listing item.")
             name = item.get("name", "")
             if not isinstance(name, str) or "/" in name or "\\" in name or not name.endswith((".yml", ".yaml")):
                 continue
@@ -375,8 +374,9 @@ class GitHubClient:
                 raise GitHubPayloadTooLargeError("GitHub workflow listing exceeds scan limits.")
 
             file_path = f".github/workflows/{name}"
-            if require_pinned and item.get("type") != "file":
-                raise GitHubClientError("Monitored workflows must be regular files.")
+            if file_path in workflow_paths or item.get("type", None if require_pinned else "file") != "file":
+                raise GitHubClientError("Workflow listing must contain unique regular files.")
+            workflow_paths.add(file_path)
 
             if private_api:
                 if item.get("path") != file_path:
@@ -393,8 +393,8 @@ class GitHubClient:
             # If content is present directly in the API response (base64 encoded)
             if item.get("encoding") == "base64" and item.get("content"):
                 try:
-                    body = base64.b64decode(item["content"])
-                except (TypeError, ValueError):
+                    body = base64.b64decode("".join(item["content"].split()), validate=True)
+                except (AttributeError, TypeError, ValueError):
                     raise GitHubClientError("Invalid GitHub workflow content.") from None
                 if len(body) > min(remaining, self.max_file_size):
                     raise GitHubPayloadTooLargeError("GitHub workflow exceeded size limit.")
@@ -404,6 +404,8 @@ class GitHubClient:
 
             # Fall back to download_url
             download_url = item.get("download_url")
+            if not download_url:
+                raise GitHubClientError("GitHub did not provide all listed workflow content.")
             if require_pinned:
                 validate_download_url(download_url)
                 download = urlparse(download_url)
@@ -415,10 +417,9 @@ class GitHubClient:
                     or download.query
                 ):
                     raise GitHubClientError("GitHub workflow download did not match the monitored commit.")
-            if download_url:
-                body = self._download_file_content(download_url, min(remaining, self.max_file_size), deadline)
-                remaining -= len(body)
-                workflows.append((file_path, body.decode("utf-8", errors="replace")))
+            body = self._download_file_content(download_url, min(remaining, self.max_file_size), deadline)
+            remaining -= len(body)
+            workflows.append((file_path, body.decode("utf-8", errors="replace")))
 
         return workflows
 

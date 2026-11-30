@@ -67,10 +67,15 @@ if ($Action -eq 'start') {
         & $Python -m venv $venv
         if ($LASTEXITCODE) { throw 'Install CPython 3.11 or pass its executable with -Python.' }
     }
-    if (-not (Test-Path -LiteralPath "$venv/zerovant-local-installed")) {
-        & $runtime -m pip install "$repo[postgres]"
+    $bootstrap = Join-Path $PSScriptRoot 'requirements-bootstrap.txt'
+    $stamp = (Get-FileHash -LiteralPath $bootstrap -Algorithm SHA256).Hash
+    $installMarker = Join-Path $venv "zerovant-local-installed-$stamp"
+    if (-not (Test-Path -LiteralPath $installMarker)) {
+        & $runtime -m pip --isolated install --index-url https://pypi.org/simple -r $bootstrap
+        if ($LASTEXITCODE) { throw 'Could not install the pinned packaging tools.' }
+        & $runtime -m pip --isolated install --index-url https://pypi.org/simple "$repo[postgres]"
         if ($LASTEXITCODE) { throw 'Verify local connectivity and retry dependency installation.' }
-        New-Item -ItemType File -Path "$venv/zerovant-local-installed" | Out-Null
+        New-Item -ItemType File -Path $installMarker | Out-Null
     }
     if (-not $listener) {
         Invoke-Platform setup

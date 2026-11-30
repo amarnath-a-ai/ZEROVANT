@@ -19,7 +19,12 @@ def analyze_workflows(workflows: list[Workflow]) -> tuple[list[Finding], list[Ch
         for finding in current:
             if finding.id in used_ids:
                 stem = Path(workflow.file_path).stem if workflow.file_path else "wf"
-                finding.id = f"{finding.id}-{stem}"
+                stem_id = f"{finding.id}-{stem}"
+                finding.id = stem_id
+                occurrence = 2
+                while finding.id in used_ids:
+                    finding.id = f"{stem_id}-{occurrence}"
+                    occurrence += 1
             used_ids.add(finding.id)
         findings.extend(current)
         chains.extend(correlator.correlate(current, workflow=workflow))

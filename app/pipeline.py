@@ -10,6 +10,8 @@ from app.parser import load_workflows
 from app.parser.model import Workflow
 from app.storage.repository import ScanRepository, synthetic_repo_identity
 
+MAX_STORED_FINDINGS = 1000
+MAX_STORED_CHAINS = 250
 
 class IncompleteWorkflowScan(ValueError):
     """The source had no workflows or could not be parsed completely."""
@@ -121,6 +123,8 @@ def run_scan(
         raise IncompleteWorkflowScan("No workflow definitions were found.")
 
     findings, chains, scoring_result = analyze_workflows(workflows)
+    if len(findings) > MAX_STORED_FINDINGS or len(chains) > MAX_STORED_CHAINS:
+        raise IncompleteWorkflowScan("Scan output exceeds the storage limit. Reduce the workflow set and retry.")
     repo_score = scoring_result.repo_score
     if repo_score >= 75.0:
         risk_level = "CRITICAL"
