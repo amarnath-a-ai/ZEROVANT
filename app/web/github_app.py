@@ -330,6 +330,9 @@ def _push(payload, raw, delivery):
 
 
 def register_github_app(app):
+    from app.api.remediation import remediation
+    from app.storage.postgres_remediation import RemediationStore
+
     configuration = GitHubApp.from_environment()
     if configuration is None:
         return
@@ -337,7 +340,11 @@ def register_github_app(app):
         raise RuntimeError("GitHub App integration requires hosted PostgreSQL.")
     store = GitHubAppStore(app.extensions["hosted_accounts"].engine)
     store.ready()
+    plans = RemediationStore(store.engine)
+    plans.ready()
     app.extensions["github_app"] = configuration
     app.extensions["github_app_store"] = store
+    app.extensions["remediation_store"] = plans
     app.extensions["github_app_limiter"] = InMemoryRateLimiter(requests_per_minute=30)
     app.register_blueprint(github_app)
+    app.register_blueprint(remediation)

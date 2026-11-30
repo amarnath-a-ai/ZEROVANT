@@ -303,6 +303,59 @@ def test_app_monitor_push_poll_and_finding_lifecycle(app_monitoring, monkeypatch
     assert session.json["monitors"][0]["commit_sha"] == "f" * 40
 
 
+def test_validated_remediation_approval_is_scoped_and_commit_pinned(app_monitoring, monkeypatch, databases):
+    from app.ingest.github_client import GitHubInstallationClient
+
+    item = app_monitoring
+    expected = "a" * 40
+    workflow_path = ".github/workflows/check.yml"
+    repository = item.accounts.repository_for(item.principal)
+    local_scan = run_scan(
+        item.repository.name, source_type="github_repo", repo_name=item.repository.key,
+        repo_url="https://github.com/" + item.repository.name, repository=repository,
+        ref=expected, commit_sha=expected, require_complete_source=True,
+        workflow_snapshot=[(workflow_path, WORKFLOW)],
+    )
+    finding = repository.get_scan(local_scan)["findings"][0]
+    url = "/api/remediation/preview"
+    request_data = {"scan_id": local_scan, "finding_id": finding["id"]}
+    assert _post(item.app.test_client(), url, json=request_data).status_code == 401
+    assert _post(item.other, url, json=request_data).status_code == 404
+    assert _post(item.owner, url, json=request_data | {"patch": "tampered"}).status_code == 400
+    monkeypatch.setattr(item.accounts, "admit_scan", lambda *_a, **_kw: (True, 0))
+    monkeypatch.setattr(GitHubInstallationClient, "fetch_default_branch_commit", lambda *_: "b" * 40)
+    reads = []
+
+    def pinned(_, slug, ref, *, require_pinned):
+        assert slug == item.repository.name and ref == expected and require_pinned
+        reads.append(ref)
+        return [(workflow_path, WORKFLOW)]
+
+    monkeypatch.setattr(GitHubInstallationClient, "fetch_workflows", pinned)
+    proposal = _post(item.owner, url, json=request_data)
+    assert proposal.status_code == 200, proposal.json
+    assert proposal.json["can_approve"] and not proposal.json["remote_write"]
+    assert "timeout-minutes: 15" in proposal.json["patch"] and "echo" not in proposal.json["patch"]
+    assert proposal.json["new_count"] == 0 and proposal.json["after_risk"] < proposal.json["before_risk"]
+    assert _post(item.owner, url, json=request_data).json["id"] == proposal.json["id"]
+    route = "/api/remediation/" + proposal.json["id"] + "/approve"
+    assert _post(item.other, route, json={"confirmed": True}).status_code == 404
+    assert _post(item.owner, route, json={"confirmed": False}).status_code == 400
+    assert _post(item.owner, route, json={"confirmed": True}).status_code == 409
+    monkeypatch.setattr(GitHubInstallationClient, "fetch_default_branch_commit", lambda *_: expected)
+    approval = _post(item.owner, route, json={"confirmed": True})
+    assert approval.status_code == 200, approval.json
+    assert approval.json["status"] == "approved_locally" and not approval.json["remote_write"]
+    assert _post(item.owner, route, json={"confirmed": True}).json == approval.json
+    assert reads == [expected] * 3
+    with workspace_transaction(databases[1], item.stranger) as conn:
+        assert not conn.execute(text("SELECT * FROM zerovant.remediation_proposals")).all()
+    with workspace_transaction(databases[1], item.principal) as conn:
+        assert conn.execute(text("SELECT count(*) FROM zerovant.remediation_proposals")).scalar_one() == 1
+    item.grants.flag(item.principal, item.installation.id, [item.repository.id])
+    assert _post(item.owner, route, json={"confirmed": True}).status_code == 404
+
+
 def test_app_monitor_retry_leases_rate_limit_and_revocation(app_monitoring, monkeypatch):
     from app.ingest.github_client import GitHubInstallationClient, GitHubNetworkError
     from app.integrations.github_app import AppDenied, AppThrottled

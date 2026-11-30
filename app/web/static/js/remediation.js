@@ -13,6 +13,15 @@ const whyTab = document.getElementById('remediation-why-tab');
 let findings = [];
 let currentDiff = '';
 let fetchVersion = 0;
+let scanId = null;
+let connectedScan = false;
+let selectedVersion = 0;
+let proposal = null;
+const validate = document.getElementById('btn-validate-fix');
+const approve = document.getElementById('btn-approve-fix');
+const validationStatus = document.getElementById('remediation-validation-status');
+const validatedPatch = document.getElementById('remediation-validated-patch');
+const supported = new Set(['missing-timeout', 'persist-credentials']);
 
 function splitPatch(patch) {
   const before = [];
@@ -37,6 +46,17 @@ function splitPatch(patch) {
 function render() {
   const item = findings[select.selectedIndex];
   if (!item) return;
+  ++selectedVersion;
+  proposal = null;
+  if (validate) {
+    validate.disabled = false;
+    approve.disabled = false;
+    validate.classList.toggle('hidden', !connectedScan || !supported.has(item.rule_id));
+    approve.classList.add('hidden');
+    validatedPatch.classList.add('hidden');
+    validatedPatch.textContent = '';
+    setStatus(validationStatus, !connectedScan || supported.has(item.rule_id) ? '' : 'Human review required for this rule.');
+  }
   const explanation = item.explanation || {};
   for (const [index, choice] of [...queue.children].entries()) {
     choice.setAttribute('aria-pressed', String(index === select.selectedIndex));
@@ -93,8 +113,49 @@ copyDiff.addEventListener('click', async () => {
   }
 });
 
+validate?.addEventListener('click', async () => {
+  const expected = ++selectedVersion;
+  const item = findings[select.selectedIndex];
+  if (!item || !scanId) return;
+  proposal = null;
+  validate.disabled = true;
+  approve.classList.add('hidden');
+  validatedPatch.classList.add('hidden');
+  setStatus(validationStatus, 'Checking the exact workflow snapshot…');
+  const res = await api.request('/remediation/preview', {
+    method: 'POST', body: JSON.stringify({scan_id: scanId, finding_id: item.id}),
+  });
+  if (expected !== selectedVersion || window.router.currentRoute !== 'remediation') return;
+  validate.disabled = false;
+  if (!res.ok) {
+    setStatus(validationStatus, res.data?.message || res.message);
+    return;
+  }
+  const data = res.data;
+  proposal = data.id;
+  setStatus(validationStatus, `Static validation passed. Repository risk ${data.before_risk} → ${data.after_risk}. ${data.resolved_count} resolved, ${data.new_count} new. ${data.warning}`);
+  validatedPatch.textContent = data.patch;
+  validatedPatch.classList.remove('hidden');
+  approve.classList.toggle('hidden', !data.can_approve);
+});
+
+approve?.addEventListener('click', async () => {
+  if (!proposal) return;
+  const expected = ++selectedVersion;
+  approve.disabled = true;
+  const res = await api.request('/remediation/' + encodeURIComponent(proposal) + '/approve', {
+    method: 'POST', body: JSON.stringify({confirmed: true}),
+  });
+  if (expected !== selectedVersion || window.router.currentRoute !== 'remediation') return;
+  approve.disabled = false;
+  if (res.ok) approve.classList.add('hidden');
+  setStatus(validationStatus, res.ok ? 'Plan approved locally. GitHub has not been changed.' : res.message);
+});
+
 async function init(params) {
   const version = ++fetchVersion;
+  ++selectedVersion;
+  scanId = null;
   const status = document.getElementById('remediation-status');
   const link = document.getElementById('remediation-findings-link');
   link.href = '#findings';
@@ -111,6 +172,8 @@ async function init(params) {
     return;
   }
   const all = result.data.findings || [];
+  scanId = result.data.id;
+  connectedScan = /^github-app:[0-9]+$/.test(result.data.repo_name || '');
   const findingId = params?.get('finding_id');
   const ruleId = params?.get('rule_id');
   const patches = all.filter((item) => item.explanation?.fix_diff?.trim());
@@ -130,7 +193,10 @@ async function init(params) {
     const choice = node('button', '', 'remediation-choice');
     choice.type = 'button';
     const description = node('span');
-    description.append(node('strong', item.rule_id), node('small', item.explanation?.fix_diff?.trim() ? 'Fix available' : 'Guidance'));
+    const availability = validate && connectedScan
+      ? (supported.has(item.rule_id) ? 'Validation available' : 'Human review')
+      : (item.explanation?.fix_diff?.trim() ? 'Fix available' : 'Guidance');
+    description.append(node('strong', item.rule_id), node('small', availability));
     choice.append(description, badge(item.severity));
     choice.addEventListener('click', () => {
       select.selectedIndex = position;

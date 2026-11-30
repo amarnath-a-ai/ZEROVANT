@@ -156,6 +156,7 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
             hosted_mode=mode == "hosted",
             external_auth=bool(app.extensions.get("hosted_identity")),
             github_app_enabled=bool(app.extensions.get("github_app")),
+            validated_remediation_enabled="remediation_store" in app.extensions,
             monitor_repositories=app_store.repositories(g.account_id) if app_store else [],
             postgres_monitors="hosted_readiness" in app.extensions,
         )

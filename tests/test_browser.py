@@ -176,6 +176,53 @@ def test_github_connections_is_visible_only_when_configured(chromium, hosted_tls
         context.close()
 
 
+def test_remediation_preview_and_local_approval_in_chromium(chromium, hosted_tls_server):
+    origin, app = hosted_tls_server
+    app.extensions["hosted_accounts"].add("remediation-member", "test-only browser login")
+    app.extensions["remediation_store"] = object()
+    context = chromium.new_context(ignore_https_errors=True)
+    scan = {
+        "id": "scan-controlled-remediation",
+        "repo_name": "github-app:27",
+        "findings": [{
+            "id": "f-01", "rule_id": "missing-timeout", "title": "Missing timeout", "severity": "LOW",
+            "explanation": {"fix_diff": "@@\n+timeout-minutes: 15", "source": "template"},
+        }],
+    }
+    calls = []
+
+    def preview_request(route):
+        calls.append(route.request.post_data_json)
+        return route.fulfill(json={
+            "id": "a" * 64, "can_approve": True, "before_risk": 18, "after_risk": 0,
+            "resolved_count": 1, "new_count": 0, "warning": "Review long-running jobs.",
+            "patch": "+timeout-minutes: 15\n", "remote_write": False,
+        })
+
+    def approve_request(route):
+        calls.append(route.request.post_data_json)
+        return route.fulfill(json={"status": "approved_locally", "remote_write": False})
+
+    try:
+        page = context.new_page()
+        page.goto(origin + "/login")
+        page.get_by_label("Username").fill("remediation-member")
+        page.get_by_label("Password").fill("test-only browser login")
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.route(origin + "/api/scans/" + scan["id"], lambda route: route.fulfill(json=scan))
+        page.route(origin + "/api/remediation/preview", preview_request)
+        page.route(origin + "/api/remediation/" + "a" * 64 + "/approve", approve_request)
+        page.goto(origin + "/#remediation?scan_id=" + scan["id"])
+        page.get_by_role("button", name="Validate at scanned commit").click()
+        expect(page.get_by_text("Static validation passed.", exact=False)).to_be_visible()
+        expect(page.get_by_label("Validated before and after patch")).to_contain_text("timeout-minutes")
+        page.get_by_role("button", name="Approve local PR plan").click()
+        expect(page.get_by_text("Plan approved locally.", exact=False)).to_be_visible()
+        assert calls == [{"scan_id": scan["id"], "finding_id": "f-01"}, {"confirmed": True}]
+    finally:
+        context.close()
+
+
 @pytest.fixture
 def server(tmp_path, monkeypatch):
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)

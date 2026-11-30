@@ -458,6 +458,14 @@
                     <span id="remediation-source" class="badge hidden"></span>
                   </div>
                   <details id="remediation-raw"><summary>View unified patch</summary><pre class="diff-code-body" id="remediation-raw-patch"></pre></details>
+                  {% if validated_remediation_enabled %}
+                  <div class="remediation-actions">
+                    <button type="button" class="btn btn-outline btn-sm hidden" id="btn-validate-fix">Validate at scanned commit</button>
+                    <button type="button" class="btn btn-outline btn-sm hidden" id="btn-approve-fix">Approve local PR plan</button>
+                  </div>
+                  <p id="remediation-validation-status" class="page-status" role="status"></p>
+                  <pre id="remediation-validated-patch" class="diff-code-body hidden" aria-label="Validated before and after patch"></pre>
+                  {% endif %}
                 </div>
                 <div class="explanation-grid" id="remediation-explanation"></div>
               </div>
