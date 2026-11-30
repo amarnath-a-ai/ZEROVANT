@@ -103,7 +103,17 @@
           </button>
           <span class="topbar-time" id="last-scan-time">No stored scans</span>
           <a class="btn btn-primary topbar-scan" href="#scanner"><i data-lucide="plus" data-size="16"></i> New Scan</a>
-          {% if hosted_mode %}
+          {% if external_auth %}
+          <details class="account-menu">
+            <summary class="btn btn-outline">Account</summary>
+            <div>
+              <a class="btn btn-outline" href="{{ url_for('identity.profile') }}">Profile and workspaces</a>
+              <form method="post" action="{{ url_for('hosted.logout') }}">
+                <button type="submit" class="btn btn-outline">Sign out</button>
+              </form>
+            </div>
+          </details>
+          {% elif hosted_mode %}
           <form method="post" action="{{ url_for('hosted.logout') }}">
             <button type="submit" class="btn btn-outline">Sign out</button>
           </form>

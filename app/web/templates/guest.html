@@ -1,0 +1,21 @@
+{% extends "account_base.html" %}
+{% block title %}Guest scan{% endblock %}
+{% block panel %}guest-panel{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/guest.js"></script>{% endblock %}
+{% block content %}
+  <h1>Guest scan</h1>
+  <p>Scan a public GitHub repository or paste a GitHub Actions workflow. Results are available on this page until you leave or run another scan.</p>
+  <p><a href="{{ url_for('hosted.login') }}">Sign in to save scan history</a></p>
+  <form action="{{ url_for('api.guest_scan') }}" method="post">
+    <label class="input-label" for="repo-url">Public GitHub repository URL</label>
+    <input class="input-field" id="repo-url" name="repo_url" type="url" maxlength="1024" placeholder="https://github.com/owner/repository" required>
+    <button type="submit" class="btn btn-primary">Scan repository</button>
+  </form>
+  <form action="{{ url_for('api.guest_scan') }}" method="post">
+    <label class="input-label" for="workflow-yaml">GitHub Actions workflow YAML</label>
+    <textarea class="input-field" id="workflow-yaml" name="yaml" rows="10" maxlength="131072" required></textarea>
+    <button type="submit" class="btn btn-primary">Scan YAML</button>
+  </form>
+  <p id="guest-status" role="status"></p>
+  <div id="guest-results"></div>
+{% endblock %}

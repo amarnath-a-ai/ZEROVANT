@@ -1,0 +1,16 @@
+# Identity security
+
+| Control | Implementation |
+| --- | --- |
+| Browser binding and replay | Exact-origin POST starts the flow. A random first-party binding cookie points to a server-side digest, intended provider, S256 verifier, optional link-session digest and five-minute expiry. PostgreSQL consumes that row once before contacting the provider. Supabase separately manages the upstream OAuth state and binds code exchange to the verifier. |
+| Callback | A fixed HTTPS origin and one configured path per provider. Callback parameters never select a destination. Indeterminate, expired, repeated and cancelled callbacks return a generic sign-in response. Auth responses use `no-store` and `no-referrer`. |
+| Token validation | Flask fetches the configured project's JWKS and verifies ES256 or RS256, key ID, issuer, exact allowed audience, timestamps, role and subject. It matches the validated UUID against the authenticated `/user` response and requires exactly one expected provider identity. |
+| OIDC nonce | The bridge verifies a Supabase access token from the server-side social PKCE flow. It receives no upstream ID token. Supabase owns the upstream OIDC handshake. |
+| Session and logout | A fresh Secure, HttpOnly, SameSite=Lax cookie holds an opaque local token. PostgreSQL stores only its digest. Sessions live for eight hours, with up to five per user. Origin-checked logout revokes that session. Revocation and deletion apply immediately to subsequent workspace reads. |
+| Credential handling | HTTP requests to Supabase use bounded TLS calls and deny redirects. Access and refresh tokens stay server side, outside persistent storage, logs and HTML. ZEROVANT attempts to end the temporary Supabase session after verification. If an upstream logout fails, the discarded upstream session follows Supabase expiry. Renew local access through a new sign-in. |
+| Linking | Separate Auth projects, provider subject keys and recent authentication. Linking consumes a new provider flow bound to the current session, checks identity ownership in one transaction and rotates the session. Matching display names or email addresses confer no access. |
+| Account and workspace deletion | Confirmation and recent authentication are required. Deletion revokes all ZEROVANT sessions and removes the personal workspace, associated scan data, memberships and identity references. Organization records remain. A sole active organization owner must arrange a transfer before deletion. The user manages the upstream Supabase and social-provider accounts separately. |
+
+The OAuth code is the only authorization credential in the callback query and is short-lived, one-time and PKCE-bound. Gunicorn access logging is disabled, and the application logs endpoint names. At a future ingress, omit callback parameters from proxy logs and error telemetry. Keep the runtime database credential restricted to server processes.
+
+Local tests use generated signing keys to check signatures and claims, mocked social providers, real PostgreSQL transactions, and local TLS Chromium for guest access. External consent, direct cloud connectivity, provider key rotation and live revocation remain verification gates. [Supabase authenticated user lookup](https://supabase.com/docs/reference/python/auth-getuser) · [Supabase JWTs](https://supabase.com/docs/guides/auth/jwts)

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · ZEROVANT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/hosted.css') }}">
+  {% block scripts %}{% endblock %}
+</head>
+<body class="account-page">
+  <main class="account-panel {% block panel %}{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

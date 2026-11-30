@@ -15,6 +15,21 @@
 .account-panel p { margin-top: .6rem; }
 .account-panel form { display: grid; gap: .65rem; margin-top: 1.25rem; }
 .account-panel form .btn { justify-self: start; margin-top: .5rem; }
+.account-panel h2 { margin-top: 1.3rem; font-size: 1.05rem; }
+.guest-panel { width: min(100%, 48rem); }
+.guest-panel details { margin-block: .65rem; }
+.guest-panel pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.account-menu { position: relative; }
+.account-menu > div {
+  position: absolute;
+  right: 0;
+  z-index: 3;
+  min-width: 10rem;
+  padding: .65rem;
+  border: 1px solid var(--border-solid);
+  border-radius: .75rem;
+  background: var(--surface-solid);
+}
 
 .monitor-list { display: grid; gap: 1rem; padding: 0; list-style: none; }
 .monitor-list li { padding-block: .75rem; border-top: 1px solid var(--border-solid); }

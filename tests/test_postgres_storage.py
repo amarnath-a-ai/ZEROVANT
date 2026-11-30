@@ -3,10 +3,13 @@
 # ruff: noqa: E402
 
 import os
+import re
 import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from html import unescape
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
@@ -41,6 +44,7 @@ from app.storage.postgres_hosted import VerifiedIdentity
 from app.storage.postgres_import import import_scan_database, main
 from app.storage.postgres_repository import PostgresScanRepository
 from app.web.hosted import COOKIE
+from app.web.identity import FLOW_COOKIE
 
 WORKFLOW = """name: Import fixture
 on: push
@@ -173,6 +177,206 @@ def test_migration_round_trip_keeps_existing_scan_records(databases, actors):
     finally:
         command.upgrade(config, "head")
     assert repo.get_scan(scan_id) == before
+
+
+@pytest.fixture
+def oauth_app(hosted_postgres, monkeypatch, databases):
+    from app.integrations.supabase_auth import AuthenticationError, SupabaseProvider
+
+    _, config, _ = hosted_postgres
+    for name, letter in (("GITHUB", "a"), ("GOOGLE", "b")):
+        monkeypatch.setenv(f"ZEROVANT_SUPABASE_{name}_URL", "https://" + letter * 20 + ".supabase.co")
+        monkeypatch.setenv(f"ZEROVANT_SUPABASE_{name}_KEY", "sb_publishable_" + "x" * 25)
+    app = create_app("testing", config)
+    calls = []
+    subjects = {}
+
+    def verified(self, code, verifier):
+        calls.append((self.name, code, verifier))
+        if code not in subjects:
+            raise AuthenticationError("Synthetic provider failure details.")
+        return VerifiedIdentity(self.issuer, subjects[code]), "Same Profile Name"
+
+    monkeypatch.setattr(SupabaseProvider, "authenticate", verified)
+    yield app, calls, subjects
+    app.extensions["hosted_accounts"].engine.dispose()
+    operator, _ = databases
+    with operator.begin() as conn:
+        conn.execute(text("""
+            DELETE FROM zerovant.workspaces w WHERE w.kind = 'personal' AND EXISTS (
+                SELECT 1 FROM zerovant.memberships m JOIN zerovant.users u ON u.id = m.user_id
+                WHERE m.workspace_id = w.id AND u.display_name = 'Same Profile Name'
+            )
+        """))
+        conn.execute(text("DELETE FROM zerovant.users WHERE display_name = 'Same Profile Name'"))
+
+
+def _oauth_start(client, provider="github", intent="login"):
+    return _post(client, f"/auth/start/{provider}", data={"intent": intent})
+
+
+def _oauth_done(client, code, provider="github", **kwargs):
+    return client.get(f"/auth/callback/{provider}", base_url=ORIGIN, query_string={"code": code, **kwargs})
+
+
+def _oauth_login(client, code, provider="github"):
+    assert _oauth_start(client, provider).status_code == 200
+    result = _oauth_done(client, code, provider)
+    assert result.status_code == 303, result.get_data(as_text=True)
+    return client.get_cookie(COOKIE, domain="phase-three.test").value
+
+
+def test_oauth_pkce_flow_state_replay_and_safe_redirects(oauth_app):
+    app, calls, subjects = oauth_app
+    code = "controlled-success-code"
+    subjects[code] = "104"
+    client = app.test_client()
+    assert "Continue with GitHub" in client.get("/login", base_url=ORIGIN).get_data(as_text=True)
+    assert _oauth_done(client, code).status_code == 400
+    assert client.post("/auth/start/github", base_url=ORIGIN, headers={"Origin": "https://other.invalid"}).status_code == 403
+    assert client.post("/auth/start/github", base_url=ORIGIN + ":8443", headers={"Origin": ORIGIN}).status_code == 400
+    assert client.get("/api/repos", base_url=ORIGIN).status_code == 401
+    old_token = "c" * 43
+    client.set_cookie(COOKIE, old_token, domain="phase-three.test")
+    started = _oauth_start(client)
+    assert started.status_code == 200
+    target = re.search(r'id="authorization-destination" href="([^"]+)"', started.get_data(as_text=True))
+    assert target
+    location = urlsplit(unescape(target[1]))
+    redirect_fields = parse_qs(location.query)
+    assert location.hostname == "a" * 20 + ".supabase.co"
+    assert redirect_fields["code_challenge_method"] == ["s256"]
+    assert redirect_fields["redirect_to"] == [ORIGIN + "/auth/callback/github"]
+    assert "no-referrer" == started.headers["Referrer-Policy"]
+    binding = client.get_cookie(FLOW_COOKIE, domain="phase-three.test").value
+    client.set_cookie(FLOW_COOKIE, "b" * 43, domain="phase-three.test")
+    assert _oauth_done(client, code).status_code == 400 and not calls
+    client.set_cookie(FLOW_COOKIE, binding, domain="phase-three.test")
+    assert _oauth_done(client, code, "google").status_code == 400 and not calls
+    done = _oauth_done(client, code, next="https://outside.invalid/")
+    assert done.status_code == 303 and done.location == "/#overview"
+    assert done.headers["Referrer-Policy"] == "no-referrer"
+    assert done.headers["Cache-Control"] == "no-store"
+    assert len(calls) == 1 and calls[0][2] != redirect_fields["code_challenge"][0]
+    token = client.get_cookie(COOKIE, domain="phase-three.test").value
+    assert token != old_token
+    assert app.extensions["hosted_accounts"].account_for_session(old_token) is None
+    client.set_cookie(FLOW_COOKIE, binding, domain="phase-three.test")
+    assert _oauth_done(client, code).status_code == 400
+    assert len(calls) == 1
+    assert b"Personal workspace" in client.get("/account", base_url=ORIGIN).data
+    reopened = create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": ORIGIN, "HOSTED_STORAGE": "postgresql",
+        "HOSTED_DATABASE_URL": os.environ["ZEROVANT_TEST_POSTGRES_RUNTIME_URL"],
+    })
+    try:
+        persisted = reopened.test_client()
+        persisted.set_cookie(COOKIE, token, domain="phase-three.test")
+        assert persisted.get("/account", base_url=ORIGIN).status_code == 200
+    finally:
+        reopened.extensions["hosted_accounts"].engine.dispose()
+
+
+def test_oauth_failure_cancellation_and_expiration(oauth_app, databases):
+    app, calls, subjects = oauth_app
+    client = app.test_client()
+    assert _oauth_start(client).status_code == 200
+    failure = _oauth_done(client, "controlled-failure-code")
+    assert failure.status_code == 400
+    assert b"Synthetic provider failure details" not in failure.data
+    assert _oauth_start(client).status_code == 200
+    cancelled = client.get("/auth/callback/github?error=access_denied", base_url=ORIGIN)
+    assert cancelled.status_code == 400 and b"cancelled" in cancelled.data
+    assert len(calls) == 1
+    assert _oauth_start(client).status_code == 200
+    operator, _ = databases
+    with operator.begin() as conn:
+        conn.execute(text("UPDATE zerovant.oauth_flows SET expires_at = 0"))
+    assert _oauth_done(client, "controlled-success-code").status_code == 400
+    code = "controlled-expiry-code"
+    subjects[code] = "207"
+    _oauth_login(client, code)
+    with operator.begin() as conn:
+        conn.execute(text("UPDATE zerovant.hosted_sessions SET expires_at = 0"))
+    assert client.get("/api/repos", base_url=ORIGIN).status_code == 401
+    assert _post(client, "/logout").status_code == 303
+    assert client.get_cookie(COOKIE, domain="phase-three.test") is None
+
+
+def test_explicit_link_does_not_merge_accounts_or_use_profile_fields(oauth_app):
+    app, _, subjects = oauth_app
+    references = {"one-controlled-code": "1", "two-controlled-code": "2", "new-controlled-code": "3"}
+    subjects.update(references)
+    alice, bob, returning = (app.test_client() for _ in range(3))
+    accounts = app.extensions["hosted_accounts"]
+    alice_token = _oauth_login(alice, "one-controlled-code")
+    bob_token = _oauth_login(bob, "two-controlled-code", "google")
+    first = accounts.account_for_session(alice_token)
+    second = accounts.account_for_session(bob_token)
+    assert first.user_id != second.user_id
+    assert first.workspace_id != second.workspace_id
+    assert _oauth_start(alice, "google", "link").status_code == 200
+    assert _oauth_done(alice, "two-controlled-code", "google").status_code == 409
+    assert accounts.account_for_session(bob_token) == second
+    assert _oauth_start(alice, "google", "link").status_code == 200
+    linked = _oauth_done(alice, "new-controlled-code", "google")
+    assert linked.location == "/account" and accounts.account_for_session(alice_token) is None
+    token = _oauth_login(returning, "new-controlled-code", "google")
+    assert accounts.account_for_session(token) == first
+    assert _post(alice, "/account/workspace", data={"workspace": str(second.workspace_id)}).status_code == 404
+    assert _post(returning, "/logout").status_code == 303
+    assert accounts.account_for_session(token) is None
+
+
+def test_oauth_account_deletion_revokes_sessions_and_cleans_private_workspace(oauth_app, databases, actors):
+    app, _, subjects = oauth_app
+    subjects["delete-controlled-code"] = "402"
+    client, second = app.test_client(), app.test_client()
+    token = _oauth_login(client, "delete-controlled-code")
+    other_token = _oauth_login(second, "delete-controlled-code")
+    accounts = app.extensions["hosted_accounts"]
+    principal = accounts.account_for_session(token)
+    assert accounts.account_for_session(other_token) == principal
+    scan = _post(client, "/api/scan", json={"yaml": WORKFLOW})
+    assert scan.status_code == 201
+    operator, _ = databases
+    organization = actors[0].workspace_id
+    with operator.begin() as conn:
+        conn.execute(text("INSERT INTO zerovant.memberships VALUES (:workspace, :actor, 'viewer')"),
+                     {"workspace": organization, "actor": principal.user_id})
+    assert _post(client, "/account/workspace", data={"workspace": str(organization)}).status_code == 303
+    assert accounts.account_for_session(token).workspace_id == organization
+    assert _post(client, "/api/scan", json={"yaml": WORKFLOW}).status_code == 403
+    assert client.post("/account/delete", base_url=ORIGIN, data={"confirm": "delete"}).status_code == 403
+    assert _post(client, "/account/delete", data={"confirm": "delete"}).status_code == 303
+    assert accounts.account_for_session(token) is None
+    assert accounts.account_for_session(other_token) is None
+    with operator.begin() as conn:
+        assert not conn.execute(text("SELECT id FROM zerovant.workspaces WHERE id = :id"),
+                                {"id": principal.workspace_id}).all()
+        assert conn.execute(text("SELECT id FROM zerovant.workspaces WHERE id = :id"),
+                            {"id": organization}).scalar_one() == organization
+
+
+def test_oauth_startup_requires_configuration(hosted_postgres, monkeypatch):
+    _, config, _ = hosted_postgres
+    monkeypatch.setenv("ZEROVANT_HOSTED_AUTH", "supabase")
+    with pytest.raises(RuntimeError, match="at least one"):
+        create_app("testing", config)
+    monkeypatch.setenv("ZEROVANT_SUPABASE_GITHUB_URL", "https://outside.invalid")
+    with pytest.raises(RuntimeError, match="publishable key"):
+        create_app("testing", config)
+
+
+def test_oauth_mode_rejects_legacy_session(oauth_app, hosted_postgres):
+    app, _, _ = oauth_app
+    legacy, _, names = hosted_postgres
+    legacy_client, _ = _hosted_login(legacy, names)
+    client = app.test_client()
+    client.set_cookie(COOKIE, legacy_client.get_cookie(COOKIE, domain="phase-three.test").value,
+                      domain="phase-three.test")
+    assert client.get("/api/repos", base_url=ORIGIN).status_code == 401
+    assert _post(client, "/login", data={"username": names[-1], "password": PASSWORD}).status_code == 405
 
 
 def test_hosted_routes_guest_and_tenant_boundaries(hosted_postgres, monkeypatch):

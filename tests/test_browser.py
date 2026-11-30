@@ -1,5 +1,6 @@
 """Chromium checks for the real dashboard and its Flask API."""
 
+import re
 from pathlib import Path
 from threading import Thread
 
@@ -28,6 +29,88 @@ jobs:
     steps:
       - run: echo checked
 """
+
+
+@pytest.fixture
+def hosted_tls_server(tmp_path, monkeypatch):
+    pytest.importorskip("cryptography")
+    monkeypatch.delenv("ZEROVANT_HOSTED_AUTH", raising=False)
+    for provider in ("GITHUB", "GOOGLE"):
+        for setting in ("URL", "KEY"):
+            monkeypatch.delenv(f"ZEROVANT_SUPABASE_{provider}_{setting}", raising=False)
+    server = make_server("127.0.0.1", 0, None, ssl_context="adhoc")
+    origin = f"https://127.0.0.1:{server.server_port}"
+    server.app = create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "HOSTED_STORAGE": "sqlite", "HOSTED_DATABASE_URL": "",
+        "PUBLIC_ORIGIN": origin, "HOSTED_DATA_DIR": str(tmp_path / "browser-guest"),
+    })
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield origin, server.app
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+def test_hosted_guest_scan_and_protected_dashboard(chromium, hosted_tls_server):
+    origin, _ = hosted_tls_server
+    context = chromium.new_context(ignore_https_errors=True)
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        response = page.goto(origin)
+        assert response.headers["content-security-policy"].startswith("default-src 'self'")
+        expect(page.get_by_role("heading", name="Sign in to ZEROVANT")).to_be_visible()
+        assert page.get_by_role("button", name="Continue with GitHub").count() == 0
+        assert page.get_by_role("button", name="Continue with Google").count() == 0
+        page.get_by_role("link", name="Continue as Guest").click()
+        yaml = (FIXTURES / "extension/vulnerable/ext_r29_missing_timeout.yml").read_text(encoding="utf-8")
+        page.get_by_label("GitHub Actions workflow YAML").fill(yaml)
+        page.get_by_role("button", name="Scan YAML").click()
+        expect(page.get_by_role("heading", name=re.compile(r"^Risk score "))).to_be_visible()
+        finding = page.locator("#guest-results summary").first
+        finding.click()
+        expect(page.locator("#guest-results details[open] p").last).to_be_visible()
+        assert context.request.get(origin + "/api/repos").status == 401
+        assert errors == []
+    finally:
+        context.close()
+
+
+def test_provider_navigation_keeps_self_only_form_policy(chromium, hosted_tls_server):
+    pytest.importorskip("jwt")
+    from app.integrations.supabase_auth import SupabaseProvider
+
+    origin, app = hosted_tls_server
+    project = "https://" + "a" * 20 + ".supabase.co"
+    app.extensions["hosted_providers"] = {
+        "github": SupabaseProvider("github", project, "test-only-browser-key"),
+    }
+
+    class FlowStore:
+        def start(self, provider, link_session):
+            assert provider == "github" and link_session is None
+            return "s" * 43, "v" * 64
+
+    app.extensions["hosted_identity"] = FlowStore()
+    context = chromium.new_context(ignore_https_errors=True)
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("console", lambda event: errors.append(event.text) if event.type == "error" else None)
+        page.route(project + "/**", lambda route: route.fulfill(status=200, body="Controlled provider"))
+        response = page.goto(origin + "/login")
+        assert "form-action 'self'" in response.headers["content-security-policy"]
+        page.get_by_role("button", name="Continue with GitHub").click()
+        expect(page.get_by_text("Controlled provider")).to_be_visible()
+        assert page.url.startswith(project + "/auth/v1/authorize?")
+        assert "code_challenge_method=s256" in page.url
+        assert not errors
+    finally:
+        context.close()
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@
 
 Hosted mode resolves an opaque Secure, HttpOnly, SameSite browser session to a user and default workspace on the server. The token digest expires after eight hours and password reset or account disable revokes sessions. The app checks the configured HTTPS origin on browser writes. A request header, JSON value, query parameter or path identifier cannot select an account or workspace.
 
-The provider boundary accepts a verified issuer and stable subject from a trusted server adapter. PostgreSQL maps the pair to a user and workspace membership. The type carries a verified claim from the caller and does not verify provider tokens itself. This phase exposes no bearer-token path, email-based linking, OAuth callback or provision-by-request route.
+The Supabase adapter verifies the signed access token and the authenticated provider identity before PostgreSQL maps the issuer and stable subject to a user and workspace. OAuth callbacks issue opaque application sessions. Workspace switching checks the session and target membership in PostgreSQL. The application accepts no browser bearer tokens and does not link by email. [Identity security](IDENTITY_SECURITY.md)
 
 | Operation | Authorization |
 | --- | --- |

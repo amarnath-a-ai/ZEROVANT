@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Hosted authentication
+
+- Added server-side Supabase social PKCE for GitHub and Google with local JWT signature verification, browser-bound callbacks, and revocable PostgreSQL sessions.
+- Added first-sign-in workspaces, explicit provider linking, profile and workspace selection, account deletion, and a guest scan page with temporary results.
+
 ### Hosted platform foundation
 
 - Integrated PostgreSQL with hosted sign-in, private dashboards, scan history, quotas, and scheduled monitoring. Kept standalone and hosted SQLite paths. Hosted PostgreSQL validates the runtime role, TLS configuration and schema at startup.

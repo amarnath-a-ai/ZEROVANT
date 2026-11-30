@@ -19,7 +19,8 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | 1. Existing project audit | Verified and refreshed | [Current architecture](docs/CURRENT_ARCHITECTURE.md), [readiness](docs/PRODUCTION_READINESS.md) and [test report](docs/TEST_REPORT.md). The refresh fixed successful-looking results from empty or invalid scan sources. |
 | 2. Zero-cost architecture | Refreshed and verified locally | [Architecture and recovery](docs/ZERO_COST_ARCHITECTURE.md) compares provider limits and defines guest, authenticated, monitoring and deployment paths. |
 | 3. PostgreSQL and private user records | Implemented and tested locally | Hosted Flask uses PostgreSQL for accounts, tenant-scoped API queries, scans and monitoring. [Database design](docs/DATABASE_ARCHITECTURE.md) · [Isolation](docs/TENANT_ISOLATION.md) · [Migration](docs/DATABASE_MIGRATION.md) |
-| 4–10. Local implementation and security work | Pending | Follow each roadmap phase after Phase 3. Reuse the features already delivered below. |
+| 4. GitHub and Google authentication | Implemented and verified locally | [Authentication architecture](docs/AUTHENTICATION_ARCHITECTURE.md) · [External setup](docs/OAUTH_SETUP.md) · [Identity security](docs/IDENTITY_SECURITY.md). Live provider verification is pending account configuration and authorization. |
+| 5–10. Local implementation and security work | Pending | Follow each roadmap phase after Phase 4. Reuse the features already delivered below. |
 | 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
 
 ## Earlier platform milestones
@@ -100,3 +101,12 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - [PythonAnywhere Free](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/) is a candidate for a small pilot. Its current free tier has a worker and disk limits, restricted internet access, and monthly app expiry. New free accounts lack provider scheduled tasks. Test outbound GitHub requests, persistence and actual resource use before relying on it. [Scheduled tasks](https://help.pythonanywhere.com/pages/ScheduledTasks/) · [Free account internet access](https://help.pythonanywhere.com/pages/403ForbiddenError/)
 - The public pilot is deferred by the owner until roadmap Phase 11. External provider limits, ingress, retention and recovery must be verified on the approved free service at that point. No host account was created or billed.
 - A live GitHub App integration will need owner registration and a narrowly scoped installation. The operator must inject secrets through the hosting environment or equivalent private mechanism.
+
+## Roadmap Phase 4 authentication
+
+- Reused PostgreSQL users, memberships and durable session records. Supabase OAuth exchanges happen on the server. Locally verified callbacks create or recognize tenant users, enforce one-use browser state, rotate sessions and preserve existing role checks.
+- Use one Supabase Auth project per enabled provider to isolate upstream email linking. ZEROVANT keys identities on the verified issuer and upstream subject. Linking requires recent sign-in and a new provider callback bound to the existing session.
+- Guests use the existing bounded scanner through a new page for public GitHub repositories and pasted YAML. Profiles, workspace selection, revocation and application account deletion stay inside the PostgreSQL authorization boundary.
+- The baseline reported `363 passed, 1 skipped in 60.05s`. Final verification reported `379 passed, 1 skipped in 53.99s`, including 16 Chromium checks and 14 tests using locally signed JWTs or controlled transport failures. The skipped module ran against disposable PostgreSQL 17.12 and reported `19 passed in 10.56s`. Ruff passed, Compose validated, and the workflow self-audit returned `0.0/100`.
+- The Dockerfile image ran locally through Podman. SQLite and PostgreSQL scans survived restarts. The hosted image passed HTTPS readiness and rendered both configured OAuth buttons with test values. Chromium separately followed the GitHub navigation to an intercepted provider while retaining the self-only CSP and exercised guest findings and remediation on local TLS.
+- No external Auth projects or OAuth apps were created. Live consent, projects and client registration, redirect behavior, key rotation and provider-side session termination require external verification. Public hosting remains deferred to Phase 11. Phase 5 was not started.

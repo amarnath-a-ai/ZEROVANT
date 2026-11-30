@@ -27,11 +27,19 @@ from app.api.limiter import InMemoryRateLimiter, reserve_hosted_scan_slot
 from app.api.monitors import monitor_bp
 from app.ingest.github_client import HOSTED_GITHUB_PROXIES
 from app.monitoring import monitor_due
-from app.storage.accounts import SESSION_TTL, AccountStore, normalize_username
+from app.storage.accounts import AccountStore, normalize_username
 from app.storage.hosted_backup import hosted_backup, hosted_restore
 from app.storage.monitors import MonitorStore
+from app.web.identity import (
+    COOKIE,
+    COOKIE_FLAGS,
+    FLOW_COOKIE,
+    PUBLIC_IDENTITY_ENDPOINTS,
+    identity,
+    providers,
+    session_response,
+)
 
-COOKIE = "__Host-zerovant_session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PUBLIC_ENDPOINTS = {"static", "health", "ready", "api.health_check"}
 SIGNED_ENDPOINTS = {"automation_api.github_push", "automation_api.worker_tick"}
@@ -63,7 +71,7 @@ def _attempts_exhausted(client_id: str, username: str) -> int:
 
 
 def _login_page(message: str = "", status: int = 200):
-    return make_response(render_template("login.html", error=message), status)
+    return make_response(render_template("login.html", error=message, providers=providers()), status)
 
 
 @hosted.route("/login", methods=["GET", "POST"])
@@ -71,7 +79,9 @@ def login():
     if g.account_id:
         return redirect(url_for("index", _anchor="overview"), code=303)
     if request.method != "POST":
-        return _login_page()
+        return _login_page("Your session ended. Sign in again." if request.args.get("expired") == "1" else "")
+    if providers():
+        return _login_page("Choose an available sign-in provider.", 405)
 
     request.max_content_length = 4096
     username = request.form.get("username", "")
@@ -95,16 +105,15 @@ def login():
     if not token:
         return _login_page("The username or password was incorrect.", 401)
 
-    response = redirect(url_for("index", _anchor="overview"), code=303)
-    response.set_cookie(COOKIE, token, max_age=SESSION_TTL, secure=True, httponly=True, samesite="Lax", path="/")
-    return response
+    return session_response(token, "index", _anchor="overview")
 
 
 @hosted.post("/logout")
 def logout():
     _account_store().revoke_session(request.cookies.get(COOKIE, ""))
     response = redirect(url_for("hosted.login"), code=303)
-    response.delete_cookie(COOKIE, secure=True, httponly=True, samesite="Lax", path="/")
+    response.delete_cookie(COOKIE, **COOKIE_FLAGS)
+    response.delete_cookie(FLOW_COOKIE, **COOKIE_FLAGS)
     return response
 
 
@@ -179,16 +188,52 @@ def register_hosted(app: Flask) -> None:
         _register_postgres(app, database_url)
     else:
         _register_sqlite(app)
+    _register_identity(app)
     app.extensions["hosted_login_limiter"] = InMemoryRateLimiter()
     app.extensions["hosted_login_slots"] = BoundedSemaphore(1)
     app.extensions["hosted_scan_slots"] = BoundedSemaphore(1)
     app.extensions["hosted_scan_limiter"] = InMemoryRateLimiter()
     app.extensions["hosted_guest_limiter"] = InMemoryRateLimiter(requests_per_minute=2)
     app.register_blueprint(hosted)
+    app.register_blueprint(identity)
     app.register_blueprint(monitor_bp)
     app.register_blueprint(automation_bp)
     app.cli.add_command(monitor_due)
     _protect_hosted(app, origin)
+
+
+def _register_identity(app: Flask):
+    configured = any(os.environ.get(f"ZEROVANT_SUPABASE_{provider}_{setting}")
+                     for provider in ("GITHUB", "GOOGLE") for setting in ("URL", "KEY"))
+    mode = os.environ.get("ZEROVANT_HOSTED_AUTH", "supabase" if configured else "operator")
+    if mode not in {"operator", "supabase"} or (mode == "operator" and configured):
+        raise RuntimeError("Select a valid hosted authentication mode.")
+    app.extensions["hosted_providers"] = {}
+    if mode == "operator":
+        return
+    if "hosted_readiness" not in app.extensions:
+        raise RuntimeError("Supabase authentication requires hosted PostgreSQL.")
+    from app.integrations.supabase_auth import load_providers
+    from app.storage.errors import StorageError
+    from app.storage.postgres_identity import ExternalIdentityStore
+
+    app.extensions["hosted_providers"] = load_providers()
+    if not app.extensions["hosted_providers"]:
+        raise RuntimeError("Configure at least one Supabase authentication provider.")
+    store = ExternalIdentityStore(app.extensions["hosted_accounts"].engine)
+    database_probe = app.extensions["hosted_readiness"]
+
+    def readiness():
+        database_probe()
+        store.check_ready()
+
+    try:
+        readiness()
+    except StorageError:
+        raise RuntimeError("Hosted authentication requires the current PostgreSQL migrations.") from None
+    app.extensions["hosted_identity"] = store
+    app.extensions["hosted_accounts"].external_only = True
+    app.extensions["hosted_readiness"] = readiness
 
 
 def _register_postgres(app: Flask, database_url: str):
@@ -252,6 +297,10 @@ def _protect_hosted(app: Flask, origin: str):
         if request.method not in SAFE_METHODS and request.headers.get("Origin") != origin:
             return _error(403, "ORIGIN_NOT_ALLOWED", "Send this request from the configured HTTPS origin.")
 
+        if endpoint in {"identity.start", "identity.callback"} and request.host_url.rstrip("/") != origin:
+            return _error(400, "INVALID_AUTH_ORIGIN", "Authentication requires the configured HTTPS origin.")
+        if endpoint == "identity.guest":
+            return None
         if endpoint == GUEST_SCAN_ENDPOINT:
             allowed, retry_after = app.extensions["hosted_guest_limiter"].is_allowed(request.remote_addr or "unknown")
             if not allowed:
@@ -270,7 +319,7 @@ def _protect_hosted(app: Flask, origin: str):
                 response, status = _error(429, "SCAN_RATE_LIMIT", "Too many scan requests. Try again shortly.")
                 return response, status, {"Retry-After": str(retry_after)}
             return reserve_hosted_scan_slot()
-        if g.account_id or endpoint == "hosted.login":
+        if g.account_id or endpoint in {"hosted.login", "hosted.logout"} or endpoint in PUBLIC_IDENTITY_ENDPOINTS:
             return None
         if request.path.startswith("/api/"):
             return _error(401, "SIGN_IN_REQUIRED", "Sign in to access this workspace.")
@@ -286,4 +335,6 @@ def _protect_hosted(app: Flask, origin: str):
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
         if request.endpoint != "static":
             response.headers["Cache-Control"] = "no-store"
+        if request.endpoint in {"identity.start", "identity.callback"}:
+            response.headers["Referrer-Policy"] = "no-referrer"
         return response

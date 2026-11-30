@@ -54,6 +54,7 @@ Hosted workspaces can track public repositories on a schedule and review remedia
 - [Current architecture audit](docs/CURRENT_ARCHITECTURE.md), [production readiness](docs/PRODUCTION_READINESS.md), and [test evidence](docs/TEST_REPORT.md)
 - [Zero-cost architecture and local Gunicorn, container, and recovery guide](docs/ZERO_COST_ARCHITECTURE.md)
 - [Database architecture](docs/DATABASE_ARCHITECTURE.md), [tenant isolation](docs/TENANT_ISOLATION.md), and [SQLite-to-PostgreSQL migration](docs/DATABASE_MIGRATION.md)
+- [Authentication architecture](docs/AUTHENTICATION_ARCHITECTURE.md), [Supabase setup](docs/OAUTH_SETUP.md), and [identity security](docs/IDENTITY_SECURITY.md)
 - [All 30 rules](docs/rules.md) and [all 10 chains](docs/attack_chains.md)
 - [Scoring](docs/scoring.md) and [API](docs/api.md)
 - [Testing](docs/testing.md) and [security review](docs/security_review.md)

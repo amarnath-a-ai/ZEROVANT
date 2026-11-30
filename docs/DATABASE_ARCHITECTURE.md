@@ -6,7 +6,7 @@ ZEROVANT keeps the scanner and its result contract shared across backends. The F
 flowchart LR
     Local[Local CLI and dashboard] --> SQLite[(SQLite)]
     Member[Hosted signed-in operator] --> Flask[Flask]
-    Provider[Verified identity adapter, future] -.-> Resolve[Resolve issuer and subject]
+    Provider[Verified Supabase identity adapter] --> Resolve[Resolve issuer and subject]
     Flask --> Resolve
     Resolve --> Scope[Workspace principal]
     Work[Signed ingress or operator worker] --> Lease[Claim one due monitor]
@@ -20,7 +20,7 @@ flowchart LR
 | Records | Purpose |
 | --- | --- |
 | `users`, `workspaces`, `memberships` | Active users, personal and organization workspaces, owner/editor/viewer authorization. The migration operator currently provisions personal accounts. |
-| `hosted_logins`, `hosted_sessions`, `external_identities` | Operator-managed local sign-in, expiring hashed session identifiers, and the provider-independent issuer/subject link to an authorized membership. |
+| `hosted_logins`, `hosted_sessions`, `external_identities`, `oauth_flows` | Existing operator staging sign-in, expiring hashed browser sessions, provider-independent identity mappings, and short-lived single-use OAuth flows. |
 | `repos`, `installations` | Repository registration and optional workspace-scoped GitHub installation references. Credentials and installation tokens are excluded. Live App enrollment is deferred. |
 | `scans`, `workflows`, `findings`, `chains`, `explanations` | Atomic scan results, including suggested remediation in explanations. Composite keys keep relations within a workspace. Scan comparisons reuse existing fingerprints and record ordering. |
 | `monitors` | One schedule and a recoverable job lease per registered watch. The schedule row also holds last and previous scan references, avoiding a separate queue for the current one-pending-job model. |
@@ -31,4 +31,4 @@ Hosted PostgreSQL reuses two pooled connections per process with no overflow, a 
 
 Each PostgreSQL workspace can admit up to three manual scan attempts per fixed minute and 24 manual or scheduled attempts per UTC day. Admission and its audit event commit together. Monitor creation is serialized per workspace and capped at five monitors. Signed worker lease claims use row locks so concurrent claimers select distinct work. The guest endpoint uses the existing parser and repository in an isolated, request-local SQLite database that closes before the response is returned. It has no lookup ID accepted by the guest endpoint and stores no history.
 
-Live OAuth, App repository authorization and remediation PR writes belong to later phases. The current worker uses anonymous GitHub reads and serves public repository inputs only. Persistent history and audit records require an operator-defined retention and backup policy before public activation. Process-local guest throttling and the concurrency slot assume the existing single-worker Gunicorn configuration.
+Live provider verification, App repository authorization and remediation PR writes remain release work. The current worker uses anonymous GitHub reads and serves public repository inputs only. Persistent history and audit records require an operator-defined retention and backup policy before public activation. Process-local guest throttling and the concurrency slot assume the existing single-worker Gunicorn configuration.

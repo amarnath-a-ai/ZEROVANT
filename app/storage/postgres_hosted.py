@@ -65,6 +65,7 @@ def start_postgres(database_url: str) -> Engine:
 class PostgresAccounts:
     def __init__(self, engine: Engine):
         self.engine = engine
+        self.external_only = False
         self._dummy_hash = _password_hash(secrets.token_urlsafe(32))
 
     def authenticate(self, username: str, password: str) -> str | None:
@@ -90,6 +91,7 @@ class PostgresAccounts:
         if not SESSION_ID.fullmatch(token):
             return None
         return self._resolve(
+            "SELECT * FROM zerovant.external_session_workspace(:digest, :now)" if self.external_only else
             "SELECT * FROM zerovant.session_workspace(:digest, :now)",
             {"digest": _session_digest(token), "now": int(time.time())},
         )
