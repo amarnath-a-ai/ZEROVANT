@@ -23,7 +23,8 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | 5. GitHub App integration | Read-only installation access verified live | [Architecture](docs/GITHUB_APP_ARCHITECTURE.md) · [Setup](docs/GITHUB_APP_SETUP.md) · [Security](docs/GITHUB_APP_SECURITY.md). One installed repository and denial for an excluded private repository verified. Webhook delivery is disabled. |
 | 6. Continuous monitoring | Implemented and verified locally | [Monitoring](docs/CONTINUOUS_MONITORING.md) · [Webhooks](docs/WEBHOOK_PROCESSING.md) · [Jobs](docs/BACKGROUND_JOBS.md). Live delivery and private App access depend on external verification. |
 | 7. Reusable GitHub Action | Verified locally with a live GitHub API read | [Integration guide](docs/GITHUB_ACTION_INTEGRATION.md) · [Distributed scanning](docs/DISTRIBUTED_SCANNING.md). Publication and a GitHub-hosted run remain pending. |
-| 8–10. Local implementation and security work | Pending | Follow each authorized roadmap phase separately. |
+| 8. Automated remediation | Validated plans and approval verified locally | [Remediation](docs/AUTOMATED_REMEDIATION.md) · [Security](docs/REMEDIATION_SECURITY.md) · [Completion report](docs/reports/phase_08_automated_remediation.md). Draft PR execution uses a controlled writer. Live writes remain disabled. |
+| 9–10. Dashboard and security work | Pending | Follow each authorized roadmap phase separately. |
 | 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
 
 ## Earlier platform milestones
@@ -40,7 +41,7 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - The existing `local` mode keeps its database, CLI, local files where explicitly configured, PAT and signed webhook. It remains on loopback by default.
 - `hosted` requires an HTTPS origin. Its independent SQLite setup uses a private data directory. The PostgreSQL setup requires a restricted runtime connection and current migrations. The operator provisions a personal workspace, and persistent identity references can map a verified provider subject to a membership.
 - Hosted mode begins with public repository ingestion and pasted YAML. It blocks the local filesystem, process-wide GitHub credentials and the legacy shared webhook. Host authentication and existing data safety checks apply independently.
-- Findings and remediation remain static suggestions. Scans never run repository code or require a paid inference service.
+- Findings and remediation remain static. The dashboard can record a validated plan and owner approval. Scans never run repository code or require a paid inference service.
 - The owner's maximum authorised cost is zero. No paid plans, optional overages, payment details, paid CI execution or domain purchases.
 
 ## Phase 1 verification
@@ -163,5 +164,19 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 - Recorded the owner's workspace, system, credential, external-action and ₹0 spending limits in `AGENTS.md`. Routine local development and non-destructive verification remain authorized. External publication, deployments, permission changes and credential lifecycle actions require explicit owner approval.
 - Reviewed the recorded ZEROVANT activity, worktree and reachable Git history, remote refs, and authorized credential file metadata. The initial worktree was clean at `069c6ab`. Remote `main` still points to the recorded pre-upgrade revision and the development branch was absent from the queried remote refs. The credential-pattern review found four matches in redaction tests and no evidence of live credentials in the checked Git material.
 - The active App credential directory and files have access rules for the current Windows user alone. The original PEM download is an identical copy with a broader ACL. Two setup helpers were still listening on loopback after verification. They were left in place for this non-destructive review. The previous browser trace also showed an excluded private repository's label during verification. Its contents were never requested and its identity is omitted here.
-- Available records show the owner-authorized private one-repository App installation, read-only checks and local verification. The unused older key remains pending explicit revocation approval. No account or credential changes were made during this review. The [technical report](docs/reports/ZEROVANT_Technical_Development_Report.md) records the evidence and its scope. The Phase 8 prompt has not arrived.
+- Available records showed the owner-authorized private one-repository App installation and read-only checks. The audit made no account or credential changes. The subsequent owner-authorized cleanup is recorded below.
 - The Windows suite reported `436 passed, 1 skipped in 56.13s`. The disposable PostgreSQL module was skipped in this run because the test connections were absent. Ruff passed. The updated 24-page PDF opened and the audit page was checked visually.
+
+## Authorized signing-key cleanup
+
+- Verified that the protected, user-only private key matched the newer registered public fingerprint and authenticated successfully. Removed the confirmed byte-identical Downloads duplicate and verified that the protected copy remained. No forensic erasure was verified.
+- Verified the two App setup helpers by their exact local script paths, executable and loopback listeners. Stopped both helpers and confirmed that both listeners closed.
+- Revoked the confirmed older unused GitHub signing key with the owner's approval. Verified that the only remaining registered key matched the protected newer key.
+- Repeated live App authentication and installation token generation. GitHub returned the authorized selected repository and exactly Metadata Read and Contents Read. Minting for an excluded repository was denied. The same pinned public commit returned one workflow, zero findings, zero chains and 0.00 risk before and after cleanup. Webhook delivery stayed disabled.
+
+## Roadmap Phase 8 automated remediation
+
+- Source revision `4f5759c` adds validated literal edits for missing job timeouts and checkout credential persistence. The validator requires ordinary GitHub Actions structure and compares the complete pinned workflow snapshot before and after. It rejects an unresolved target, new findings, unrelated resolved findings and increased risk.
+- PostgreSQL stores a bounded tenant-scoped record without raw workflow text. Owner approval is separate from preview, runs under the existing session and workspace authorization, and regenerates the plan before approval. The draft PR workflow uses a controlled writer with explicit authorization, duplicate handling and conditional cleanup. GitHub repository writes remain disabled.
+- Windows reported `458 passed, 1 skipped in 62.56s`. The skipped PostgreSQL module separately reported `24 passed in 21.57s` on disposable PostgreSQL 17.12. Chromium reported `18 passed in 37.44s` and targeted remediation tests reported `21 passed in 0.17s`. Ruff, Compose validation, Podman smoke checks and workflow self-audit passed. The audit reported 0.0/100.
+- [Technical report source](docs/reports/ZEROVANT_Technical_Development_Report.md) · [PDF](docs/reports/ZEROVANT_Technical_Development_Report.pdf) · [Verification and limits](docs/reports/phase_08_automated_remediation.md). Expenditure was ₹0. Phase 9 remains pending.

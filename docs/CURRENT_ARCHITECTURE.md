@@ -35,6 +35,7 @@ flowchart LR
 | GitHub App | Hosted PostgreSQL workspaces separately authorize selected repositories for manual scanning and monitoring. | Owners manage access. Installation tokens are read-only, repository-scoped and revalidated by the worker. Controlled fixtures cover push and lifecycle handling. Live delivery is disabled. |
 | Presentation | Inspect overview, evidence, graphs, scan history and suggested changes. | Requests read existing scan records. CSP is self-only and the browser libraries are vendored. Hosted stats, histories and comparisons are scoped to the active account. |
 | Distributed Action | Audit the caller repository at its GitHub event SHA, including the merge snapshot for a PR. | Pinned scanner and wheel lock, repository read token, no checkout or execution of caller code, bounded Git API, runner-local JSON, Markdown and SARIF. No hosted ingestion. |
+| Validated remediation | Read an authorized App scan at its pinned commit, make one narrow in-memory edit, and compare structure and scanner findings. Owners can approve the local plan after a fresh grant and SHA check. | Forced workspace row policies, static evidence and no registered remote writer. Draft creation and rollback have controlled verification. |
 
 ## Data flow and invariants
 

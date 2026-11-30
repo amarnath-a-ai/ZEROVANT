@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Validated remediation
+
+- Added pinned-snapshot validation for missing job timeouts and checkout credential persistence.
+- Added tenant-scoped preview evidence and local owner approval. Draft PR creation and recovery are exercised with controlled fixtures. The GitHub App remains read-only.
+
 ### Reusable GitHub Action
 
 - Added a Linux composite Action that reads exact-commit workflow blobs, shares the CLI and API analysis engine and applies optional risk and severity gates.

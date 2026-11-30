@@ -2,13 +2,13 @@
 
 ## Technical Development Report
 
-**Version 1.3 · 30 November 2026**
+**Version 1.4 · 30 November 2026**
 
-**Engineering baseline:** `codex/zerovant-platform` · `fb6b41c412bc127b5e0a26ba627676807179d907`
+**Engineering baseline:** `codex/zerovant-platform` · `4f5759ce8c78dc153ddeec7c5705dc41f387bef7`
 
 **Audience:** project owner, computer science students, examiners and maintainers
 
-**Scope:** original auditor, roadmap Phases 0–7, and live verification of the authorized GitHub App
+**Scope:** original auditor, roadmap Phases 0–8, and live verification of the authorized GitHub App
 
 <!-- report-cover-end -->
 
@@ -17,6 +17,8 @@
 ZEROVANT reads GitHub Actions workflow files as data and reports security misconfigurations, how those misconfigurations interact, and ways to reduce the risk. Its original local scanner now also supports an opt-in hosted runtime with PostgreSQL workspaces, guest scanning, and adapters for GitHub and Google sign-in. The GitHub App integration separates access to a repository from the identity used to sign in.
 
 The scanner, tenant database and identity controls have local verification. The private ZEROVANT Security App has live verification for its sole selected repository, exact read-only token grants, a commit-pinned scan and denial for an excluded private repository. Phase 6 added durable push jobs and recovery polling. Phase 7 adds an unpublished composite Action that reads committed Git objects and emits JSON, Markdown and SARIF with optional CI gating. Its Bash steps ran in a controlled Linux container against the live Git API. Live browser sign-in, webhook delivery, hosted execution and public hosting remain pending. Total expenditure was **zero**.
+
+Phase 8 adds validated edits for missing job timeouts and checkout credential persistence. An authorized workspace can preview the change and an owner can record approval. Draft pull-request execution was verified with a controlled writer. Live repository access remains read-only. The authorized credential cleanup preserved the active signing key and revoked its confirmed unused predecessor.
 
 ### Table of contents
 
@@ -83,6 +85,7 @@ The original phase numbers describe the scanner and UI releases. The platform up
 | 5 · `a7cd2f5` | Added App adapter, workspace connections, lifecycle webhooks, repository selection and exact-commit scanning using read-only scoped GitHub tokens. The migration added tenant-owned installation grants and replay state. | Windows reported 390 passed, 1 skipped, including 17 Chromium. PostgreSQL passed 20. The live scope and scan were verified in Phase 7 after importing the new key. |
 | 6 · `64680f2` | Extended PostgreSQL leases, scanner and dashboard with exact App push jobs, reconciliation, snapshot digests and retries. | Windows reported 393 passed and 1 skipped. PostgreSQL passed 23 and Chromium passed 17. Approved public ingress remains pending. |
 | 7 · `fb6b41c` | Packaged a Linux composite with hash-pinned dependencies. One analyzer now serves the CLI, Flask and Action. Added provenance, runner reports and optional gates. | Windows reported 436 passed and 1 skipped. PostgreSQL passed 23. Local composite steps read live Git objects successfully. Publishing and hosted execution remain pending. |
+| 8 · `4f5759c` | Added deterministic edits, pinned rescans, bounded PostgreSQL evidence and owner approval. The draft PR workflow checks scope, source freshness and duplicates using a controlled writer. | Windows reported 458 passed and 1 skipped. PostgreSQL passed 24 and Chromium passed 18. Complex YAML and behavior-sensitive changes require human review. Live GitHub writes remain disabled. |
 
 The preceding hosted milestones introduced local access boundaries in `b786c4f`, durable public monitoring in `f4603bc`, and signed automation callbacks in `dc879a2`. These foundations explain why the roadmap phases extend the existing stores and worker paths instead of creating parallel systems. Chapter 12 records pending phases separately.
 
@@ -173,13 +176,15 @@ Expired lease or network failure → Find durable attempt → Retry with jitter 
 
 A five-minute lease recovers interrupted work. Stable App repository and commit IDs prevent duplicate scan storage. Quota exhaustion moves eligibility to the reset time. GitHub throttling backs off the monitor and stops the current worker batch. A repeated push reuses receipt and job keys. The dashboard shows recent job attempts and a single view of the latest comparison. [Background jobs](../BACKGROUND_JOBS.md)
 
-### 3.10 Automated remediation · proposed
+### 3.10 Automated remediation · verified locally
 
 ```flow
-Existing suggested fix → Future explicit repository opt-in → Validate exact source and patch → Rescan → Future isolated branch and pull request → Review and rescan after merge
+Stored finding → Verify workspace and pinned snapshot → Build literal YAML edit → Parse and compare structure → Rescan full snapshot → Store evidence
+Owner confirmation → Recheck repository grant and default SHA → Rebuild and compare evidence → Record approval
+Controlled PR writer → Verify explicit authorization and write scope → Create isolated branch → Commit expected change → Open draft
 ```
 
-The implemented dashboard displays candidate changes. A future write flow requires separate permissions, minimal patches, stale-source checks, idempotency and audit history. No write credentials were granted to the registered App.
+The validator checks that the intended issue disappears, other finding counts remain consistent and risk does not increase. It displays the literal diff and warns about runtime or credential behavior. Evidence and approval are tenant-scoped. The controlled draft PR workflow uses deterministic branch names and handles stale source, duplicate requests and failures. The registered App has read-only access. A live writer requires separate approval, write permissions and verification. [Remediation design](../AUTOMATED_REMEDIATION.md)
 
 ### 3.11 Cloud deployment · proposed
 
@@ -300,7 +305,9 @@ Verification in disposable environments demonstrates the exercised boundaries. L
 
 Exact initial local URLs are `https://localhost:5086/github-app/callback` and `https://localhost:5086/github-app/setup`. The dormant webhook route is `/github-app/webhook`. These paths are taken from the implementation and setup guide. The local callback requires trusted local HTTPS. GitHub-side App settings have user-token expiry enabled and automatic authorization during installation disabled. A workspace owner must explicitly verify installations after sign-in. GitHub's installation-token documentation specifies a one-hour token lifetime. The app uses bounded discovery caches and passes repository scope explicitly for scan access.
 
-The replacement PEM passed a local ACL check, and its public fingerprint matched the newer key in GitHub. The earlier unused key awaits action-time deletion approval. Live App authentication verified the personal owner and sole selected repository. The token had 3,598 seconds remaining when checked. At `45bdabb0e748c784898fbeb50b0c4f2a0d6aae90`, GitHub returned one workflow and the scan reported zero findings, zero chains and 0.00 risk. GitHub refused token minting for an unselected repository and returned HTTP 404 for an excluded private repository's metadata. Its workflow contents were left untouched. Controlled expired-token tests cover rejection after expiry. No account, permission, scheduler or paid service was added. [App setup](../GITHUB_APP_SETUP.md)
+The replacement PEM passed a local ACL check, and its public fingerprint matched the newer key in GitHub. Live App authentication verified the authorized owner and sole selected repository. The token had 3,598 seconds remaining when checked. At `45bdabb0e748c784898fbeb50b0c4f2a0d6aae90`, GitHub returned one workflow and the scan reported zero findings, zero chains and 0.00 risk. GitHub refused token minting for an unselected repository and returned HTTP 404 for an excluded private repository's metadata. Its workflow contents were left untouched. Controlled expired-token tests cover rejection after expiry. [App setup](../GITHUB_APP_SETUP.md)
+
+Before Phase 8, the owner authorized removal of the byte-identical Downloads duplicate, shutdown of two individually verified loopback setup helpers, and revocation of the confirmed older unused key. The protected key remained present and matched the sole remaining registered fingerprint. Authentication and token minting again succeeded. GitHub returned exactly Metadata Read and Contents Read, denied minting for an excluded repository, and returned the same pinned scan outcome. Webhook delivery stayed disabled. No new account, scheduler or paid service was activated. File removal was verified. Forensic erasure was outside the check.
 
 ### 7.1 Development access and activity review
 
@@ -312,7 +319,7 @@ The owner limited full host access to authorized ZEROVANT work. `AGENTS.md` reco
 | Git credential patterns | No tracked key, database or exact `.env` path was found in the reachable history checked. The added-text scan found four token-shaped matches in two redaction tests. Those were fixture values. The scan covers the specified patterns and reachable tracked material. |
 | Active credential storage | The protected directory, active signing file and runtime configuration each had a single access rule that allowed the current Windows user. The original download was byte-for-byte identical to the active key and had additional allow entries. This is a local handling concern. The review found no evidence that another person read it. |
 | Local setup activity | Two setup helper processes were still listening on loopback. The earlier private-repository denial check surfaced the excluded repository label in the browser tool trace. The verification made a metadata request only. The label is omitted from the reports. |
-| External actions | Available records show the authorized private App registration, one-repository installation and scoped verification. The old unused key still awaits specific deletion approval. No account, permission, key or webhook change occurred during the review. |
+| External actions | Available records show the authorized private App registration, one-repository installation and scoped verification. No account, permission, key or webhook change occurred during that review. The later authorized cleanup is recorded above. |
 
 The review covered available project activity records, scoped Git material, and metadata for the authorized credential files and setup helpers. It left both key files, the helpers and GitHub settings unchanged. These results describe the inspected evidence and establish no security assurance for the rest of the computer.
 
@@ -327,6 +334,8 @@ The review covered available project activity records, scoped Git material, and 
 | `app/correlation/chains.py`, `app/correlation/graph.py` | Declarative chain scope and graph data |
 | `app/scoring/scorer.py`, `app/scoring/weights.py` | Transparent per-finding, chain and repository score |
 | `app/explain/` | Templates, fix generation, redaction and optional LLM fallback |
+| `app/explain/validation.py`, `app/explain/remediation_pr.py` | Safe literal edits, structural comparison, complete rescans and the controlled draft PR workflow |
+| `app/api/remediation.py`, `app/storage/postgres_remediation.py` | Tenant-scoped preview, owner approval, commit binding and validation evidence |
 | `app/storage/`, `migrations/postgres/versions/` | SQLite schema, PostgreSQL repositories, identities, sessions, quotas, App grants and migrations |
 | `app/web/identity.py`, `app/integrations/supabase_auth.py` | Provider sign-in, token verification and local session boundary |
 | `app/web/github_app.py`, `app/integrations/github_app.py` | Workspace-owned connection flow and scoped GitHub API access |
@@ -371,6 +380,8 @@ The first snippet is representative interface use with a `Finding` emitted by th
 | Phase 7 Windows suite | **436 passed, 1 skipped in 63.69s**. The 43 Action cases covered invalid and empty sources, fork context, thresholds, output and scanner parity. |
 | Phase 7 PostgreSQL and browser | **23 passed in 17.59s** on disposable PostgreSQL 17.12. Chromium reported **17 passed in 34.99s**. Ruff and Compose passed. |
 | Phase 7 composite and containers | Podman verified both app modes. A controlled Linux runner executed the composite Bash steps and created all three reports from one live commit. GitHub-hosted execution awaits publication approval. |
+| Phase 8 Windows and browser | **458 passed, 1 skipped in 62.56s** in the full Windows run. The separate Chromium run reported **18 passed in 37.44s**. Targeted remediation tests reported **21 passed in 0.17s**. Ruff passed. |
+| Phase 8 PostgreSQL and containers | Disposable PostgreSQL 17.12 reported **24 passed in 21.57s**. Compose and Podman verified startup, local TLS, restricted key mounting and SQLite and PostgreSQL restart persistence. Workflow self-audit reported **0.0/100**. |
 
 Phase-specific test counts and evidence sources are recorded in Chapter 2. No current coverage percentage was measured for this report. The benchmark data below is the tracked Phase 9 result, reproduced by the Phase 1 audit.
 
@@ -455,7 +466,7 @@ Potential future costs include always-on workers, greater egress, retention, bac
 | 5 · GitHub App | Personal installation access verified live | The protected key, scope, exact commit and denial checks passed. Browser consent, organization enrollment and lifecycle delivery remain separate. |
 | 6 · Continuous monitoring | Default-branch monitoring verified locally | Public and selected App repositories use change detection, reconciliation and retries. Approved HTTPS ingress is pending. App PR events and Check Runs require separate permissions. |
 | 7 · Reusable GitHub Action | Controlled local run verified with live Git reads | Publication and a GitHub-hosted run remain pending. Runner reports have caller provenance. Hosted uploads remain deferred. |
-| 8 · Automated remediation | Planned | Preserve suggestions-only default. Require separate write approval, minimal patch validation, rescans, duplicate controls and guarded pull requests. |
+| 8 · Automated remediation | Validated plans and approval verified locally | Two deterministic edits, immutable validation evidence, opt-in owner approval and a controlled draft PR writer. Live writing requires explicit authorization, a production adapter and the additional GitHub permissions documented in the Phase 8 report. |
 | 9 · Public website and dashboard | Existing UI, roadmap work planned | Improve onboarding and public/tenant workflows after the underlying capabilities are verified. |
 | 10 · Security assessment and benchmark | Baseline evidence exists, roadmap gate planned | Review external auth and App boundaries, validate rate limits, test recovery, refresh evidence and remediate findings. |
 | 11 · Actual free cloud deployment | Deferred | Requires explicit approval, approved external accounts, verified zero-billing setup, exact endpoints and live security checks. |
@@ -545,6 +556,7 @@ Potential future costs include always-on workers, greater egress, retention, bac
 - Evaluation artifacts: [benchmark report](../../benchmark/results/benchmark_report.md), [benchmark CSV](../../benchmark/results/summary.csv) and [public workflow study](../../study/results/report.md).
 - [GitHub App registration documentation](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) and [installation access tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app).
 - [Supabase pricing](https://supabase.com/pricing), [Render Free documentation](https://render.com/docs/free) and [PythonAnywhere free account features](https://help.pythonanywhere.com/pages/FreeAccountsFeatures/).
-- Source baseline is local Git revision `fb6b41c412bc127b5e0a26ba627676807179d907`. Run `git show --stat fb6b41c` in the development checkout. The owner-supplied roadmap remains an external project brief.
+- [Phase 8 completion and security evidence](phase_08_automated_remediation.md) · [Remediation permission and isolation model](../REMEDIATION_SECURITY.md)
+- Source baseline is local Git revision `4f5759ce8c78dc153ddeec7c5705dc41f387bef7`. Run `git show --stat 4f5759c` in the development checkout. The owner-supplied roadmap remains an external project brief.
 
 <!-- Rebuild with python docs/reports/render_technical_report.py using the free Markdown and Playwright packages with Chromium installed. -->
