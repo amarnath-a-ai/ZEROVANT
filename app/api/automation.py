@@ -16,7 +16,7 @@ from app.integrations.github import (
     authorize_webhook_repository,
     verify_webhook_signature,
 )
-from app.monitoring import run_due_monitors
+from app.monitoring import configured_app_access, run_due_monitors
 from app.storage.monitors import TICK_COOLDOWN
 
 automation_bp = Blueprint("automation_api", __name__, url_prefix="/api/monitoring")
@@ -107,6 +107,7 @@ def worker_tick():
     results = run_due_monitors(
         current_app.extensions["hosted_accounts"], store, limit=1,
         egress=current_app.config["HOSTED_GITHUB_EGRESS"],
+        app_access=configured_app_access(current_app.extensions),
     )
     if results["storage_error"]:
         raise InvalidDelivery(503, "WORKER_STORAGE_ERROR", "A repository check could not store its scan.")

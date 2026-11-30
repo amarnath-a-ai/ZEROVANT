@@ -1,5 +1,6 @@
 """Pipeline orchestrator: wires ingestion -> parsing -> rules -> correlation -> scoring -> explainability -> storage."""
 
+import re
 from pathlib import Path
 
 from app.correlation import ChainCorrelator
@@ -40,6 +41,7 @@ def run_scan(
     github_client: GitHubClient | None = None,
     require_complete_source: bool = False,
     scan_id: str | None = None,
+    workflow_snapshot: list[tuple[str, str]] | None = None,
 ) -> str:
     """Execute complete end-to-end audit scan and persist results to the database.
 
@@ -61,12 +63,18 @@ def run_scan(
         github_client: Optional read-only client with caller-selected credentials.
         require_complete_source: Also require commit-pinned GitHub downloads for monitoring.
         scan_id: Optional caller-provided stable identity for a monitored commit.
+        workflow_snapshot: Internal exact-commit snapshot from the authorized monitor client.
 
     Returns:
         The stored scan_id.
     """
     workflows: list[Workflow] = []
     resolved_source_type = source_type
+    if workflow_snapshot is not None and (
+        source_type != "github_repo" or not require_complete_source or ref != commit_sha
+        or not re.fullmatch(r"[0-9a-f]{40}", ref or "")
+    ):
+        raise IncompleteWorkflowScan("A monitor snapshot must use a full GitHub commit SHA.")
 
     # 1. Ingestion & Source Resolution
     if source_type == "auto":
@@ -90,7 +98,8 @@ def run_scan(
         )
         client = github_client if github_client is not None else GitHubClient()
         fetch_options = {"require_pinned": True} if require_complete_source else {}
-        workflow_tuples = client.fetch_workflows(target_url, ref=ref, **fetch_options)
+        workflow_tuples = (client.fetch_workflows(target_url, ref=ref, **fetch_options)
+                           if workflow_snapshot is None else workflow_snapshot)
         for fp, content in workflow_tuples:
             workflows.extend(_parsed_workflows(content, file_path=fp))
     elif resolved_source_type == "pasted_yaml":
@@ -111,7 +120,7 @@ def run_scan(
             except (OSError, ValueError):
                 raise IncompleteWorkflowScan("Unable to read local workflow definitions.") from None
 
-    if not workflows:
+    if not workflows and workflow_snapshot != []:
         raise IncompleteWorkflowScan("No workflow definitions were found.")
 
     # 2. Rule evaluation (all 30 rules)

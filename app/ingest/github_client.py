@@ -352,9 +352,13 @@ class GitHubClient:
             raise GitHubClientError("Invalid GitHub workflow listing response.") from None
 
         if not isinstance(items, list):
+            if require_pinned:
+                raise GitHubClientError("Invalid pinned GitHub workflow listing.")
             raise GitHubResourceNotFoundError(
                 f"Path '.github/workflows' in '{owner}/{repo}' is not a directory."
             )
+        if require_pinned and len(items) >= 1000:
+            raise GitHubPayloadTooLargeError("GitHub workflow listing may be incomplete.")
 
         workflows: list[tuple[str, str]] = []
         remaining = DEFAULT_MAX_DIR_SIZE
@@ -378,8 +382,12 @@ class GitHubClient:
                 if item.get("path") != file_path:
                     raise GitHubClientError("Invalid GitHub workflow listing path.")
                 body = self._private_workflow(api_url, name, target_ref, min(remaining, self.max_file_size), deadline)
+                try:
+                    source = body.decode("utf-8")
+                except UnicodeDecodeError:
+                    raise GitHubClientError("GitHub workflow was not valid UTF-8.") from None
                 remaining -= len(body)
-                workflows.append((file_path, body.decode("utf-8", errors="replace")))
+                workflows.append((file_path, source))
                 continue
 
             # If content is present directly in the API response (base64 encoded)
@@ -471,6 +479,28 @@ class GitHubClient:
             raise GitHubClientError(
                 f"GitHub API returned error status {resp.status_code}."
             )
+
+
+    def fetch_monitor_snapshot(self, repo_input: str, ref: str) -> list[tuple[str, str]]:
+        """Distinguish disappearance of the workflow directory from loss of the target."""
+        if not re.fullmatch(r"[0-9a-f]{40}", ref):
+            raise GitHubClientError("Monitoring requires a full GitHub commit SHA.")
+        try:
+            return self.fetch_workflows(repo_input, ref, require_pinned=True)
+        except GitHubResourceNotFoundError:
+            # A 404 for the directory can also mean an inaccessible repository or ref.
+            owner, repo, _ = parse_and_validate_github_url(repo_input)
+            commit = self._make_request(
+                f"{self.base_url}/repos/{owner}/{repo}/commits/{ref}",
+                params={}, deadline=time.monotonic() + self.timeout,
+            )
+            self._check_response_status(commit)
+            try:
+                if commit.json()["sha"] == ref:
+                    return []
+            except (ValueError, TypeError, KeyError):
+                pass
+            raise GitHubClientError("Could not verify exact workflow snapshot.") from None
 
 
 class GitHubInstallationClient(GitHubClient):

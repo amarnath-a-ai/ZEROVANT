@@ -27,13 +27,14 @@ Ingest (GitHub API / local loader) -> YAML parser (line numbers preserved) -> wo
 Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/vanilla JS, Chart.js, Cytoscape.js. Optional Anthropic API with a template fallback. No new frameworks unless genuinely necessary.
 
 ## Current state (update this section at the end of each phase)
+- Roadmap Phase 6 adds locally verified PostgreSQL monitoring for public and connected GitHub App repositories. Signed App pushes queue exact commits, scheduled polling recovers missed deliveries, and the dashboard shows scoped posture changes and retries. Live App access, delivery and hosted scheduler verification remain pending.
 - Roadmap Phase 5 adds the separate read-only GitHub App boundary for tenant-verified installation and repository selection, commit-pinned manual scans, and signed revocation events. GitHub accepted registration of the private ZEROVANT Security App and installation for `amarnath-a-ai/ZEROVANT` only. Signing-key retrieval and live repository-scope checks are pending. Webhook delivery is disabled.
 - Roadmap Phase 4 adds locally verified Supabase GitHub and Google sign-in, opaque PostgreSQL sessions, explicit provider linking, account and workspace management, and a guest scan page. Live provider configuration and public deployment remain deferred.
 - The roadmap Phase 1 audit refresh verified the current scan input paths and rejects empty or partially invalid workflows before creating scan history.
 - Roadmap Phase 3 integrates hosted Flask and scheduled monitoring with PostgreSQL, using server-resolved active workspaces, forced RLS, durable quotas and signed scheduling. SQLite remains available for standalone and local hosted use. Hosted guest scans retain no history.
 - Roadmap Phase 2 refreshed the zero-cost provider comparison, documented the target service boundaries, and verified local Gunicorn/TLS and container persistence. Public hosting and cloud provisioning remain deferred.
 - Roadmap Phase 1 completed the architecture and readiness audit, with a real SQLite restart regression and 346 passing tests. Public hosting remains deferred.
-- Platform upgrade phase 3 added independent signed HTTPS endpoints for public push notices and bounded monitor ticks. Hosted private repository access remains disabled.
+- The earlier platform phase 3 added independent signed HTTPS endpoints for public push notices and bounded monitor ticks. The later roadmap phases extend that scheduler with GitHub App authorization.
 - Original ZEROVANT code is MIT-licensed with the owner's approval. Preserve the separately licensed assets and attributions in `THIRD_PARTY_NOTICES.md`.
 - Platform upgrade phase 2 added public repository monitoring with durable leases, commit-pinned scanning, and links to verified scan comparisons. Scheduling is operated separately from the web process.
 - Platform upgrade phase 1 added opt-in hosted sign-in, revocable sessions and isolated account workspaces. The local dashboard and CLI remain available. See `PROJECT_PROGRESS.md` for release blockers.

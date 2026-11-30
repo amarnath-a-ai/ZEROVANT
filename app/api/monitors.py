@@ -26,11 +26,25 @@ def monitors():
         return jsonify({"monitors": _store().list(g.account_id)})
 
     data = request.get_json(silent=True)
-    if not isinstance(data, dict) or set(data) - {"repo_url", "interval_hours"}:
+    if not isinstance(data, dict) or set(data) - {"repo_url", "interval_hours", "github_repo_id"}:
         return _error(400, "BAD_REQUEST", "Specify a GitHub repository URL and check interval in hours.")
     url, hours = data.get("repo_url"), data.get("interval_hours", 6)
-    if not isinstance(url, str) or len(url) > 1024 or type(hours) is not int or not 1 <= hours <= 168:
-        return _error(400, "BAD_REQUEST", "Enter a GitHub repository URL and a whole interval from 1 to 168 hours.")
+    if type(hours) is not int or not 1 <= hours <= 168:
+        return _error(400, "BAD_REQUEST", "Enter a whole interval from 1 to 168 hours.")
+    if "github_repo_id" in data:
+        raw = data["github_repo_id"]
+        if ("repo_url" in data or not isinstance(raw, str) or not re.fullmatch(r"[1-9][0-9]{0,18}", raw)
+                or int(raw) >= 2**63):
+            return _error(400, "BAD_REQUEST", "Select an authorized GitHub App repository.")
+        grants = current_app.extensions.get("github_app_store")
+        if grants is None or grants.grant(g.account_id, int(raw)) is None:
+            return _error(404, "NOT_FOUND", "Repository is unavailable for this workspace.")
+        try:
+            return jsonify(_store().add(g.account_id, f"github-app:{raw}", hours, github_repo_id=int(raw))), 201
+        except ValueError as exc:
+            return _error(409, "MONITOR_LIMIT", str(exc))
+    if not isinstance(url, str) or len(url) > 1024:
+        return _error(400, "BAD_REQUEST", "Enter a GitHub repository URL.")
     try:
         owner, name, ref = parse_and_validate_github_url(url)
     except GitHubSSRFError:
@@ -60,3 +74,12 @@ def update_monitor(monitor_id: str):
     if result is None:
         return _error(404, "NOT_FOUND", "Monitor not found.")
     return jsonify(result)
+
+
+@monitor_bp.post("/<monitor_id>/check")
+def check_now(monitor_id):
+    request_check = getattr(_store(), "request_check", None)
+    if (request_check is None or not re.fullmatch(r"[0-9a-f]{32}", monitor_id)
+            or not request_check(g.account_id, monitor_id)):
+        return _error(404, "NOT_AVAILABLE", "Monitor unavailable, paused, running or waiting for quota.")
+    return jsonify({"status": "queued"}), 202

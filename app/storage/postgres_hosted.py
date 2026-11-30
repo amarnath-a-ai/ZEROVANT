@@ -39,8 +39,13 @@ def check_postgres_ready(engine: Engine) -> None:
             SELECT s.id FROM zerovant.scans s
             JOIN zerovant.repos r ON r.workspace_id = s.workspace_id AND r.id = s.repo_id
             JOIN zerovant.monitors m ON m.workspace_id = s.workspace_id
+            LEFT JOIN zerovant.monitor_jobs j ON j.workspace_id = m.workspace_id AND j.monitor_id = m.id
             JOIN zerovant.usage_quotas q ON q.workspace_id = s.workspace_id LIMIT 0
         """))
+        if conn.execute(text(
+            "SELECT to_regprocedure('zerovant.claim_monitor_work(text,bigint,bigint)') IS NOT NULL"
+        )).scalar_one() is not True:
+            raise StorageError("The monitoring migration is required.")
 
 
 def start_postgres(database_url: str) -> Engine:

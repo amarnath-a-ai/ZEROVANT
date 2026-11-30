@@ -4,6 +4,12 @@ The integration is optional and requires hosted PostgreSQL with current Alembic 
 
 The registered local test callback is `https://localhost:5086/github-app/callback`. The setup URL is `https://localhost:5086/github-app/setup`. The repository is the registered homepage. Only Metadata Read and Contents Read were granted. See [project progress](../PROJECT_PROGRESS.md) for signing-key retrieval and verification status.
 
+### Retrieve the pilot signing key
+
+1. In Edge, open Downloads with **Ctrl+J** and check for the downloaded **ZEROVANT Security** PEM. If it is missing, go to **GitHub Settings → Developer settings → GitHub Apps → ZEROVANT Security → Key pairs → New key**. Save it directly to a private local folder outside the repository and outside synchronized folders.
+2. Import the file from that location into the existing restricted local App-registration directory as `github-app.pem`. On Windows, inherit the protected directory's user-only permissions or verify equivalent explicit permissions on the file. Set `ZEROVANT_GITHUB_APP_KEY_FILE` to that file for the runtime. If setup is being assisted, provide only the path to the downloaded file.
+3. Verify App JWT authentication, the selected installation, actual token expiry and grant response, and a pinned workflow scan. Test an unselected repository by requesting scoped authorization and checking GitHub rejects it without retrieving its content. Keep webhook delivery disabled for this verification.
+
 ## Registration
 
 After approval, use the existing GitHub account or the authorized organization. Open **Settings → Developer settings → GitHub Apps → New GitHub App**. For a test pilot, choose a disposable public and private repository whose owner has granted permission. [Register a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app)

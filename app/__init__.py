@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import closing
 from typing import Any
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, g, jsonify, render_template, request
 
 from app.config import config_by_name
 from app.storage.db import get_db_connection
@@ -150,11 +150,14 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
                 "status": "online",
                 "api_documentation": "/api/health",
             }), 200
+        app_store = app.extensions.get("github_app_store")
         return render_template(
             "index.html", rule_count=len(default_registry.list_rules()), chain_count=len(CHAIN_DEFINITIONS),
             hosted_mode=mode == "hosted",
             external_auth=bool(app.extensions.get("hosted_identity")),
             github_app_enabled=bool(app.extensions.get("github_app")),
+            monitor_repositories=app_store.repositories(g.account_id) if app_store else [],
+            postgres_monitors="hosted_readiness" in app.extensions,
         )
 
     @app.route("/health")

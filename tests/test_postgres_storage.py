@@ -12,6 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from html import unescape
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
@@ -160,6 +161,226 @@ def _hosted_login(app, names):
 
 def _post(client, path, **kwargs):
     return client.post(path, base_url=ORIGIN, headers={"Origin": ORIGIN}, **kwargs)
+
+
+@pytest.fixture
+def app_monitoring(hosted_postgres, monkeypatch, tmp_path, request):
+    from app.integrations.github_app import AppRepository, GitHubApp, Installation
+    from app.monitoring import run_due_monitors
+
+    _, config, names = hosted_postgres
+    hook = "controlled monitoring fixture only 123456"
+    monkeypatch.setenv("ZEROVANT_GITHUB_APP_WEBHOOK_SECRET", hook)
+    github = GitHubApp(93, "controlled-app", "test-client", "", tmp_path / "unused")
+    monkeypatch.setattr(GitHubApp, "from_environment", lambda: github)
+    app = create_app("testing", config)
+    owner, principal = _hosted_login(app, names)
+    other, stranger = _hosted_login(app, names)
+    installation = Installation(842, 421, "controlled", "User")
+    repository = AppRepository(843, "controlled/workflows", getattr(request, "param", True))
+    grants = app.extensions["github_app_store"]
+    assert grants.attach(principal, installation)
+    assert grants.select_repo(principal, installation, repository)
+    monkeypatch.setattr(github, "installation", lambda installation_id: installation)
+    monkeypatch.setattr(github, "scoped_repository", lambda *_: (repository, "controlled-test-token"))
+    now = SimpleNamespace(value=int(time.time()))
+    clock = SimpleNamespace(time=lambda: now.value)
+    for module in ("app.monitoring.time", "app.storage.postgres_monitors.time", "app.web.github_app.time"):
+        monkeypatch.setattr(module, clock)
+    monitors = app.extensions["hosted_monitors"]
+    accounts = app.extensions["hosted_accounts"]
+    sender_id = int(uuid4().hex[:12], 16)
+
+    def push(commit="b" * 40, *, event="push", iid=842, rid=843, valid=True, branch="main",
+             delivery=None, extra=None):
+        body = {"installation": {"id": iid}, "repository": {"id": rid, "default_branch": "main"},
+                "sender": {"id": sender_id, "login": "controlled"},
+                "ref": f"refs/heads/{branch}", "after": commit, **(extra or {})}
+        raw = json.dumps(body).encode()
+        signature = hmac.new(hook.encode(), raw, hashlib.sha256).hexdigest() if valid else "0" * 64
+        return app.test_client().post("/github-app/webhook", base_url=ORIGIN, data=raw,
+                                      content_type="application/json", headers={
+                                          "X-Hub-Signature-256": "sha256=" + signature, "X-GitHub-Event": event,
+                                          "X-GitHub-Delivery": str(delivery or uuid4()),
+                                      })
+
+    def run():
+        return run_due_monitors(accounts, monitors, limit=1, app_access=(github, grants))
+
+    try:
+        yield SimpleNamespace(
+            app=app, github=github, owner=owner, other=other, principal=principal, stranger=stranger,
+            installation=installation, repository=repository, grants=grants, accounts=accounts,
+            monitors=monitors, now=now, push=push, run=run,
+        )
+    finally:
+        accounts.engine.dispose()
+
+
+@pytest.mark.parametrize("app_monitoring", [True, False], indirect=True)
+def test_app_monitor_push_poll_and_finding_lifecycle(app_monitoring, monkeypatch, databases):
+    from app.ingest.github_client import GitHubInstallationClient
+
+    item = app_monitoring
+    head = SimpleNamespace(sha="a" * 40)
+    snapshots = {head.sha: [(".github/workflows/check.yml", WORKFLOW)], "b" * 40: [],
+                 "c" * 40: [], "d" * 40: [(".github/workflows/check.yml", WORKFLOW)],
+                 "e" * 40: [(".github/workflows/renamed.yml", WORKFLOW)],
+                 "f" * 40: [(".github/workflows/renamed.yml", WORKFLOW.replace("echo test", "echo verified"))]}
+    fetched = []
+
+    def snapshot(client, name, target):
+        assert name == item.repository.name and client.session.headers["Authorization"] == "Bearer controlled-test-token"
+        fetched.append(target)
+        return snapshots[target]
+
+    monkeypatch.setattr(GitHubInstallationClient, "fetch_default_branch_commit", lambda *_: head.sha)
+    monkeypatch.setattr(GitHubInstallationClient, "fetch_monitor_snapshot", snapshot)
+    path = "/api/monitors"
+    assert item.push().json == {"status": "ignored"}
+    assert _post(item.other, path, json={"github_repo_id": "843"}).status_code == 404
+    assert _post(item.app.test_client(), path, json={"github_repo_id": "843"}).status_code == 401
+    assert _post(item.owner, path, json={"github_repo_id": "843", "workspace_id": "forged"}).status_code == 400
+    monitor = _post(item.owner, path, json={"github_repo_id": "843", "interval_hours": 1})
+    assert monitor.status_code == 201
+    assert b"Monitor connected repository" in item.owner.get("/", base_url=ORIGIN).data
+    monitor_id = monitor.json["id"]
+    assert _post(item.other, f"{path}/{monitor_id}/check").status_code == 404
+    assert item.run() == {"scanned": 1}
+    assert fetched == ["a" * 40]
+    first = item.monitors.list(item.principal)[0]
+    assert first["commit_sha"] == "a" * 40 and first["risk_score"] > 0 and first["last_success"] == item.now.value
+
+    assert item.push(valid=False).status_code == 401
+    assert item.push("wrong").status_code == 400
+    assert item.push(rid=999).json == item.push(iid=999).json == {"status": "ignored"}
+    assert item.push(event="pull_request", extra={"action": "synchronize"}).json == {"status": "ignored"}
+    assert item.push(branch="feature").json == {"status": "ignored"}
+    assert item.push("0" * 40).json == {"status": "ignored"}
+    delivery = uuid4()
+    with ThreadPoolExecutor(4) as workers:
+        received = list(workers.map(lambda _: item.push(delivery=delivery).json["status"], range(4)))
+    assert sorted(received) == ["accepted", "duplicate", "duplicate", "duplicate"]
+    assert item.push(delivery=delivery, commit="e" * 40).json == {"status": "duplicate"}
+    assert item.push(extra={"forced": True}).json == {"status": "duplicate"}
+    assert fetched == ["a" * 40]  # The signed request performed no upstream work.
+    with workspace_transaction(databases[1], item.stranger) as conn:
+        assert conn.execute(text("SELECT count(*) FROM zerovant.monitor_jobs")).scalar_one() == 0
+    assert item.other.get(path, base_url=ORIGIN).json == {"monitors": []}
+
+    head.sha = "b" * 40
+    assert item.run() == {"scanned": 1}
+    second = item.monitors.list(item.principal)[0]
+    assert second["commit_sha"] == head.sha and second["risk_score"] == 0
+    assert second["changes"] == {"introduced": 0, "resolved": 1, "persistent": 0, "recurring": 0}
+    assert second["activity"][0]["status"] == "scanned"
+    assert second["activity"][0]["attempts"] == 1
+    comparison = f"/api/repos/{second['repo_id']}/compare?a={first['scan_id']}&b={second['scan_id']}"
+    assert item.owner.get(comparison, base_url=ORIGIN).status_code == 200
+    assert item.other.get(comparison, base_url=ORIGIN).status_code == 404
+
+    head.sha = "c" * 40
+    assert _post(item.owner, f"{path}/{monitor_id}/check").status_code == 202
+    assert item.run() == {"unchanged": 1}
+    assert item.monitors.list(item.principal)[0]["scan_id"] == second["scan_id"]
+    head.sha = "d" * 40
+    item.now.value += 3601  # Recover a missed push with a scheduled poll.
+    assert item.run() == {"scanned": 1}
+    third = item.monitors.list(item.principal)[0]
+    assert third["changes"] == {"introduced": 1, "resolved": 0, "persistent": 0, "recurring": 1}
+    assert third["prior_risk_score"] == 0 and third["risk_score"] > 0
+
+    assert item.push("e" * 40).json == {"status": "accepted"}
+    assert item.run() == {"scanned": 1}
+    assert fetched[-1] == "e" * 40  # Older delivery retains the event's exact commit.
+    assert item.monitors.list(item.principal)[0]["scan_id"] == third["scan_id"]
+    head.sha = "f" * 40
+    assert _post(item.owner, f"{path}/{monitor_id}/check").status_code == 202
+    assert item.run() == {"scanned": 1}
+    session = item.owner.get(path, base_url=ORIGIN)
+    assert session.headers["Cache-Control"] == "no-store"
+    assert b"controlled-test-token" not in session.data
+    assert session.json["monitors"][0]["commit_sha"] == "f" * 40
+
+
+def test_app_monitor_retry_leases_rate_limit_and_revocation(app_monitoring, monkeypatch):
+    from app.ingest.github_client import GitHubInstallationClient, GitHubNetworkError
+    from app.integrations.github_app import AppDenied, AppThrottled
+
+    item = app_monitoring
+    path = "/api/monitors"
+    monitor = _post(item.owner, path, json={"github_repo_id": "843"}).json
+    assert _post(item.owner, path, json={"repo_url": "https://github.com/controlled/other"}).status_code == 201
+    clock = item.now
+    with ThreadPoolExecutor(2) as workers:
+        claims = list(workers.map(lambda _: item.monitors.claim(clock.value), range(2)))
+    claims = [claim for claim in claims if claim]
+    assert len(claims) == 1
+    stale = claims[0]
+    clock.value += 301
+    recovered = item.monitors.claim(clock.value)
+    assert recovered and recovered.id == stale.id and recovered.lease_id != stale.lease_id
+    assert not item.monitors.finish(stale, MonitorResult("unchanged"), clock.value)
+    assert item.monitors.finish(recovered, MonitorResult("unchanged"), clock.value)
+    claim = item.monitors.claim(clock.value)
+    assert claim and item.monitors.finish(claim, MonitorResult("unchanged"), clock.value)
+
+    assert item.push("a" * 40).json == {"status": "accepted"}
+    for attempt in range(1, 5):
+        claim = item.monitors.claim(clock.value)
+        assert claim.target_sha == "a" * 40 and claim.attempts == attempt
+        clock.value += 301
+    assert item.run() == {"retry_exhausted": 1}
+    failed = next(row for row in item.monitors.list(item.principal) if row["id"] == monitor["id"])
+    assert failed["activity"][0]["reason"] == "retry_exhausted"
+
+    assert item.push().json == {"status": "accepted"}
+    monkeypatch.setattr(GitHubInstallationClient, "fetch_default_branch_commit", lambda *_: "b" * 40)
+
+    def offline(*_):
+        raise GitHubNetworkError("controlled upstream failure")
+
+    monkeypatch.setattr(GitHubInstallationClient, "fetch_monitor_snapshot", offline)
+    monkeypatch.setattr("app.monitoring.secrets.randbelow", lambda _: 0)
+    for attempt in range(1, 5):
+        assert item.run() == {"unavailable": 1}
+        data = next(row for row in item.monitors.list(item.principal) if row["id"] == monitor["id"])
+        event = data["activity"][0]
+        assert event["attempts"] == attempt
+        if attempt < 4:
+            assert event["status"] == "queued" and event["next_attempt"] - clock.value == 60 * 2**(attempt - 1)
+            assert not item.run()
+            clock.value = event["next_attempt"]
+        else:
+            assert event["status"] == "failed" and event["finished_at"] == clock.value
+    assert not item.run()
+
+    assert item.push("c" * 40).json == {"status": "accepted"}
+    original = item.github.installation
+
+    def throttled(*_):
+        raise AppThrottled(360)
+
+    monkeypatch.setattr(item.github, "installation", throttled)
+    assert item.run() == {"rate_limited": 1}
+    assert item.monitors.claim(clock.value + 100) is None
+    monkeypatch.setattr(item.github, "installation", original)
+    clock.value += 600
+    monkeypatch.setattr(item.accounts, "admit_scan", lambda *_a, **_kw: (False, 900))
+    assert item.run() == {"quota_exhausted": 1}
+    assert not item.run()
+    monkeypatch.setattr(item.accounts, "admit_scan", lambda *_a, **_kw: (True, 0))
+    clock.value += 901
+
+    def denied(*_):
+        raise AppDenied()
+
+    monkeypatch.setattr(item.github, "installation", denied)
+    assert item.run() == {"revoked": 1}
+    state = next(row for row in item.monitors.list(item.principal) if row["id"] == monitor["id"])
+    assert state["repository"] == "Disconnected GitHub repository"
+    assert state["last_status"] == "revoked" and not state["enabled"] and not state["scan_id"]
+    assert item.push("d" * 40).json == {"status": "ignored"}
 
 
 def test_migration_round_trip_keeps_existing_scan_records(databases, actors):

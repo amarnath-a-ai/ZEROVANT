@@ -128,7 +128,7 @@
       <main class="app-content">
         {% if hosted_mode %}
         <section id="screen-monitoring" class="app-screen hidden">
-          <div class="page-header"><div><h2 class="page-title">Monitoring</h2><p class="page-desc">Track the default branch of public GitHub repositories.</p></div></div>
+          <div class="page-header"><div><h2 class="page-title">Monitoring</h2><p class="page-desc">Track default-branch workflow security. Automatic checks require a running scheduler.</p></div></div>
           <div class="solid scan-panel">
             <form id="monitor-form" method="post">
               <div class="scan-source">
@@ -142,10 +142,27 @@
               <button class="btn btn-primary scan-submit" type="submit">Add monitor</button>
               <p class="page-status" id="monitor-status" role="status"></p>
             </form>
+            {% if monitor_repositories %}
+            <form id="app-monitor-form" method="post">
+              <div class="scan-source">
+                <label class="input-label" for="monitor-connected-repo">Connected repository</label>
+                <select class="input-field" id="monitor-connected-repo" name="github_repo_id" required>
+                  {% for repo in monitor_repositories %}
+                  <option value="{{ repo.id }}">{{ repo.url }} · {{ 'Private' if repo.private else 'Public' }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="scan-source">
+                <label class="input-label" for="monitor-connected-interval">Check every (hours)</label>
+                <input class="input-field" id="monitor-connected-interval" name="interval_hours" type="number" min="1" max="168" value="6" required>
+              </div>
+              <button class="btn btn-primary scan-submit" type="submit">Monitor connected repository</button>
+            </form>
+            {% endif %}
           </div>
           <div class="solid scan-panel">
             <div class="panel-heading"><h3>Tracked repositories</h3><button class="btn btn-outline btn-sm" id="monitor-refresh" type="button">Refresh list</button></div>
-            <ul class="monitor-list" id="monitor-list"></ul>
+            <ul class="monitor-list" id="monitor-list" data-check-now="{{ 'yes' if postgres_monitors else 'no' }}"></ul>
           </div>
         </section>
         {% endif %}

@@ -1,5 +1,7 @@
 # Hosted repository monitoring
 
+For PostgreSQL monitoring, including connected public and private GitHub App repositories, see [continuous monitoring](CONTINUOUS_MONITORING.md). This guide describes the original public monitoring path preserved in hosted SQLite.
+
 The hosted dashboard can follow the default branch of a public GitHub repository. Add its URL on **Monitoring** and choose an interval from one hour to one week. A monitor becomes eligible for its first check immediately. Each workspace can track up to five repositories. Use **Pause**, **Resume** or **Remove monitor** to manage checks. Removing a monitor keeps its saved scans.
 
 ## Run the worker

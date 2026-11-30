@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Continuous workflow monitoring
+
+- Added PostgreSQL monitoring for connected GitHub App repositories, exact-commit push jobs, scheduled default-branch reconciliation and changed-workflow detection.
+- Added leased retries, quota deferral, commit-scoped storage and tenant-isolated monitoring history, with dashboard controls and posture summaries.
+- Verified the implementation locally. The App remains private and read-only with live webhook delivery disabled. Signing-key retrieval still blocks live repository and token checks.
+
 ### GitHub App repository access
 
 - Added separate GitHub App authorization, selected repository grants, read-only manual scans at a full commit SHA, and signed removal handling backed by PostgreSQL tenant policies.

@@ -158,3 +158,36 @@ def test_installation_workflows_use_only_pinned_contents_api(monkeypatch):
         ]
     finally:
         client.session.close()
+
+
+@pytest.mark.parametrize(("commit_status", "response_sha", "empty"), [
+    (200, "a" * 40, True), (200, "b" * 40, False), (404, "a" * 40, False),
+])
+def test_monitor_only_accepts_absent_workflow_tree_at_verified_commit(
+    monkeypatch, commit_status, response_sha, empty,
+):
+    from app.ingest.github_client import GitHubClientError, GitHubInstallationClient
+
+    repo, ref = "example/private", "a" * 40
+    calls = []
+
+    def request(_client, url, params, deadline):
+        calls.append((url, params))
+        if url.endswith("/contents/.github/workflows"):
+            return SimpleNamespace(status_code=404)
+        return SimpleNamespace(status_code=commit_status, json=lambda: {"sha": response_sha})
+
+    monkeypatch.setattr(GitHubInstallationClient, "_make_request", request)
+    client = GitHubInstallationClient(token="controlled-test-value")
+    try:
+        if empty:
+            assert client.fetch_monitor_snapshot(repo, ref) == []
+        else:
+            with pytest.raises(GitHubClientError):
+                client.fetch_monitor_snapshot(repo, ref)
+    finally:
+        client.session.close()
+    assert calls == [
+        (f"https://api.github.com/repos/{repo}/contents/.github/workflows", {"ref": ref}),
+        (f"https://api.github.com/repos/{repo}/commits/{ref}", {}),
+    ]

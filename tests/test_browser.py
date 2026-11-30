@@ -140,6 +140,38 @@ def test_github_connections_is_visible_only_when_configured(chromium, hosted_tls
         expect(page.get_by_role("heading", name="GitHub connections")).to_be_visible()
         expect(page.get_by_text("Private · Connected", exact=False)).to_be_visible()
         expect(page.get_by_role("button", name="Revoke workspace access")).to_be_visible()
+
+        state = {
+            "id": "a" * 32, "repository": "example/private", "enabled": True, "interval_hours": 6,
+            "last_status": "quota_exhausted", "next_check": 1796000000, "last_success": 1795913600,
+            "commit_sha": "b" * 40, "risk_score": 20, "prior_risk_score": 18,
+            "changes": {"introduced": 2, "resolved": 1, "persistent": 1, "recurring": 1},
+            "activity": [{"commit_sha": "b" * 40, "status": "queued", "reason": "rate_limited",
+                          "received_at": 1795900000, "next_attempt": 1796000000, "attempts": 1}],
+        }
+        submissions = []
+
+        def monitor_requests(route):
+            if route.request.method == "POST":
+                submissions.append(route.request.post_data_json)
+                return route.fulfill(status=201, json={"id": state["id"]})
+            return route.fulfill(json={"monitors": [state]})
+
+        page.route(origin + "/api/monitors", monitor_requests)
+        page.goto(origin + "/#monitoring")
+        expect(page.get_by_text("Automatic checks require a running scheduler.", exact=False)).to_be_visible()
+        page.get_by_label("Connected repository").select_option("77")
+        page.get_by_role("button", name="Monitor connected repository").click()
+        expect(page.get_by_text("Monitor added.")).to_be_visible()
+        assert submissions == [{"github_repo_id": "77", "interval_hours": 6}]
+        expect(page.get_by_text("Workspace scan quota reached", exact=False)).to_be_visible()
+        expect(page.get_by_text("2 introduced · 1 resolved · 1 persistent · 1 recurring")).to_be_visible()
+        page.get_by_text("Recent push activity").click()
+        expect(page.get_by_text("GitHub rate limit reached", exact=False)).to_be_visible()
+        state.update(last_status="revoked", enabled=False, activity=[], changes=None, risk_score=None)
+        page.get_by_role("button", name="Refresh list").click()
+        expect(page.get_by_text("Repository access revoked", exact=False)).to_be_visible()
+        expect(page.get_by_role("button", name="Remove monitor")).to_be_visible()
     finally:
         context.close()
 

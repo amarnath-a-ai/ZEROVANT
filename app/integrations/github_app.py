@@ -263,6 +263,34 @@ class GitHubApp:
         return repository, token
 
 
+def verified_installation(app, store, principal, installation_id):
+    """Resolve a stored installation and quarantine detected changes in its authority."""
+    stored = store.installation(principal, installation_id)
+    if not isinstance(stored, Installation):
+        raise AppDenied()
+    try:
+        verified = app.installation(stored.id)
+        if verified.owner_id != stored.owner_id or verified.kind != stored.kind:
+            raise AppDenied()
+    except AppDenied:
+        app.forget(stored.id)
+        store.flag(principal, stored.id)
+        raise
+    return verified
+
+
+def authorize_repository(app, store, principal, repository_id):
+    installation_id = store.grant(principal, repository_id)
+    if installation_id is None:
+        raise AppDenied()
+    installation = verified_installation(app, store, principal, installation_id)
+    try:
+        return app.scoped_repository(installation, repository_id)
+    except AppDenied:
+        store.flag(principal, installation.id, [repository_id])
+        raise
+
+
 def _token(data):
     value = data.get("access_token") or data.get("token") if isinstance(data, dict) else None
     if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.=-]{12,4096}", value):

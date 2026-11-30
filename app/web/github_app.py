@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import re
 import secrets
 import time
 from contextlib import closing
@@ -33,8 +34,9 @@ from app.integrations.github_app import (
     AppThrottled,
     AppUnavailable,
     GitHubApp,
-    Installation,
+    authorize_repository,
     github_id,
+    verified_installation,
 )
 from app.pipeline import IncompleteWorkflowScan, run_scan
 from app.storage.accounts import SESSION_ID
@@ -169,18 +171,7 @@ def attach():
 def _active_installation(installation_id):
     if not github_id(installation_id):
         raise AppDenied()
-    stored = _store().installation(g.account_id, installation_id)
-    if not isinstance(stored, Installation):
-        raise AppDenied()
-    try:
-        verified = _settings().installation(stored.id)
-        if verified.owner_id != stored.owner_id or verified.kind != stored.kind:
-            raise AppDenied()
-    except AppDenied:
-        _settings().forget(stored.id)
-        _store().flag(g.account_id, stored.id)
-        raise
-    return verified
+    return verified_installation(_settings(), _store(), g.account_id, installation_id)
 
 
 @github_app.get("/installations/<int:installation_id>/repositories")
@@ -235,15 +226,9 @@ def revoke(repository_id):
 
 @github_app.post("/repositories/<int:repository_id>/scan")
 def scan(repository_id):
-    iid = _store().grant(g.account_id, repository_id) if github_id(repository_id) else None
-    if iid is None:
+    if not github_id(repository_id):
         raise AppDenied()
-    installation = _active_installation(iid)
-    try:
-        repository, token = _settings().scoped_repository(installation, repository_id)
-    except AppDenied:
-        _store().flag(g.account_id, iid, [repository_id])
-        raise
+    repository, token = authorize_repository(_settings(), _store(), g.account_id, repository_id)
     try:
         client = GitHubInstallationClient(token=token)
         with closing(client.session):
@@ -296,14 +281,19 @@ def webhook():
     event, action = request.headers.get("X-GitHub-Event"), payload.get("action")
     if event == "ping":
         return jsonify({"status": "pong"})
-    if not ((event == "installation" and action in ("deleted", "suspend", "new_permissions_accepted"))
+    if not (event == "push" or (event == "installation" and action in ("deleted", "suspend", "new_permissions_accepted"))
             or (event == "installation_repositories" and action == "removed")
             or (event == "repository" and action in ("transferred", "deleted", "privatized", "publicized"))):
         return jsonify({"status": "ignored"}), 202
     try:
-        UUID(request.headers.get("X-GitHub-Delivery", ""))
+        delivery = UUID(request.headers.get("X-GitHub-Delivery", ""))
     except ValueError:
         raise InvalidDelivery(400, "BAD_REQUEST", "Invalid GitHub delivery identifier.") from None
+    if event == "push":
+        outcome = _push(payload, raw, delivery)
+        if outcome == "full":
+            raise InvalidDelivery(503, "WEBHOOK_CAPACITY", "Monitoring queue capacity reached.")
+        return jsonify({"status": outcome}), 202
     iid, owner, ids = _event_targets(payload, event, _settings().app_id)
     if ids == []:
         # Treat new permissions as a re-verification requirement, never as a grant.
@@ -314,6 +304,29 @@ def webhook():
     if status == "full":
         raise InvalidDelivery(503, "WEBHOOK_CAPACITY", "Webhook receipt capacity reached.")
     return jsonify({"status": status}), 202
+
+
+def _push(payload, raw, delivery):
+    metadata, install = payload.get("repository"), payload.get("installation")
+    repository = github_id(metadata.get("id")) if isinstance(metadata, dict) else None
+    installation = github_id(install.get("id")) if isinstance(install, dict) else None
+    if not repository or not installation:
+        raise InvalidDelivery(400, "BAD_REQUEST", "Invalid GitHub App push target.")
+    branch = metadata.get("default_branch")
+    if not isinstance(branch, str) or not 1 <= len(branch) <= 255 or not branch.isprintable():
+        raise InvalidDelivery(400, "BAD_REQUEST", "Invalid default branch.")
+    if payload.get("deleted") is True or payload.get("ref") != f"refs/heads/{branch}":
+        return "ignored"
+    commit = payload.get("after")
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise InvalidDelivery(400, "BAD_REQUEST", "Missing or invalid webhook commit SHA.")
+    if commit == "0" * 40:
+        return "ignored"
+    body_key = hashlib.sha256(b"github-app-push-body\x00" + raw).hexdigest()
+    delivery_key = hashlib.sha256(b"github-app-push-id\x00" + delivery.bytes).hexdigest()
+    return current_app.extensions["hosted_monitors"].accept_app_push(
+        body_key, delivery_key, installation, repository, commit, int(time.time()),
+    )
 
 
 def register_github_app(app):

@@ -62,6 +62,12 @@ class MonitorClaim:
     interval_hours: int
     commit_sha: str | None
     lease_id: str
+    github_repo_id: int | None = None
+    workflow_digest: str | None = None
+    failures: int = 0
+    target_sha: str | None = None
+    attempts: int = 0
+    track_workflows: bool = False
 
 
 @dataclass(frozen=True)
@@ -70,6 +76,8 @@ class MonitorResult:
     commit_sha: str | None = None
     repo_id: str | None = None
     scan_id: str | None = None
+    workflow_digest: str | None = None
+    historical: bool = False
 
 
 def _public_record(row):
