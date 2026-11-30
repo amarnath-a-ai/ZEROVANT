@@ -2,7 +2,7 @@
 
 ## Technical Development Report
 
-**Version 1.2 · 30 November 2026**
+**Version 1.3 · 30 November 2026**
 
 **Engineering baseline:** `codex/zerovant-platform` · `fb6b41c412bc127b5e0a26ba627676807179d907`
 
@@ -301,6 +301,20 @@ Verification in disposable environments demonstrates the exercised boundaries. L
 Exact initial local URLs are `https://localhost:5086/github-app/callback` and `https://localhost:5086/github-app/setup`. The dormant webhook route is `/github-app/webhook`. These paths are taken from the implementation and setup guide. The local callback requires trusted local HTTPS. GitHub-side App settings have user-token expiry enabled and automatic authorization during installation disabled. A workspace owner must explicitly verify installations after sign-in. GitHub's installation-token documentation specifies a one-hour token lifetime. The app uses bounded discovery caches and passes repository scope explicitly for scan access.
 
 The replacement PEM passed a local ACL check, and its public fingerprint matched the newer key in GitHub. The earlier unused key awaits action-time deletion approval. Live App authentication verified the personal owner and sole selected repository. The token had 3,598 seconds remaining when checked. At `45bdabb0e748c784898fbeb50b0c4f2a0d6aae90`, GitHub returned one workflow and the scan reported zero findings, zero chains and 0.00 risk. GitHub refused token minting for an unselected repository and returned HTTP 404 for an excluded private repository's metadata. Its workflow contents were left untouched. Controlled expired-token tests cover rejection after expiry. No account, permission, scheduler or paid service was added. [App setup](../GITHUB_APP_SETUP.md)
+
+### 7.1 Development access and activity review
+
+The owner limited full host access to authorized ZEROVANT work. `AGENTS.md` records the filesystem limits, dependency-source checks and approval gates for credential lifecycle changes, external account security, App permission changes, installations, remote Git operations, publication and deployment. Spending remains limited to ₹0.
+
+| Area reviewed | Evidence and finding |
+| --- | --- |
+| Git changes and remote refs | The starting worktree was clean at `069c6ab`. The worktree reflog and Phase 7 diff matched the recorded development work. GitHub `main` still pointed to the recorded pre-upgrade revision. The queried development ref was absent remotely. |
+| Git credential patterns | No tracked key, database or exact `.env` path was found in the reachable history checked. The added-text scan found four token-shaped matches in two redaction tests. Those were fixture values. The scan covers the specified patterns and reachable tracked material. |
+| Active credential storage | The protected directory, active signing file and runtime configuration each had a single access rule that allowed the current Windows user. The original download was byte-for-byte identical to the active key and had additional allow entries. This is a local handling concern. The review found no evidence that another person read it. |
+| Local setup activity | Two setup helper processes were still listening on loopback. The earlier private-repository denial check surfaced the excluded repository label in the browser tool trace. The verification made a metadata request only. The label is omitted from the reports. |
+| External actions | Available records show the authorized private App registration, one-repository installation and scoped verification. The old unused key still awaits specific deletion approval. No account, permission, key or webhook change occurred during the review. |
+
+The review covered available project activity records, scoped Git material, and metadata for the authorized credential files and setup helpers. It left both key files, the helpers and GitHub settings unchanged. These results describe the inspected evidence and establish no security assurance for the rest of the computer.
 
 ## 8. Source code walkthrough
 
