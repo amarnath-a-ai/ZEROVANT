@@ -8,7 +8,7 @@ The local drill used two disposable PostgreSQL 17 databases. A compressed `pg_du
 
 The managed isolation drill passed. It connected as the restricted runtime over verified TLS, exercised two synthetic workspaces and verified that the sessions disappeared after rollback.
 
-The managed recovery trial uses `deploy/verify_managed_restore.sh` inside a disposable non-root PostgreSQL 17 container. It reads just the two ZEROVANT schemas over a hostname-verified Supabase connection, prompts privately for the existing database administrator password, and keeps the archive and restore destination in memory-backed temporary storage. The destination exposes a private Unix socket and no TCP listener. It restores as the migration role and checks forced row security and runtime grants with a separate runtime login. The container and its archive are discarded after the test. A lasting operational backup would require separate encrypted storage and retention controls. Provider Auth state is outside this trial's scope.
+The managed recovery trial ran `deploy/verify_managed_restore.sh` in a disposable PostgreSQL 17 container. It read the two application schemas over hostname-verified TLS and restored them through the migration role. The restricted runtime and forced RLS checks passed with exit status 0. The administrator used the existing password. No reset was required. The archive and destination lived in private memory-backed temporary storage, with no TCP listener on the restore target. The container and its archive were discarded after the test. A lasting operational backup still requires separate encrypted storage and retention controls. Provider Auth state is outside this trial's scope.
 
 ## Stop and recover
 

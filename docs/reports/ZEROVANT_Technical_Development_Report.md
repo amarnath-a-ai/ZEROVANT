@@ -2,7 +2,7 @@
 
 ## Technical Development Report
 
-**Version 1.7 · 1 December 2026**
+**Version 1.8 · 1 December 2026**
 
 **Engineering baseline:** `codex/zerovant-platform` · `e1d403e` plus the Phase 11 resource and recovery checkpoint
 
@@ -397,7 +397,7 @@ The Render pilot uses a shared limiter of 60 matched HTTPS requests per minute a
 
 With 0.1 CPU and 512 MB configured, eight local synthetic 120-job guest scans had a median latency of 0.593 s and a maximum of 0.695 s. Peak process RSS was 76.68 MiB. The largest response was 304,980 bytes. At the test response size, 96 responses a day for 30 days would use about 0.88 GB. This estimate covers scan responses only. Render edge traffic and cold starts remain unmeasured.
 
-Windows pytest reported 482 passed and one skip, including Chromium. The PostgreSQL module passed separately with 25 tests. A disposable PostgreSQL restore passed restricted runtime readiness and the rollback tenant drill. The managed isolation drill and managed restore have distinct release gates. [Operations and recovery](../OPERATIONS_AND_RECOVERY.md) · [Pilot configuration](../PRODUCTION_CONFIGURATION.md)
+Windows pytest reported 482 passed and one skip, including Chromium. The PostgreSQL module passed separately with 25 tests. Managed isolation and rollback passed over Supabase TLS. An application dump from Supabase restored locally, and the restored runtime and forced RLS checks passed. The existing administrator password worked and no reset occurred. Operational backup retention and provider Auth recovery remain separate. [Operations and recovery](../OPERATIONS_AND_RECOVERY.md) · [Pilot configuration](../PRODUCTION_CONFIGURATION.md)
 
 | Area | Evidence and limits |
 | --- | --- |
