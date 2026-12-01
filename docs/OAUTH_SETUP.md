@@ -13,6 +13,16 @@ Use two separate Supabase Auth projects when offering both buttons. Configure ex
 
 ## Application settings
 
+### Phase 11 GitHub registration
+
+GitHub confirmed creation of the separate **ZEROVANT** OAuth App for sign-in. The repository is its homepage. The only registered callback matches the GitHub project's Supabase Auth callback. Device flow and wildcard matching are off. The existing ZEROVANT Security GitHub App remains the independent repository authorization mechanism.
+
+The owner generates the OAuth client secret directly in GitHub and keeps it in a password manager or saves it directly in Supabase's masked client secret field. Keep Supabase's GitHub provider disabled until the exact approved site URL and callback are in place and the other sign-in methods are disabled in the project. Verify the consent screen requests only read-only email access before authorizing a live sign-in. The application receives the Supabase identity rather than a repository authorization grant.
+
+To manage the registration, use GitHub **Settings → Developer settings → OAuth Apps → ZEROVANT**. The owner can disable the provider in the dedicated Supabase project and revoke the OAuth app's authorization in GitHub. [GitHub OAuth app settings](https://github.com/settings/developers) · [Supabase GitHub sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-github)
+
+### Runtime settings
+
 Install `.[postgres]` and use the separate database operator to run `python -m alembic upgrade head`. Follow the [database setup](DATABASE_MIGRATION.md) for roles, TLS, and migrations. Configure the following in the process environment or local secret manager.
 
 | Setting | Expected value |
