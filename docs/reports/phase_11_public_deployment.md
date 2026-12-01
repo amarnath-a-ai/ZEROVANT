@@ -8,6 +8,7 @@
 - The Windows connection check verified the Supabase server hostname and CA. The authenticated query confirmed an empty application database before initialization.
 - The operator bootstrap applied Alembic migrations through the dedicated migration login. The restricted runtime login passed the application's PostgreSQL readiness check through the free session pooler with hostname and CA verification. The bootstrap exit code was 0. A managed tenant isolation drill and backup restoration are tracked separately.
 - GitHub confirmed registration of the separate ZEROVANT OAuth App. The single callback matches the GitHub Supabase project, with wildcard matching and device flow disabled. The owner confirmed saving the client credentials directly in Supabase and the dashboard showed the provider still disabled. Both Supabase projects published one compatible ES256 signing key each. This was a public-key check. Activation and sign-in verification remain pending. [GitHub OAuth handoff](../OAUTH_SETUP.md#phase-11-github-registration)
+- The dedicated Google Cloud project was created after owner approval. The branding form was prepared for the owner's support and developer email selections. The OAuth client and test audience remain pending. No paid or trial setup was used.
 
 ## Production candidate
 
