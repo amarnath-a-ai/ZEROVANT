@@ -3,8 +3,7 @@
 !app/**
 !deploy/
 !deploy/gunicorn.conf.py
-!deploy/requirements-wsgi.txt
-!deploy/requirements-bootstrap.txt
+!deploy/requirements-container.lock
 !deploy/wsgi.py
 !pyproject.toml
 !README.md
