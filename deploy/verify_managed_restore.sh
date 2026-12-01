@@ -15,10 +15,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
-printf '%s\n' 'Enter the existing zerovant-github database administrator password at the hidden prompt.'
+IFS= read -r -s -p 'Database administrator password for zerovant-github: ' password
+printf '\n'
+if [[ -z "$password" ]]; then
+    printf '%s\n' 'No password entered.' >&2
+    exit 2
+fi
 source="host=aws-0-eu-central-1.pooler.supabase.com port=5432 dbname=postgres user=postgres.$project_ref sslmode=verify-full sslrootcert=/run/supabase-ca.crt gssencmode=disable connect_timeout=8"
-timeout 90s pg_dump -W --dbname="$source" --format=custom --lock-wait-timeout=5s \
+PGPASSWORD="$password" timeout 90s pg_dump --no-password --dbname="$source" --format=custom --lock-wait-timeout=5s \
     --schema=zerovant --schema=zerovant_migrations --file="$work/app.dump"
+unset password
 
 # No TCP listener. The socket and dump exist only under the private tmpfs directory.
 initdb -D "$work/pg" --auth-local=trust --auth-host=reject >/dev/null
