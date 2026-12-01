@@ -49,6 +49,7 @@ from app.storage.postgres_import import import_scan_database, main
 from app.storage.postgres_repository import PostgresScanRepository
 from app.web.hosted import COOKIE
 from app.web.identity import FLOW_COOKIE
+from deploy.bootstrap_managed_postgres import verify_tenant_isolation
 
 WORKFLOW = """name: Import fixture
 on: push
@@ -61,6 +62,12 @@ jobs:
 """
 ORIGIN = "https://phase-three.test"
 PASSWORD = "local test passphrase only"
+
+
+def test_managed_rollback_drill_against_real_postgres(databases):
+    _operator, runtime = databases
+    with runtime.connect() as connection:
+        verify_tenant_isolation(connection.connection.driver_connection)
 
 
 @pytest.fixture(scope="module")

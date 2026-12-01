@@ -2,13 +2,13 @@
 
 ## Technical Development Report
 
-**Version 1.6 · 1 December 2026**
+**Version 1.7 · 1 December 2026**
 
-**Engineering baseline:** `codex/zerovant-platform` · `3c03ab416e042861574cb53e84d4236c8f7dd36a`
+**Engineering baseline:** `codex/zerovant-platform` · `e1d403e` plus the Phase 11 resource and recovery checkpoint
 
 **Audience:** project owner, computer science students, examiners and maintainers
 
-**Scope:** original auditor, roadmap Phases 0–10, and live verification of the authorized GitHub App
+**Scope:** original auditor, roadmap Phases 0–10, and the Phase 11 gated pilot checkpoint
 
 <!-- report-cover-end -->
 
@@ -23,6 +23,8 @@ Phase 8 adds validated edits for missing job timeouts and checkout credential pe
 Phase 9 unifies the existing landing page, guest scanner, sign-in and workspace under one HTTPS origin. The interface keeps the original ZEROVANT visual identity and adds authorized activity, historical comparisons and report downloads. A local launcher reuses the PostgreSQL volume and a stable project environment. No public infrastructure or external permissions changed.
 
 Phase 10 hardens parsing, hosted origin checks, secret redaction, saved scan limits and build tooling. Disposable PostgreSQL recovery and a local load assessment support a conditional pilot decision. Public TLS, managed recovery, live OAuth, ingress admission and production artifact scanning still gate deployment. Expenditure remains zero.
+
+Phase 11 provisioned two Supabase Free projects and verified live PostgreSQL migrations and restricted runtime readiness over authenticated TLS. OAuth credentials are staged in Supabase. The Render workspace has no card on file and the Free compute tier is selectable in the preview. The public service requires separate approval and completion of the remaining release gates. [Phase 11 checkpoint](phase_11_public_deployment.md)
 
 ### Table of contents
 
@@ -388,6 +390,14 @@ Provider session → Verified issuer and claims → Local opaque session → Mem
 | Dependencies and privacy | The fixed Windows Python environment reported zero known advisory matches among 32 indexed packages. One local package was skipped. Seven application and tooling findings were fixed. Earlier evidence and backups require retention decisions. |
 
 STRIDE organizes threats by spoofing, tampering, repudiation, information disclosure, denial of service and elevation of privilege. Several threats cross the browser, external provider and database boundaries. A local pass cannot establish managed service behavior or a production capacity budget. [Threat model](../THREAT_MODEL.md) · [Security assessment](../SECURITY_ASSESSMENT.md) · [Performance](../PERFORMANCE_BENCHMARKS.md) · [Accuracy and formula](../SCANNER_ACCURACY.md) · [Privacy draft](../PRIVACY_AND_DATA_RETENTION.md)
+
+### Phase 11 resource and recovery checkpoint
+
+The Render pilot uses a shared limiter of 60 matched HTTPS requests per minute and 96 web scan attempts per 24 hours. It retains per-client and per-account limits and one concurrent web scan. The added counters reset with the worker. The workspace quota and pilot operations remain the monthly cost boundary.
+
+With 0.1 CPU and 512 MB configured, eight local synthetic 120-job guest scans had a median latency of 0.593 s and a maximum of 0.695 s. Peak process RSS was 76.68 MiB. The largest response was 304,980 bytes. At the test response size, 96 responses a day for 30 days would use about 0.88 GB. This estimate covers scan responses only. Render edge traffic and cold starts remain unmeasured.
+
+Windows pytest reported 482 passed and one skip, including Chromium. The PostgreSQL module passed separately with 25 tests. A disposable PostgreSQL restore passed restricted runtime readiness and the rollback tenant drill. The managed isolation drill and managed restore have distinct release gates. [Operations and recovery](../OPERATIONS_AND_RECOVERY.md) · [Pilot configuration](../PRODUCTION_CONFIGURATION.md)
 
 | Area | Evidence and limits |
 | --- | --- |

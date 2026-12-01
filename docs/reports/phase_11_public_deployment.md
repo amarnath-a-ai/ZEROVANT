@@ -26,6 +26,14 @@
 | Workflow self-audit | `Repository Risk Score: 0.0/100  [LOW]` |
 | Docker Compose and container smoke | Configuration passed. Non-root runtime, missing build tools and both health endpoints verified. |
 
+## Render Free resource and recovery checkpoint
+
+The Hobby workspace preview offered a selectable Free instance without a payment method. The build now applies shared admission limits of 60 matched HTTPS requests per minute and 96 web scan attempts per 24 hours. Local constrained testing at 0.1 CPU and 512 MB measured a median of 0.593 s across eight synthetic guest scans and a peak process RSS of 76.68 MiB. Monthly bandwidth and live ingress behavior remain unmeasured. [Pilot safeguards and measurement](../PRODUCTION_CONFIGURATION.md#render-free-pilot-limits)
+
+The updated Windows suite passed 482 tests, including Chromium, with the PostgreSQL module skipped. The separate PostgreSQL suite passed 25 tests. A PostgreSQL dump scoped to the two application schemas restored into a disposable database, preserved runtime readiness and passed the rollback tenant drill. The managed runtime drill requires the owner's hidden password prompt. A managed backup and restore remains pending. [Operations and recovery](../OPERATIONS_AND_RECOVERY.md)
+
+The vulnerability review matched 53 High Debian advisory-package rows to 13 advisory IDs, all open in the Trixie tracker. The applicability review considered QUIC, SQLite extensions and local utilities, and the new image removes set-ID executable bits under `/usr`. Keep the live hosting launch gate pending until the release reviewer accepts or mitigates the residual risk. [Production artifact review](../PRODUCTION_CONFIGURATION.md#verified-image-artifact)
+
 ## Remaining release gates
 
 Request owner approval for each external registration and for Git publication and hosting. Configure and verify live GitHub and Google sign-in. Test the selected host's HTTPS and proxy configuration, admission and quotas. Complete managed isolation and recovery drills, the remaining artifact review, public policy review, approved monitoring and GitHub-hosted Action verification. [Phase 11 gate register](../DEPLOYMENT_READINESS.md#phase-11-checkpoint)

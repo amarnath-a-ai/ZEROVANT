@@ -46,6 +46,36 @@ def login(client):
     return post(client, "/login", data={"username": "operator-test", "password": PASSWORD})
 
 
+def test_render_pilot_limits_scan_attempts_across_clients(tmp_path):
+    app = create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": ORIGIN, "HOSTED_DATA_DIR": str(tmp_path / "pilot"),
+        "RENDER_FREE_PILOT": True,
+    })
+    client = app.test_client()
+    budget = app.extensions["pilot_scan_limiter"]
+    for _ in range(96):
+        assert budget.is_allowed("global", limit=96, window_seconds=86400)[0]
+    for remote in ("192.0.2.20", "192.0.2.21"):
+        blocked = post(client, "/api/guest/scan", json={"yaml": WORKFLOW}, environ_overrides={"REMOTE_ADDR": remote})
+        assert blocked.status_code == 429
+        assert blocked.json["error"]["code"] == "PILOT_RATE_LIMIT"
+        assert int(blocked.headers["Retry-After"]) > 0
+
+
+def test_render_pilot_request_budget_preserves_liveness(tmp_path):
+    app = create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": ORIGIN, "HOSTED_DATA_DIR": str(tmp_path / "pilot"),
+        "RENDER_FREE_PILOT": True,
+    })
+    client = app.test_client()
+    for _ in range(60):
+        assert client.get("/", base_url=ORIGIN).status_code == 200
+    response = client.get("/", base_url=ORIGIN, headers={"X-Forwarded-For": "192.0.2.50"})
+    assert response.status_code == 429
+    assert response.json["error"]["code"] == "PILOT_RATE_LIMIT"
+    assert client.get("/health", base_url=ORIGIN).status_code == 200
+
+
 def test_ready_probes_schema_and_has_generic_failure(tmp_path, platform):
     hosted_client = platform.test_client()
     assert hosted_client.get("/ready", base_url=ORIGIN).json == {"status": "ready"}

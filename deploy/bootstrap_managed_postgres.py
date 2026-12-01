@@ -3,11 +3,14 @@
 import argparse
 import os
 import re
+import secrets
 import sys
 import tempfile
+import time
 import urllib.request
 from getpass import getpass
 from pathlib import Path
+from uuid import uuid4
 
 import psycopg
 from alembic import command
@@ -72,10 +75,67 @@ def bootstrap_roles(connection, migration_password, runtime_password):
     connection.execute("GRANT CREATE ON DATABASE postgres TO zv_migration")
 
 
+def verify_tenant_isolation(connection):
+    """Exercise real RLS with two synthetic tenants and roll back every write."""
+    now = int(time.time())
+    digests = [secrets.token_hex(32), secrets.token_hex(32)]
+    repo_ids = [uuid4().hex, uuid4().hex]
+
+    def select_workspace(actor, workspace):
+        connection.execute(
+            "SELECT set_config(%s, %s, true), set_config(%s, %s, true)",
+            ("zerovant.user_id", str(actor), "zerovant.workspace_id", str(workspace)),
+        )
+
+    with connection.transaction(force_rollback=True):
+        connection.execute("SET LOCAL statement_timeout = '8s'")
+        tenants = []
+        for digest, repo_id in zip(digests, repo_ids, strict=True):
+            created = connection.execute(
+                "SELECT zerovant.finish_oauth(%s, %s, %s, NULL, %s, %s)",
+                ("https://phase11-isolation.invalid", uuid4().hex, "Rollback drill", digest, now),
+            ).fetchone()[0]
+            tenant = connection.execute(
+                "SELECT user_id, workspace_id FROM zerovant.external_session_workspace(%s, %s)",
+                (digest, now),
+            ).fetchone()
+            if not created or not tenant or any(tenant == previous for previous in tenants):
+                raise BootstrapError("Could not create two isolated synthetic tenants.")
+            tenants.append(tenant)
+            select_workspace(*tenant)
+            connection.execute(
+                "INSERT INTO zerovant.repos (id, workspace_id, name) VALUES (%s, %s, %s)",
+                (repo_id, tenant[1], "Rollback drill"),
+            )
+
+        for index, tenant in enumerate(tenants):
+            select_workspace(*tenant)
+            visible = connection.execute(
+                "SELECT id FROM zerovant.repos WHERE id = ANY(%s)", (repo_ids,),
+            ).fetchall()
+            if visible != [(repo_ids[index],)]:
+                raise BootstrapError("The workspace returned an unexpected repository set.")
+            changed = connection.execute(
+                "UPDATE zerovant.repos SET name = %s WHERE id = %s",
+                ("Rollback drill update", repo_ids[1 - index]),
+            ).rowcount
+            if changed:
+                raise BootstrapError("The runtime role changed another tenant's repository.")
+
+    with connection.transaction(force_rollback=True):
+        for digest in digests:
+            if connection.execute(
+                "SELECT * FROM zerovant.external_session_workspace(%s, %s)", (digest, now),
+            ).fetchone():
+                raise BootstrapError("A synthetic session survived the drill rollback.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-ref", required=True, help="The approved GitHub Auth project reference.")
-    project_ref = parser.parse_args().project_ref
+    parser.add_argument("--verify-isolation", action="store_true", help="Run a rollback-only drill as the runtime login.")
+    args = parser.parse_args()
+    project_ref = args.project_ref
     if not re.fullmatch(r"[a-z0-9]{20}", project_ref):
         parser.error("Expected the Supabase dashboard project reference.")
     if not (sys.stdin.isatty() and sys.stderr.isatty()):
@@ -99,6 +159,15 @@ def main():
                 "gssencmode": "disable",
                 "passfile": str(Path(directory) / "unused.pgpass"),
             }
+            if args.verify_isolation:
+                stage = "running the restricted runtime isolation drill"
+                with psycopg.connect(
+                    host=HOST, port=5432, dbname="postgres", user=f"{RUNTIME}.{project_ref}",
+                    password=prompt_password("Existing zv_runtime password"), connect_timeout=8, **options,
+                ) as connection:
+                    verify_tenant_isolation(connection)
+                print("Managed tenant isolation and rollback checks passed.")
+                return
             administrator = prompt_password("Existing zerovant-github database administrator password")
             migration = prompt_password("Separate migration password from your password manager")
             runtime = prompt_password("Separate runtime password from your password manager")

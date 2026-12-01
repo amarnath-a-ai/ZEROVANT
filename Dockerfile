@@ -21,7 +21,8 @@ RUN python -m pip --isolated install --no-cache-dir --index-url https://pypi.org
     && python -m pip --isolated install --no-cache-dir --no-index --no-deps --no-build-isolation '.[postgres]' \
     && python -m pip check \
     && python -m pip uninstall -y pip setuptools wheel \
-    && rm -rf /usr/local/lib/python3.11/ensurepip
+    && rm -rf /usr/local/lib/python3.11/ensurepip \
+    && find /usr -xdev -type f -perm /6000 -exec chmod a-s {} +
 
 USER 10001:10001
 EXPOSE 8000

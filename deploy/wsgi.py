@@ -8,7 +8,8 @@ from app import create_app
 if os.environ.get("ZEROVANT_MODE") not in {"local", "hosted"}:
     raise RuntimeError("Set ZEROVANT_MODE to local or hosted before starting WSGI.")
 
-if os.environ.get("RENDER") == "true":
+render_service = os.environ.get("RENDER") == "true"
+if render_service:
     hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*\.onrender\.com", hostname):
         raise RuntimeError("A provider-issued Render hostname is required.")
@@ -28,4 +29,4 @@ if os.environ.get("RENDER") == "true":
     if not os.environ.get("ZEROVANT_TRUSTED_PROXY_IPS", "").strip():
         raise RuntimeError("Configure the verified TLS proxy peers before starting the public service.")
 
-application = create_app("production")
+application = create_app("production", {"RENDER_FREE_PILOT": render_service})

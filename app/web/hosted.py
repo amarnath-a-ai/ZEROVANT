@@ -45,6 +45,8 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PUBLIC_ENDPOINTS = {"static", "health", "ready", "api.health_check"}
 SIGNED_ENDPOINTS = {"automation_api.github_push", "automation_api.worker_tick", "github_app.webhook"}
 GUEST_SCAN_ENDPOINT = "api.guest_scan"
+SCAN_ENDPOINTS = {GUEST_SCAN_ENDPOINT, "api.trigger_scan", "github_app.scan"}
+PILOT_WINDOW_SECONDS = 24 * 60 * 60
 LOCAL_GITHUB_ENDPOINTS = {
     "api.github_integration_status", "api.github_connect_token", "api.github_list_repos",
     "api.github_repo_branches", "api.github_webhook_receiver",
@@ -212,6 +214,9 @@ def register_hosted(app: Flask) -> None:
     app.extensions["hosted_scan_slots"] = BoundedSemaphore(1)
     app.extensions["hosted_scan_limiter"] = InMemoryRateLimiter()
     app.extensions["hosted_guest_limiter"] = InMemoryRateLimiter(requests_per_minute=2)
+    if app.config.get("RENDER_FREE_PILOT"):
+        app.extensions["pilot_request_limiter"] = InMemoryRateLimiter(max_clients=1)
+        app.extensions["pilot_scan_limiter"] = InMemoryRateLimiter(max_clients=1)
     app.register_blueprint(hosted)
     app.register_blueprint(identity)
     app.register_blueprint(monitor_bp)
@@ -317,6 +322,15 @@ def _register_sqlite(app: Flask):
 
 
 def _protect_hosted(app: Flask, origin: str):
+    def pilot_limit(resource, limit, window):
+        limiter = app.extensions.get(f"pilot_{resource}_limiter")
+        if limiter:
+            allowed, retry_after = limiter.is_allowed("global", limit=limit, window_seconds=window)
+            if not allowed:
+                response, status = _error(429, "PILOT_RATE_LIMIT", "The free pilot is at capacity. Try again later.")
+                return response, status, {"Retry-After": str(retry_after)}
+        return None
+
     @app.before_request
     def protect_workspace():
         endpoint = request.endpoint
@@ -324,6 +338,9 @@ def _protect_hosted(app: Flask, origin: str):
             return None
         if not request.is_secure:
             return _error(400, "HTTPS_REQUIRED", "Hosted mode requires HTTPS.")
+        if endpoint != "health":
+            if limited := pilot_limit("request", 60, 60):
+                return limited
         if endpoint in PUBLIC_ENDPOINTS or endpoint in SIGNED_ENDPOINTS:
             return None
 
@@ -343,14 +360,14 @@ def _protect_hosted(app: Flask, origin: str):
             if not allowed:
                 response, status = _error(429, "SCAN_RATE_LIMIT", "Too many guest scans. Try again shortly.")
                 return response, status, {"Retry-After": str(retry_after)}
-            return reserve_hosted_scan_slot()
+            return pilot_limit("scan", 96, PILOT_WINDOW_SECONDS) or reserve_hosted_scan_slot()
 
         token = request.cookies.get(COOKIE)
         auth_enabled = app.extensions["hosted_operator_login"] or app.extensions.get("hosted_identity")
         g.account_id = _account_store().account_for_session(token) if token and auth_enabled else None
         if endpoint in {"home", "hosted.signup", "hosted.guide"}:
             return None
-        if g.account_id and endpoint in {"api.trigger_scan", "github_app.scan"}:
+        if g.account_id and endpoint in SCAN_ENDPOINTS:
             accounts = _account_store()
             if hasattr(accounts, "admit_scan"):
                 allowed, retry_after = accounts.admit_scan(g.account_id)
@@ -359,7 +376,7 @@ def _protect_hosted(app: Flask, origin: str):
             if not allowed:
                 response, status = _error(429, "SCAN_RATE_LIMIT", "Too many scan requests. Try again shortly.")
                 return response, status, {"Retry-After": str(retry_after)}
-            return reserve_hosted_scan_slot()
+            return pilot_limit("scan", 96, PILOT_WINDOW_SECONDS) or reserve_hosted_scan_slot()
         if g.account_id or endpoint in {"hosted.login", "hosted.logout"} or endpoint in PUBLIC_IDENTITY_ENDPOINTS:
             return None
         if request.path.startswith("/api/"):
