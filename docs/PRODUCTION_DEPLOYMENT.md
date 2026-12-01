@@ -53,3 +53,11 @@ except (OSError, psycopg.Error):
 ```
 
 Report the final status line only. A fresh project should report `False`. Review any existing ZEROVANT schema before applying migrations. The next database checkpoint covers the separate migration and runtime roles, migrations against the approved clean database, managed RLS tests and a restore drill. [Database migration guide](DATABASE_MIGRATION.md)
+
+## Initialize the empty database
+
+The operator runs `python -m deploy.bootstrap_managed_postgres --project-ref <approved-project-ref>` from the repository root in an interactive console using the project's PostgreSQL-enabled Python environment. Use the project reference from `zerovant-github` only. The tool prompts for the existing administrator password and two distinct password-manager-generated passwords of at least 24 characters. Save those two passwords as separate migration and runtime entries. Keep all password entry at the hidden console prompts.
+
+The tool connects with the verified provider CA, creates the restricted runtime group and two separate logins, runs Alembic as the migration login, and verifies application readiness as the runtime login. It sends locally computed SCRAM verifiers when creating login passwords. Passwords and connection strings stay out of the command line, repository and tool output. A retry with exactly the expected existing roles and memberships reuses them without replacing passwords. A partial or unexpected role layout stops for review. Only the restricted runtime login belongs in the eventual host configuration.
+
+The successful operator output is `Migrations applied and restricted runtime readiness verified over TLS.` Existing Phase 10 disposable PostgreSQL tests still provide the detailed local tenant isolation evidence. The operator check verifies managed schema and runtime readiness. Managed tenant isolation and restore drills are tracked separately.
