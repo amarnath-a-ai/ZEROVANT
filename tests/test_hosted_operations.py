@@ -172,6 +172,35 @@ def test_wsgi_requires_explicit_mode(tmp_path, monkeypatch):
     assert application.test_client().get("/ready").status_code == 200
 
 
+@pytest.mark.parametrize(("setting", "value", "message"), [
+    ("ZEROVANT_MODE", "local", "ZEROVANT_MODE"),
+    ("ZEROVANT_HOSTED_STORAGE", "sqlite", "ZEROVANT_HOSTED_STORAGE"),
+    ("ZEROVANT_HOSTED_AUTH", "operator", "ZEROVANT_HOSTED_AUTH"),
+    ("ZEROVANT_PUBLIC_ORIGIN", "https://localhost", "ZEROVANT_PUBLIC_ORIGIN"),
+    ("ZEROVANT_MIGRATION_DATABASE_URL", "synthetic-operator-setting", "operator-only"),
+    ("ZEROVANT_TRUSTED_PROXY_IPS", "", "TLS proxy peers"),
+])
+def test_render_wsgi_requires_safe_configuration(monkeypatch, setting, value, message):
+    for name, configured in {
+        "RENDER": "true",
+        "RENDER_EXTERNAL_HOSTNAME": "zerovant-test.onrender.com",
+        "ZEROVANT_MODE": "hosted",
+        "ZEROVANT_HOSTED_STORAGE": "postgresql",
+        "ZEROVANT_HOSTED_AUTH": "supabase",
+        "ZEROVANT_PUBLIC_ORIGIN": "https://zerovant-test.onrender.com",
+        "ZEROVANT_TRUSTED_PROXY_IPS": "127.0.0.1",
+    }.items():
+        monkeypatch.setenv(name, configured)
+    for name in ("ZEROVANT_MIGRATION_DATABASE_URL", "GITHUB_TOKEN", "ANTHROPIC_API_KEY",
+                 "GUNICORN_CMD_ARGS", "ZEROVANT_DATA_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(setting, value)
+
+    with pytest.raises(RuntimeError, match=message) as error:
+        runpy.run_path("deploy/wsgi.py")
+    assert "synthetic-operator-setting" not in str(error.value)
+
+
 def test_hosted_wsgi_does_not_fall_back_to_sqlite(tmp_path, monkeypatch):
     data_dir = tmp_path / "hosted-state"
     database_url = "sqlite://synthetic-secret"

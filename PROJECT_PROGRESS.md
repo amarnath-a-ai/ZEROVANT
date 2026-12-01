@@ -26,7 +26,8 @@ The owner-supplied roadmap is the authority for phase numbering. The earlier pla
 | 8. Automated remediation | Validated plans and approval verified locally | [Remediation](docs/AUTOMATED_REMEDIATION.md) · [Security](docs/REMEDIATION_SECURITY.md) · [Completion report](docs/reports/phase_08_automated_remediation.md). Draft PR execution uses a controlled writer. Live writes remain disabled. |
 | 9. Professional dashboard and platform integration | Implemented and verified locally | [Dashboard](docs/DASHBOARD.md) · [Local launcher](docs/LOCAL_PLATFORM.md) · [Phase 9 report](docs/reports/phase_09_dashboard_ux.md). Live provider configuration and publication remain deferred. |
 | 10. Security review | Verified locally, conditionally ready | [Assessment](docs/SECURITY_ASSESSMENT.md) · [Readiness and gates](docs/DEPLOYMENT_READINESS.md) · [Phase 10 report](docs/reports/phase_10_security_assessment.md). Phase 11 requires explicit authorization. |
-| 11–12. Public activation and maintenance | Deferred | Public hosting and live provider configuration require the later security gate and owner authorization. |
+| 11. Public activation | In progress | [Provisioning and release checkpoint](docs/DEPLOYMENT_READINESS.md#phase-11-checkpoint). Database creation is pending owner password entry. Public hosting, Git publication, and live configuration have separate gates. |
+| 12. Maintenance | Deferred | Begins after Phase 11 and separate owner authorization. |
 
 ## Earlier platform milestones
 
