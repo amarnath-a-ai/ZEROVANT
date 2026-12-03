@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add an ephemeral guest security overview, severity and workflow filters, and verified GitHub Release download links in Developer Tools.
+- Support one explicitly selected workflow at a pinned commit in repository-enabled guest environments and carry the optional selection through the extension handoff.
+- Surface anonymous GitHub rate limits with bounded retry guidance. The Render preview remains pasted-YAML-only.
+
 ## Next patch
 
 - Wait for the guest scanner's JSON handlers before enabling submission. This fix is outside the immutable 1.1.0 tag.

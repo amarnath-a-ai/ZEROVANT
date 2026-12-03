@@ -14,3 +14,12 @@ The public prerelease candidate uses 1.1.0. The hosted scanner may run an older 
 ## Git development policy
 
 Use meaningful tested commits, descriptive messages, accurate authorship and privacy-safe GitHub noreply attribution. Keep personal information, credentials and unrelated work out of history. Prepare verified milestones on development branches for reviewed pull requests. Keep main stable. Obtain specific approval before remote operations. Use real commit dates and maintain INR 0 expenditure.
+
+
+### Public rollout local integration
+
+The rollout worktree starts from public main `1accf01a4de819240917908c9258fea383cc4601`. The older development worktree still holds its enrollment and deployment changes. Local rollout adds the guest posture overview, severity and workflow finding filters, GitHub-hosted Developer Tools downloads, selected-workflow pinning and extension handoff. Anonymous upstream capacity failures advise retrying or pasting YAML. No rules, scoring formula or production settings changed.
+
+The focused ingestion, hosted, Chromium and mocked OAuth command passed 95 Python tests. Four Node extension tests, Ruff and the diff check passed. The popup rendered in an unpacked Chromium test profile. Local automated branded profiles did not load the unpacked build and branded manual verification remains pending.
+
+The live site and v1.1.0 assets are unchanged. Render lacks a verified per-client ingress identity contract for the broader repository route. Before requesting a repository rollout, verify trusted ingress, a separate anonymous egress budget and Free-tier resource headroom. Hosted OAuth and monitoring remain deferred. See docs/PUBLIC_ROLLOUT.md for current gates. Expenditure INR 0.

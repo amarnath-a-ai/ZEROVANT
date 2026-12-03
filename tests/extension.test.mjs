@@ -39,6 +39,8 @@ test('workflow paths preserve commit SHA or branch without forwarding a fragment
     assert.equal(target.revision, ref);
     assert.equal(target.commitPinned, ref === sha);
     assert.equal(target.scanURL, 'https://github.com/owner/repo/tree/' + ref);
+    const handoff = new URL(scannerHandoff(target, { local: true }));
+    assert.equal(new URLSearchParams(handoff.hash.slice(1)).get('workflow'), 'build.yml');
     assert.ok(!target.source.includes('#'));
   }
 });

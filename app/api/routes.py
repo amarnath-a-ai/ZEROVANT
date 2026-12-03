@@ -3,6 +3,7 @@
 import hashlib
 import re
 from contextlib import closing
+from time import time
 
 from flask import Blueprint, current_app, g, jsonify, request
 
@@ -13,8 +14,10 @@ from app.ingest.github_client import (
     GitHubAuthError,
     GitHubClient,
     GitHubClientError,
+    GitHubRateLimitError,
     GitHubResourceNotFoundError,
     GitHubSSRFError,
+    is_workflow_filename,
 )
 from app.integrations.github import (
     WEBHOOK_MAX_BYTES,
@@ -209,9 +212,19 @@ def _submit_scan(*, guest_repository=None):
     if yaml_only and (not isinstance(data, dict) or set(data) != {"yaml"}):
         return jsonify({"error": {"code": "BAD_REQUEST", "message": "Submit pasted workflow YAML only."}}), 400
 
+    workflow = None
     if current_app.config["ZEROVANT_MODE"] == "hosted" and isinstance(data, dict):
-        if data.keys() - {"repo_url", "yaml", "ref", "local_path"}:
+        allowed = {"repo_url", "yaml", "ref", "local_path"}
+        if guest_repository is not None:
+            allowed.add("workflow")
+        if data.keys() - allowed:
             return jsonify({"error": {"code": "BAD_REQUEST", "message": "Unexpected scan field."}}), 400
+        if "workflow" in data:
+            workflow = data["workflow"]
+            if "repo_url" not in data or not is_workflow_filename(workflow):
+                return jsonify({"error": {
+                    "code": "INVALID_WORKFLOW", "message": "Choose a YAML filename under .github/workflows/.",
+                }}), 400
 
     try:
         validated = validate_scan_request(
@@ -235,8 +248,14 @@ def _submit_scan(*, guest_repository=None):
             if ref is not None and (not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9._/-]{1,255}", ref)):
                 return jsonify({"error": {"code": "INVALID_REF", "message": "Use a valid GitHub branch or commit reference."}}), 400
             commit = github_client.fetch_commit(validated["repo_url"], ref)
+            if ref and re.fullmatch(r"[A-Fa-f0-9]{40}", ref) and commit != ref.lower():
+                raise GitHubClientError("GitHub did not resolve the requested commit.")
             ref = commit
             pinned = {"commit_sha": commit, "require_complete_source": True}
+            if workflow:
+                pinned["workflow_snapshot"] = [github_client.fetch_selected_workflow(
+                    validated["repo_url"], workflow, commit,
+                )]
         scan_id = run_scan(
             source=validated["source"],
             source_type=validated["source_type"],
@@ -247,7 +266,11 @@ def _submit_scan(*, guest_repository=None):
             **pinned,
         )
         if guest_repository is not None:
-            response = jsonify({"status": "completed", "scan": guest_repository.get_scan(scan_id)})
+            scan = guest_repository.get_scan(scan_id)
+            scan["workflow_count"] = guest_repository.count_scan_workflows(scan_id)
+            if workflow:
+                scan["workflow_scope"] = workflow
+            response = jsonify({"status": "completed", "scan": scan})
             response.cache_control.no_store = True
             return response, 200
         return jsonify({
@@ -265,6 +288,17 @@ def _submit_scan(*, guest_repository=None):
                 "message": "GitHub repository or workflow directory not found.",
             }
         }), 502
+    except GitHubRateLimitError as error:
+        if guest_repository is None:
+            return jsonify({"error": {"code": "UPSTREAM_ERROR", "message": "GitHub request failed."}}), 502
+        delay = min(3600, max(1, error.reset_timestamp - int(time()))) if error.reset_timestamp is not None else 60
+        response = jsonify({"error": {
+            "code": "GITHUB_RATE_LIMIT",
+            "message": "GitHub is temporarily limiting public API requests. You can still scan pasted YAML.",
+        }})
+        response.headers["Retry-After"] = str(delay)
+        response.cache_control.no_store = True
+        return response, 503
     except GitHubClientError:
         return jsonify({
             "error": {

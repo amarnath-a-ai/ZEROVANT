@@ -354,6 +354,9 @@ def test_render_yaml_preview_routes_and_ephemeral_results(tmp_path, monkeypatch)
     assert "hosted_accounts" not in app.extensions
     assert "hosted_identity" not in app.extensions
     assert client.get("/", base_url=transport).status_code == 200
+    landing = client.get("/", base_url=transport).data
+    for filename in ("zerovant-1.1.0-py3-none-any.whl", "zerovant-extension-1.1.0.zip", "SHA256SUMS.txt"):
+        assert f"https://github.com/amarnath-a-ai/ZEROVANT/releases/download/v1.1.0/{filename}".encode() in landing
     guest = client.get("/guest", base_url=transport)
     assert guest.status_code == 200 and b"Scan YAML" in guest.data and b'repo-url' not in guest.data
     assert guest.headers["Strict-Transport-Security"].startswith("max-age=")
@@ -380,6 +383,7 @@ def test_render_yaml_preview_routes_and_ephemeral_results(tmp_path, monkeypatch)
     assert result.status_code == 200
     scan = result.json["scan"]
     assert scan["repo_score"] > 0
+    assert scan["workflow_count"] == 1
     assert any(finding["explanation"]["fix_diff"] for finding in scan["findings"])
     assert scan["chains"][0]["nodes"] and scan["chains"][0]["edges"]
     assert result.headers["Cache-Control"] == "no-store"
