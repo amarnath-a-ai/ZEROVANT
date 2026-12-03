@@ -23,3 +23,10 @@ The rollout worktree starts from public main `1accf01a4de819240917908c9258fea383
 The focused ingestion, hosted, Chromium and mocked OAuth command passed 95 Python tests. Four Node extension tests, Ruff and the diff check passed. The popup rendered in an unpacked Chromium test profile. Local automated branded profiles did not load the unpacked build and branded manual verification remains pending.
 
 The live site and v1.1.0 assets are unchanged. Render lacks a verified per-client ingress identity contract for the broader repository route. Before requesting a repository rollout, verify trusted ingress, a separate anonymous egress budget and Free-tier resource headroom. Hosted OAuth and monitoring remain deferred. See docs/PUBLIC_ROLLOUT.md for current gates. Expenditure INR 0.
+
+
+### 1.1.1 staged candidate and production decision
+
+The authorized public ZEROVANT repository was scanned once through the local guest API, anonymously, for one workflow at `1accf01a4de819240917908c9258fea383cc4601`. Exact scope, commit and no-store passed. The candidate wheel passed a clean install and local scan, CRC, RECORD and 147 source-file checks. The extension ZIP passed CRC and all ten allowlisted entries, including license and icons. The targeted CLI and Action suites passed 197 tests; the four Node extension tests and Ruff passed.
+
+The proposed intermediate Render replacement is YAML-only and has local Linux amd64 digest `sha256:3189995fdc5fab2a177721cfeb30611f181a91963f90a802aa6a513b56f4c29d`. Container checks under 0.1 CPU/512 MiB passed, with a post-test 52.74 MiB snapshot. Current-database Trivy comparison found 53 High entries across 13 CVEs, zero Critical, zero detected secrets, zero new High/Critical and no listed patches for the High entries. Approval for the previous digest does not cover this one. Preserve the current live image for rollback. Do not publish the branch, packages, image or Edge listing, deploy, or enable new routes without the relevant owner approval. No spending.
