@@ -14,6 +14,9 @@
   <form action="{{ url_for('api.guest_scan') }}" method="post">
     <label class="input-label" for="repo-url">Public GitHub repository URL</label>
     <input class="input-field" id="repo-url" name="repo_url" type="url" maxlength="1024" placeholder="https://github.com/owner/repository" required>
+    <label class="input-label" for="workflow-file">Workflow filename (optional)</label>
+    <input class="input-field" id="workflow-file" name="workflow" maxlength="125" placeholder="ci.yml" aria-describedby="workflow-file-help">
+    <small id="workflow-file-help">Choose a file in .github/workflows, or leave blank to scan every workflow.</small>
     <button type="submit" class="btn btn-primary" disabled>Scan repository</button>
   </form>
   {% endif %}
@@ -25,5 +28,7 @@
   </form>
   <noscript><p>Enable JavaScript to submit a guest scan.</p></noscript>
   <p id="guest-status" role="status"></p>
-  <div id="guest-results"></div>
+  <div id="guest-results" aria-busy="false">
+    <p id="guest-empty">Run a scan to see risk, severity, findings and hypothetical attack paths.</p>
+  </div>
 {% endblock %}

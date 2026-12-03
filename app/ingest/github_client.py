@@ -17,6 +17,11 @@ MAX_WORKFLOW_FILES = 50
 HOSTED_GITHUB_PROXIES = {"direct": None, "pythonanywhere": "http://proxy.server:3128"}
 
 
+def is_workflow_filename(name: object) -> bool:
+    return (isinstance(name, str) and ".." not in name
+            and re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,119}\.ya?ml", name) is not None)
+
+
 class GitHubSession(requests.Session):
     """Disable redirect preparation and environment-provided credentials or proxies."""
 
@@ -286,6 +291,17 @@ class GitHubClient:
             raise GitHubPayloadTooLargeError("GitHub workflow exceeded size limit.")
         return body
 
+    def fetch_selected_workflow(self, repo_input: str, name: str, commit: str) -> tuple[str, str]:
+        """Fetch one regular workflow from the anonymous commit-pinned listing."""
+        if self._token or not is_workflow_filename(name):
+            raise GitHubClientError("Invalid public workflow selection.")
+        workflows = self._fetch_workflows(
+            repo_input, commit, require_pinned=True, private_api=False, selected=name,
+        )
+        if not workflows:
+            raise GitHubResourceNotFoundError("Selected workflow not found at the scanned commit.")
+        return workflows[0]
+
     def fetch_default_branch_commit(self, repo_input: str) -> str:
         """Resolve the newest default-branch commit for an immutable monitoring scan."""
         return self.fetch_commit(repo_input)
@@ -334,7 +350,7 @@ class GitHubClient:
         """
         return self._fetch_workflows(repo_input, ref, require_pinned=require_pinned, private_api=False)
 
-    def _fetch_workflows(self, repo_input, ref, *, require_pinned, private_api):
+    def _fetch_workflows(self, repo_input, ref, *, require_pinned, private_api, selected=None):
         owner, repo, url_ref = parse_and_validate_github_url(repo_input)
         target_ref = ref or url_ref
         if require_pinned and not re.fullmatch(r"[0-9a-f]{40}", target_ref or ""):
@@ -377,12 +393,16 @@ class GitHubClient:
             name = item.get("name", "")
             if not isinstance(name, str) or "/" in name or "\\" in name or not name.endswith((".yml", ".yaml")):
                 continue
+            if selected is not None and name != selected:
+                continue
             if len(workflows) >= MAX_WORKFLOW_FILES or remaining <= 0:
                 raise GitHubPayloadTooLargeError("GitHub workflow listing exceeds scan limits.")
 
             file_path = f".github/workflows/{name}"
             if file_path in workflow_paths or item.get("type", None if require_pinned else "file") != "file":
                 raise GitHubClientError("Workflow listing must contain unique regular files.")
+            if selected is not None and (item.get("path") != file_path or item.get("submodule_git_url")):
+                raise GitHubClientError("Invalid selected workflow in GitHub listing.")
             workflow_paths.add(file_path)
 
             if private_api:

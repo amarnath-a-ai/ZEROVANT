@@ -2,7 +2,7 @@
 
 The Manifest V3 popup identifies a repository, Actions tab, or workflow YAML page on github.com. It displays the repository and, where the URL identifies one, a commit or ref and selected workflow. Select **Open public scanner** or **Open local repository scan** to pass the repository and ref to the selected guest page. Public repository functionality requires a reviewed website deployment. Confirm **Scan repository** in the scanner. The confirmation keeps navigation and scanning separate, so a crafted link cannot submit a scan.
 
-The scan covers the repository workflows at the resolved revision. The existing Python engine supplies risk, finding severity, suggested remediation, the hypothetical attack paths and JSON export. Findings link to exact source lines at the scanned commit. The popup passes no page content. A workflow page gives a starting revision for the repository scan. To limit analysis to one workflow, use the CLI with a local YAML file.
+The existing Python engine supplies risk, finding severity, suggested remediation, hypothetical attack paths and JSON export. Findings link to exact source lines at the scanned commit. The popup passes no page content. The rollout build also prefills the selected workflow filename when opened from a supported workflow page. Review the filename before confirming. Clear it to scan every workflow at that revision. The published v1.1.0 ZIP hands off the revision and scans the repository. To scan one local YAML file offline, use the CLI.
 
 ## Install and run
 
@@ -17,7 +17,7 @@ The popup only requests `activeTab`. It uses that permission to read the current
 
 ```powershell
 python extension/build_zip.py --output dist
-Get-FileHash dist/zerovant-extension-1.1.0.zip -Algorithm SHA256
+Get-FileHash dist/zerovant-extension-1.1.1.zip -Algorithm SHA256
 node --test tests/extension.test.mjs
 ```
 

@@ -74,5 +74,6 @@
       <article class="card glass c7" id="risk" tabindex="-1"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4 4 0 0 0 4.8 4.8L11 19.6a2 2 0 0 1-3-3z"/></svg></span><h3>Explainable Remediation</h3><p>Findings get a What / Why / How explanation and a suggested YAML fix when available. Suggestions only: nothing is changed automatically, and risk scores are deterministic.</p></article>
     </div>
   </section>
-  <footer class="foot"><span>ZEROVANT &middot; static analysis only, nothing is executed</span>{% if hosted_mode and not config.RENDER_YAML_PREVIEW %}<a href="{{ url_for('hosted.guide') }}">Documentation</a>{% elif not hosted_mode %}<span>Final-year CSE project</span>{% endif %}</footer>
+  {% include "developer_tools.html" %}
+  <footer class="foot"><span>ZEROVANT &middot; static analysis only, nothing is executed</span><a href="#developer-tools">Developer Tools</a>{% if hosted_mode and not config.RENDER_YAML_PREVIEW %}<a href="{{ url_for('hosted.guide') }}">Documentation</a>{% endif %}</footer>
 </main>

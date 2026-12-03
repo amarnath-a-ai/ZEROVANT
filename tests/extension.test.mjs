@@ -8,6 +8,11 @@ test('the manifest limits access to the current tab on invocation', () => {
   const manifest = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url)));
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ['activeTab']);
+  for (const size of [16, 32, 48, 128]) {
+    const icon = readFileSync(new URL('../extension/' + manifest.icons[size], import.meta.url));
+    assert.equal(icon.readUInt32BE(16), size);
+    assert.equal(icon.readUInt32BE(20), size);
+  }
   for (const key of ['content_scripts', 'background', 'host_permissions', 'optional_host_permissions', 'externally_connectable']) {
     assert.equal(manifest[key], undefined);
   }
@@ -39,6 +44,8 @@ test('workflow paths preserve commit SHA or branch without forwarding a fragment
     assert.equal(target.revision, ref);
     assert.equal(target.commitPinned, ref === sha);
     assert.equal(target.scanURL, 'https://github.com/owner/repo/tree/' + ref);
+    const handoff = new URL(scannerHandoff(target, { local: true }));
+    assert.equal(new URLSearchParams(handoff.hash.slice(1)).get('workflow'), 'build.yml');
     assert.ok(!target.source.includes('#'));
   }
 });
