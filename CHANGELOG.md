@@ -1,5 +1,11 @@
 # Changelog
 
+## Revised Phase A · Investigation checkpoint
+
+- Expand existing cross-interface parity checks to the synthetic corpus and hosted guest route, including malformed-input rejection.
+- Record the revised A–F priorities and bounded live/local latency observations; preserve current production and authentication gates.
+
+
 ## Roadmap Phase 11 · Public YAML-only preview
 
 - Serve the existing landing page and in-memory YAML scanner on Render Free with risk scores, findings, attack-path diagrams and suggested fixes.

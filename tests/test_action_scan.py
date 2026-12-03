@@ -212,26 +212,62 @@ def test_duplicate_paths_fail_and_existing_report_destination_cannot_be_overwrit
     assert main([str(out)], runner) == 2 and report.read_text() == "previous result"
 
 
-def test_cli_web_and_action_share_findings_and_scoring(runner, tmp_path, monkeypatch, capsys):
+PARITY_CORPUS = sorted(
+    path for folder in ("safe", "vulnerable", "extension")
+    for path in (ROOT / "tests" / "fixtures" / folder).rglob("*")
+    if path.suffix in {".yml", ".yaml"}
+)
+
+
+@pytest.mark.parametrize("fixture", PARITY_CORPUS, ids=lambda path: path.stem)
+def test_cli_web_and_action_share_findings_and_scoring(runner, tmp_path, monkeypatch, capsys, fixture):
+    source = fixture.read_text(encoding="utf-8")
+    invalid = fixture.name in {"edge_empty.yml", "edge_malformed.yml"}
+    error_status = 400 if fixture.name == "edge_empty.yml" else 422
     path = tmp_path / "workflows"
     path.mkdir()
-    (path / "ci.yml").write_text(FINDING, encoding="utf-8")
-    assert cli_main(["scan", str(path), "--format", "json", "--chains"]) == 0
-    cli = json.loads(capsys.readouterr().out)
-    assert cli_main(["scan", str(path), "--format", "json"]) == 0
-    assert isinstance(json.loads(capsys.readouterr().out), list)
+    (path / "ci.yml").write_text(source, encoding="utf-8")
+    assert cli_main(["scan", str(path), "--format", "json", "--chains"]) == (2 if invalid else 0)
+    output = capsys.readouterr().out
+    cli = None if invalid else json.loads(output)
+    if not invalid:
+        assert cli_main(["scan", str(path), "--format", "json"]) == 0
+        assert isinstance(json.loads(capsys.readouterr().out), list)
 
     app = create_app("testing", {"DATABASE_PATH": str(tmp_path / "scan.db")})
     with app.test_client() as browser:
-        posted = browser.post("/api/scan", json={"yaml": FINDING})
-        assert posted.status_code == 201
-        web = browser.get("/api/scans/" + posted.json["scan_id"]).json
+        posted = browser.post("/api/scan", json={"yaml": source})
+        assert posted.status_code == (error_status if invalid else 201)
+        web = None if invalid else browser.get("/api/scans/" + posted.json["scan_id"]).json
 
-    fixture_api(monkeypatch, runner, {"ci.yml": FINDING})
+    fixture_api(monkeypatch, runner, {"ci.yml": source})
     out = tmp_path / "reports"
-    assert main([str(out)], runner) == 0
-    action = json.loads((out / "zerovant.json").read_text())
-    for item in (cli, web, action):
-        assert len(item["findings"]) == 1
-        assert item["findings"][0]["rule_id"] == action["findings"][0]["rule_id"]
-    assert web["repo_score"] == action["scoring"]["repo_score"] == cli["scoring"]["repo_score"]
+    assert main([str(out)], runner) == (2 if invalid else 0)
+    action = None if invalid else json.loads((out / "zerovant.json").read_text())
+    if invalid:
+        assert not (out / "zerovant.json").exists()
+
+    origin = "https://platform.test"
+    hosted = create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": origin,
+        "HOSTED_DATA_DIR": str(tmp_path / "hosted"),
+        "DATABASE_PATH": str(tmp_path / "unused.db"),
+    })
+    with hosted.test_client() as browser:
+        response = browser.post("/api/guest/scan", base_url=origin,
+                                headers={"Origin": origin}, json={"yaml": source})
+        assert response.status_code == (error_status if invalid else 200)
+        if invalid:
+            return
+        guest = response.json["scan"]
+        assert browser.get("/api/scans/" + guest["id"], base_url=origin).status_code == 401
+
+    # Source identifiers differ by adapter; semantic findings and scores must not.
+    expected = sorted((f["rule_id"], f["severity"], f["line"]) for f in action["findings"])
+    for item in (cli, web, guest):
+        assert sorted((f["rule_id"], f["severity"], f.get("line", f.get("line_number")))
+                      for f in item["findings"]) == expected
+    assert web["repo_score"] == guest["repo_score"] == action["scoring"]["repo_score"] == cli["scoring"]["repo_score"]
+    expected_chains = sorted((c["type"], c["score"]) for c in action["chains"])
+    for item in (cli, web, guest):
+        assert sorted((c["chain_type"], c["chain_score"]) for c in item["chains"]) == expected_chains
