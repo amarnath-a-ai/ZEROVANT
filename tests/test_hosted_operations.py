@@ -506,3 +506,28 @@ def test_render_repository_preview_denies_inaccessible_repo_and_origin(render_re
     response = client.post(path, headers={"Origin": app.config["PUBLIC_ORIGIN"], "CF-Connecting-IP": "1.1.1.1"}, **options)
     assert response.status_code == 502 and response.json["error"]["code"] == "UPSTREAM_NOT_FOUND"
     assert b"example/hidden" not in response.data and len(calls) == 1
+
+
+def test_render_repository_preview_applies_upstream_backoff_across_clients(render_repository_preview, monkeypatch):
+    from types import SimpleNamespace
+
+    app = render_repository_preview
+    client = app.test_client()
+    origin = app.config["PUBLIC_ORIGIN"]
+    host = "http://zerovant-test.onrender.com"
+    calls = []
+
+    def rate_limited(self, url, **kwargs):
+        calls.append(url)
+        return SimpleNamespace(status_code=429, headers={"Retry-After": "90"}, close=lambda: None)
+
+    monkeypatch.setattr("requests.Session.get", rate_limited)
+    path = "/api/guest/scan"
+    for ip in ("1.1.1.1", "9.9.9.9"):
+        response = client.post(path, base_url=host, headers={"Origin": origin, "CF-Connecting-IP": ip},
+                               json={"repo_url": "https://github.com/example/public"},
+                               environ_overrides={"REMOTE_ADDR": "10.0.0.8"})
+        assert response.status_code == 503
+        assert 0 < int(response.headers["Retry-After"]) <= 90
+    assert len(calls) == 1
+    assert client.post(path, base_url=host, headers={"Origin": origin}, json={"yaml": WORKFLOW}).status_code == 200

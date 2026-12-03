@@ -7,7 +7,12 @@ from time import time
 
 from flask import Blueprint, current_app, g, jsonify, request
 
-from app.api.limiter import limiter, reserve_guest_github_request
+from app.api.limiter import (
+    GuestGitHubCapacityError,
+    defer_guest_github_requests,
+    limiter,
+    reserve_guest_github_request,
+)
 from app.api.schemas import ValidationError, validate_scan_request
 from app.correlation.chains import CHAIN_DEFINITIONS
 from app.ingest.github_client import (
@@ -294,10 +299,15 @@ def _submit_scan(*, guest_repository=None):
     except GitHubRateLimitError as error:
         if guest_repository is None:
             return jsonify({"error": {"code": "UPSTREAM_ERROR", "message": "GitHub request failed."}}), 502
-        delays = [1, error.retry_after or 0]
-        if error.reset_timestamp is not None:
-            delays.append(error.reset_timestamp - int(time()))
-        delay = min(3600, max(delays)) if error.retry_after or error.reset_timestamp is not None else 60
+        primary_reset = error.reset_timestamp if error.remaining == 0 else None
+        if error.retry_after is not None or primary_reset is not None:
+            delay = max(1, error.retry_after or 0, (primary_reset or 0) - int(time()))
+        else:
+            delay = 60
+        if not isinstance(error, GuestGitHubCapacityError) and (
+            error.status_code == 429 or error.retry_after is not None or primary_reset is not None
+        ):
+            defer_guest_github_requests(delay)
         response = jsonify({"error": {
             "code": "GITHUB_RATE_LIMIT",
             "message": "Public GitHub scans are temporarily rate limited. You can still scan pasted YAML.",

@@ -58,11 +58,13 @@ class GitHubRateLimitError(GitHubClientError):
 
     def __init__(
         self, message: str, reset_timestamp: int | None = None, remaining: int = 0, retry_after: int | None = None,
+        status_code: int | None = None,
     ):
         super().__init__(message)
         self.reset_timestamp = reset_timestamp
         self.remaining = remaining
         self.retry_after = retry_after
+        self.status_code = status_code
 
 
 class GitHubAuthError(GitHubClientError):
@@ -529,7 +531,10 @@ class GitHubClient:
             retry = resp.headers.get("Retry-After", "")
             retry_after = int(retry) if retry.isascii() and retry.isdecimal() else None
             msg = f"GitHub API rate limit exceeded (HTTP {resp.status_code}). Reset timestamp: {reset_int}"
-            raise GitHubRateLimitError(msg, reset_timestamp=reset_int, remaining=remaining, retry_after=retry_after)
+            raise GitHubRateLimitError(
+                msg, reset_timestamp=reset_int, remaining=remaining, retry_after=retry_after,
+                status_code=resp.status_code,
+            )
 
         if resp.status_code >= 400:
             raise GitHubClientError(
