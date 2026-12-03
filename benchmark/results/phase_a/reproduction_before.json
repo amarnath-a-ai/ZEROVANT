@@ -1,0 +1,50 @@
+{
+  "checkpoint": "fbc2070",
+  "risk": 98.667648,
+  "findings": [
+    {
+      "rule": "R002",
+      "severity": "HIGH",
+      "line": 8
+    },
+    {
+      "rule": "oidc-write-untrusted",
+      "severity": "HIGH",
+      "line": 8
+    },
+    {
+      "rule": "missing-timeout",
+      "severity": "LOW",
+      "line": 17
+    },
+    {
+      "rule": "R001",
+      "severity": "HIGH",
+      "line": 22
+    },
+    {
+      "rule": "R001",
+      "severity": "HIGH",
+      "line": 27
+    },
+    {
+      "rule": "R006",
+      "severity": "MEDIUM",
+      "line": 35
+    },
+    {
+      "rule": "R004",
+      "severity": "CRITICAL",
+      "line": 38
+    },
+    {
+      "rule": "curl-pipe-shell",
+      "severity": "HIGH",
+      "line": 41
+    }
+  ],
+  "chains": [
+    "injection-to-exfil",
+    "oidc-abuse"
+  ]
+}

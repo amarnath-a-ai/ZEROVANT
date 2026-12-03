@@ -517,6 +517,8 @@ def build_chain_graph(
 
     for f in chain_findings:
         misconfig_node_id = f"{chain_id}-vuln-{f.rule_id}-{f.line}"
+        if any(node["id"] == misconfig_node_id for node in nodes):
+            misconfig_node_id += f"-{edge_idx}"
         nodes.append({
             "id": misconfig_node_id,
             "label": f"{f.rule_id}: {f.title}",

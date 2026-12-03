@@ -1,0 +1,37 @@
+{
+  "unit": "milliseconds",
+  "samples_per_workload": 30,
+  "warmups": 3,
+  "statistics": [
+    "median",
+    "nearest_rank_p95"
+  ],
+  "before_optimization": {
+    "many_findings": [
+      27.438,
+      31.734
+    ],
+    "local_cli_yaml_json_explain": [
+      13.504,
+      14.285
+    ],
+    "snapshot_20_full_report": [
+      14.08,
+      15.064
+    ]
+  },
+  "after_optimization": {
+    "many_findings": [
+      16.946,
+      22.258
+    ],
+    "local_cli_yaml_json_explain": [
+      11.054,
+      11.976
+    ],
+    "snapshot_20_full_report": [
+      14.004,
+      14.521
+    ]
+  }
+}

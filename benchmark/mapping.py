@@ -1,6 +1,6 @@
 """Rule mapping table between ZEROVANT, Zizmor, and Poutine.
 
-Maps all 30 ZEROVANT static detection rules to their closest equivalents in:
+Maps all 32 ZEROVANT static detection rules to their closest equivalents in:
 - Zizmor (woodruffw/zizmor)
 - Poutine (boostsecurityio/poutine)
 
@@ -301,6 +301,10 @@ RULE_MAPPINGS: list[RuleMapping] = [
         poutine_rule="build_component_with_known_vulnerability",
         notes="Detects usage of action versions with known published GitHub Security Advisories.",
     ),
+    RuleMapping("insecure-tls", "insecure-tls", "execution", "extension", None, None,
+                "Explicit TLS verification bypass. External-tool equivalence not assessed in Phase A."),
+    RuleMapping("world-writable-permissions", "world-writable-permissions", "permissions", "extension", None, None,
+                "Explicit world-writable chmod. External-tool equivalence not assessed in Phase A."),
 ]
 
 
@@ -313,7 +317,7 @@ def get_rule_mapping(rule_id: str) -> RuleMapping | None:
 
 
 def get_all_mappings() -> list[RuleMapping]:
-    """Retrieve all 30 rule mappings."""
+    """Retrieve all 32 rule mappings."""
     return list(RULE_MAPPINGS)
 
 
@@ -340,7 +344,7 @@ def poutine_rule_to_zerovant_rules(poutine_rule: str) -> list[str]:
 
 
 def export_mapping_csv(output_path: str = "benchmark/results/mapping.csv") -> None:
-    """Export the 30-rule mapping table to a CSV file."""
+    """Export the 32-rule mapping table to a CSV file."""
     import csv
     from pathlib import Path
 
@@ -363,8 +367,8 @@ def export_mapping_csv(output_path: str = "benchmark/results/mapping.csv") -> No
                 m.name,
                 m.category,
                 m.tier,
-                m.zizmor_rule or "no equivalent",
-                m.poutine_rule or "no equivalent",
+                m.zizmor_rule or ("not assessed" if "not assessed" in m.notes else "no equivalent"),
+                m.poutine_rule or ("not assessed" if "not assessed" in m.notes else "no equivalent"),
                 m.notes,
             ])
 

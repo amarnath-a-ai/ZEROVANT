@@ -39,7 +39,7 @@ def test_explainer_stub():
 def test_all_30_rules_have_complete_templates():
     """Verify all 30 rules registered in default_registry have What / Why / How."""
     rules = default_registry.list_rules()
-    assert len(rules) == 30, f"Expected 30 registered rules, found {len(rules)}"
+    assert len(rules) == 32, f"Expected 32 registered rules, found {len(rules)}"
 
     for r in rules:
         assert r.id in RULE_TEMPLATES, f"Rule '{r.id}' ({r.name}) missing from RULE_TEMPLATES"

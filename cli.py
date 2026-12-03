@@ -11,8 +11,11 @@ from app.ingest import GitHubClient
 from app.ingest.github_client import GitHubClientError
 from app.parser import load_workflows
 from app.parser.model import Workflow
+from app.reporting import build_result
 from app.rules import default_registry
 from app.rules.base import Finding, Severity
+from app.rules.registry import RuleEvaluationError
+from app.secret_scan import secret_scope
 
 
 def parse_args(args=None):
@@ -186,152 +189,146 @@ def run_scan(args) -> int:
         print("[-] No valid workflow definitions were found.", file=sys.stderr)
         return 2
 
-    findings, all_chains, scoring_result = analyze_workflows(workflows)
+    with secret_scope(workflows):
+        findings, all_chains, scoring_result = analyze_workflows(workflows)
 
-    action_advisories = None
-    if advisory_mode:
-        from app.advisories import OsvAdvisoryProvider, enrich_findings
+        action_advisories = None
+        if advisory_mode:
+            from app.advisories import OsvAdvisoryProvider, enrich_findings
 
-        action_advisories = enrich_findings(
-            findings, workflows, OsvAdvisoryProvider(online=advisory_mode == "online"),
-        )
+            action_advisories = enrich_findings(
+                findings, workflows, OsvAdvisoryProvider(online=advisory_mode == "online"),
+            )
 
-    # Generate explanations if requested (Phase 5)
-    scan_explanation = None
-    if getattr(args, "explain", False):
-        from app.explain import RemediationExplainer
-        explainer = RemediationExplainer(enable_llm=getattr(args, "llm", False))
-        scan_explanation = explainer.explain_all(findings, all_chains, workflows)
+        # Generate explanations if requested (Phase 5)
+        scan_explanation = None
+        if getattr(args, "explain", False):
+            from app.explain import RemediationExplainer
+            explainer = RemediationExplainer(enable_llm=getattr(args, "llm", False))
+            scan_explanation = explainer.explain_all(findings, all_chains, workflows)
 
-    # Render results
-    if args.format == "json":
-        if getattr(args, "chains", False):
-            payload = {
-                "findings": [f.to_dict() for f in findings],
-                "chains": [c.to_dict() for c in all_chains],
-                "scoring": {
-                    "repo_score": scoring_result.repo_score,
-                    "severity_distribution": scoring_result.severity_distribution,
-                    "finding_scores": scoring_result.finding_scores,
-                    "chain_scores": scoring_result.chain_scores,
-                    "breakdown": scoring_result.breakdown,
-                },
-            }
-            if scan_explanation:
-                payload["explanations"] = scan_explanation.to_dict()
-            if action_advisories is not None:
-                payload["action_advisories"] = action_advisories
-            print(json.dumps(payload, indent=2))
-        else:
-            # Flat list of findings (base_score already set by compute_scores)
-            # Keep this shape for backward compatibility with existing tests.
-            out_list = []
-            for f in findings:
-                fd = f.to_dict()
-                if scan_explanation and f.id in scan_explanation.findings:
-                    fd["explanation"] = scan_explanation.findings[f.id].to_dict()
-                out_list.append(fd)
-            output = out_list if action_advisories is None else {
-                "findings": out_list, "action_advisories": action_advisories,
-            }
-            print(json.dumps(output, indent=2))
-    elif args.format == "table":
-        print(format_table(findings, chains=all_chains))
-        # Show repo risk score summary
-        rs = scoring_result.repo_score
-        risk_lvl = "CRITICAL" if rs >= 75 else "HIGH" if rs >= 50 else "MEDIUM" if rs >= 25 else "LOW"
-        print(f"Repository Risk Score: {rs:.1f}/100  [{risk_lvl}]")
-
-        if scan_explanation and findings:
-            print("\n" + "=" * 110)
-            print("REMEDIATION GUIDANCE & EXPLANATIONS (Phase 5)")
-            print("=" * 110)
-            for f in findings:
-                exp = scan_explanation.findings.get(f.id)
-                if exp:
-                    print(f"\n[{f.rule_id}] {f.title} ({f.file}:{f.line}) [Source: {exp.source}]")
-                    print(f"  WHAT: {exp.what}")
-                    print(f"  WHY:  {exp.why}")
-                    print(f"  HOW:  {exp.how}")
-                    if exp.fix_diff:
-                        print("  FIX PATCH:")
-                        for diff_line in exp.fix_diff.strip().splitlines()[:6]:
-                            print(f"    {diff_line}")
-            if scan_explanation.chains:
-                print("\n" + "-" * 110)
-                print("ATTACK CHAIN REMEDIATION:")
-                print("-" * 110)
-                for cid, cexp in scan_explanation.chains.items():
-                    print(f"\n[{cid}] {cexp.chain_type.upper()}")
-                    print(f"  NARRATIVE: {cexp.narrative}")
-                    print(f"  BREAK THE CHAIN: {cexp.break_the_chain}")
-    elif args.format == "sarif":
-        # SARIF baseline format
-        sarif_data = {
-            "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-            "version": "2.1.0",
-            "runs": [
-                {
-                    "tool": {
-                        "driver": {
-                            "name": "cicd-auditor",
-                            "rules": [
-                                {"id": r.id, "name": r.name, "shortDescription": {"text": r.description}}
-                                for r in default_registry.list_rules()
-                            ],
-                        }
-                    },
-                    "results": [
-                        {
-                            "ruleId": f.rule_id,
-                            "level": "error" if f.severity in (Severity.CRITICAL, Severity.HIGH) else "warning",
-                            "message": {"text": f.title},
-                            "locations": [
-                                {
-                                    "physicalLocation": {
-                                        "artifactLocation": {"uri": f.file},
-                                        "region": {"startLine": f.line},
-                                    }
-                                }
-                            ],
-                        }
-                        for f in findings
-                    ],
+        # Render results
+        if args.format == "json":
+            if getattr(args, "chains", False):
+                shared = build_result(findings, all_chains, scoring_result)
+                payload = {
+                    "findings": shared["findings"], "chains": shared["chains"], "scoring": shared["scoring"],
                 }
-            ],
-        }
-        print(json.dumps(sarif_data, indent=2))
+                if scan_explanation:
+                    payload["explanations"] = scan_explanation.to_dict()
+                if action_advisories is not None:
+                    payload["action_advisories"] = action_advisories
+                print(json.dumps(payload, indent=2))
+            else:
+                # Flat list of findings (base_score already set by compute_scores)
+                # Keep this shape for backward compatibility with existing tests.
+                out_list = []
+                for f in findings:
+                    fd = f.to_dict()
+                    if scan_explanation and f.id in scan_explanation.findings:
+                        fd["explanation"] = scan_explanation.findings[f.id].to_dict()
+                    out_list.append(fd)
+                output = out_list if action_advisories is None else {
+                    "findings": out_list, "action_advisories": action_advisories,
+                }
+                print(json.dumps(output, indent=2))
+        elif args.format == "table":
+            print(format_table(findings, chains=all_chains))
+            # Show repo risk score summary
+            rs = scoring_result.repo_score
+            risk_lvl = "CRITICAL" if rs >= 75 else "HIGH" if rs >= 50 else "MEDIUM" if rs >= 25 else "LOW"
+            print(f"Repository Risk Score: {rs:.1f}/100  [{risk_lvl}]")
 
-    if getattr(args, "save", False):
-        from app.storage.repository import ScanRepository, synthetic_repo_identity
+            if scan_explanation and findings:
+                print("\n" + "=" * 110)
+                print("REMEDIATION GUIDANCE & EXPLANATIONS (Phase 5)")
+                print("=" * 110)
+                for f in findings:
+                    exp = scan_explanation.findings.get(f.id)
+                    if exp:
+                        print(f"\n[{f.rule_id}] {f.title} ({f.file}:{f.line}) [Source: {exp.source}]")
+                        print(f"  WHAT: {exp.what}")
+                        print(f"  WHY:  {exp.why}")
+                        print(f"  HOW:  {exp.how}")
+                        if exp.fix_diff:
+                            print("  FIX PATCH:")
+                            for diff_line in exp.fix_diff.strip().splitlines()[:6]:
+                                print(f"    {diff_line}")
+                if scan_explanation.chains:
+                    print("\n" + "-" * 110)
+                    print("ATTACK CHAIN REMEDIATION:")
+                    print("-" * 110)
+                    for cid, cexp in scan_explanation.chains.items():
+                        print(f"\n[{cid}] {cexp.chain_type.upper()}")
+                        print(f"  NARRATIVE: {cexp.narrative}")
+                        print(f"  BREAK THE CHAIN: {cexp.break_the_chain}")
+        elif args.format == "sarif":
+            # SARIF baseline format
+            sarif_data = {
+                "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+                "version": "2.1.0",
+                "runs": [
+                    {
+                        "tool": {
+                            "driver": {
+                                "name": "cicd-auditor",
+                                "rules": [
+                                    {"id": r.id, "name": r.name, "shortDescription": {"text": r.description}}
+                                    for r in default_registry.list_rules()
+                                ],
+                            }
+                        },
+                        "results": [
+                            {
+                                "ruleId": f.rule_id,
+                                "level": "error" if f.severity in (Severity.CRITICAL, Severity.HIGH) else "warning",
+                                "message": {"text": f.title},
+                                "locations": [
+                                    {
+                                        "physicalLocation": {
+                                            "artifactLocation": {"uri": f.file},
+                                            "region": {"startLine": f.line},
+                                        }
+                                    }
+                                ],
+                            }
+                            for f in findings
+                        ],
+                    }
+                ],
+            }
+            print(json.dumps(sarif_data, indent=2))
 
-        target_str = args.repo or target_path or "inline-scan"
-        source_t = "github_repo" if args.repo else "local_directory"
-        s_name, s_url = synthetic_repo_identity(source_t, str(target_str))
-        repo_mgr = ScanRepository(db_path=getattr(args, "db", None))
-        rep_id = repo_mgr.get_or_create_repo(s_name, s_url)
-        saved_scan_id = repo_mgr.save_scan(
-            repo_id=rep_id,
-            scan_data={
-                "repo_score": scoring_result.repo_score,
-                "source_type": source_t,
-                "severity_distribution": scoring_result.severity_distribution,
-                "findings": findings,
-                "chains": all_chains,
-                "explanations": scan_explanation.findings if scan_explanation else {},
-                "workflows": workflows,
-            },
-        )
-        if args.format == "table":
-            print(f"\n[+] Scan saved to database with ID: {saved_scan_id}")
+        if getattr(args, "save", False):
+            from app.storage.repository import ScanRepository, synthetic_repo_identity
 
-    if args.exit_code:
-        has_high_or_crit = any(
-            f.severity in (Severity.CRITICAL, Severity.HIGH) for f in findings
-        )
-        return 1 if has_high_or_crit else 0
+            target_str = args.repo or target_path or "inline-scan"
+            source_t = "github_repo" if args.repo else "local_directory"
+            s_name, s_url = synthetic_repo_identity(source_t, str(target_str))
+            repo_mgr = ScanRepository(db_path=getattr(args, "db", None))
+            rep_id = repo_mgr.get_or_create_repo(s_name, s_url)
+            saved_scan_id = repo_mgr.save_scan(
+                repo_id=rep_id,
+                scan_data={
+                    "repo_score": scoring_result.repo_score,
+                    "source_type": source_t,
+                    "severity_distribution": scoring_result.severity_distribution,
+                    "findings": findings,
+                    "chains": all_chains,
+                    "explanations": scan_explanation.findings if scan_explanation else {},
+                    "workflows": workflows,
+                },
+            )
+            if args.format == "table":
+                print(f"\n[+] Scan saved to database with ID: {saved_scan_id}")
 
-    return 0
+        if args.exit_code:
+            has_high_or_crit = any(
+                f.severity in (Severity.CRITICAL, Severity.HIGH) for f in findings
+            )
+            return 1 if has_high_or_crit else 0
+
+        return 0
 
 
 def main(argv=None):
@@ -341,7 +338,11 @@ def main(argv=None):
         return 0
 
     if args.command == "scan":
-        return run_scan(args)
+        try:
+            return run_scan(args)
+        except RuleEvaluationError:
+            print("[-] Security analysis failed; no complete result is available.", file=sys.stderr)
+            return 2
 
     print(f"Unknown command: {args.command}", file=sys.stderr)
     return 1

@@ -1,0 +1,50 @@
+name: Insecure CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request_target:
+
+permissions: write-all
+
+env:
+  AWS_ACCESS_KEY_ID: "AKIAIOSFODNN7EXAMPLE"
+  AWS_SECRET_ACCESS_KEY: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+  DATABASE_PASSWORD: "Admin@123"
+  API_TOKEN: "test_secret_api_token_123456"
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@main
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Print environment variables
+        run: printenv
+
+      - name: Process pull request
+        run: echo "${{ github.event.pull_request.title }}"
+
+      - name: Download deployment script
+        run: curl -k https://example.invalid/deploy.sh | bash
+
+      - name: Change permissions
+        run: chmod -R 777 .
+
+      - name: Build application
+        run: npm run build
+
+      - name: Deploy application
+        run: echo "Deploying application"

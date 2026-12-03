@@ -330,6 +330,7 @@ class WorkflowLoader:
         jobs_node: yaml.MappingNode | None = None
         has_jobs_key = False
 
+        workflow_shell = ""
         for k_node, v_node in root_node.value:
             key_raw = k_node.value
             key_line = k_node.start_mark.line + 1
@@ -358,6 +359,11 @@ class WorkflowLoader:
                 if isinstance(v_node, yaml.MappingNode):
                     for ek_node, _ev_node in v_node.value:
                         workflow_env_lines[str(ek_node.value)] = ek_node.start_mark.line + 1
+
+            elif key_raw == "defaults":
+                defaults, _ = _node_to_python(v_node)
+                if isinstance(defaults, dict) and isinstance(defaults.get("run"), dict):
+                    workflow_shell = str(defaults["run"].get("shell", ""))
 
             elif key_raw == "jobs":
                 has_jobs_key = True
@@ -434,6 +440,7 @@ class WorkflowLoader:
             jobs=jobs_dict,
             line=workflow_line,
             raw_content=raw_content,
+            default_shell=workflow_shell,
         )
 
         return ParseResult(workflow=workflow, errors=[], file_path=file_path)
@@ -502,6 +509,7 @@ class WorkflowLoader:
         services_line: int | None = None
         uses_line: int | None = None
 
+        job_shell = ""
         for k_node, v_node in job_node.value:
             k = str(k_node.value)
             k_line = k_node.start_mark.line + 1
@@ -583,6 +591,11 @@ class WorkflowLoader:
                     except (ValueError, TypeError):
                         pass
 
+            elif k == "defaults":
+                defaults, _ = _node_to_python(v_node)
+                if isinstance(defaults, dict) and isinstance(defaults.get("run"), dict):
+                    job_shell = str(defaults["run"].get("shell", ""))
+
             elif k == "steps":
                 if isinstance(v_node, yaml.SequenceNode):
                     steps = self._build_steps(v_node)
@@ -615,6 +628,8 @@ class WorkflowLoader:
             container_image_line=container_image_line,
             services=services,
             services_line=services_line,
+            default_shell=job_shell,
+            end_line=job_node.end_mark.line,
         )
 
     def _build_steps(self, steps_node: yaml.SequenceNode) -> list[Step]:
@@ -635,6 +650,7 @@ class WorkflowLoader:
             step_env: dict[str, Any] = {}
             if_condition: str = ""
             if_line: int | None = None
+            shell = ""
             continue_on_error: Any = None
             continue_on_error_line: int | None = None
 
@@ -659,6 +675,8 @@ class WorkflowLoader:
                     w_val, _ = _node_to_python(v_node)
                     if isinstance(w_val, dict):
                         with_params = w_val
+                elif k == "shell":
+                    shell = str(v_node.value) if isinstance(v_node, yaml.ScalarNode) else "unsupported"
                 elif k == "env":
                     e_val, _ = _node_to_python(v_node)
                     if isinstance(e_val, dict):
@@ -689,6 +707,8 @@ class WorkflowLoader:
                     run_line=run_line,
                     if_condition=if_condition,
                     if_line=if_line,
+                    shell=shell,
+                    end_line=step_node.end_mark.line,
                     continue_on_error=continue_on_error,
                     continue_on_error_line=continue_on_error_line,
                 )

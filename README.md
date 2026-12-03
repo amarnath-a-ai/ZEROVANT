@@ -1,6 +1,6 @@
 # ZEROVANT CI/CD Pipeline Security Auditor
 
-ZEROVANT statically audits GitHub Actions workflows from a GitHub repository, a local file or directory, or pasted YAML. It reports 30 deterministic rules, correlates 10 chain types, scores risk on a 0–100 scale, and stores scan history in SQLite or hosted PostgreSQL. The dashboard shows evidence, remediation, graphs, and scan comparisons. Workflow code is never executed by the scanner.
+ZEROVANT statically audits GitHub Actions workflows from a GitHub repository, a local file or directory, or pasted YAML. It reports 32 deterministic rules, correlates 10 chain types, scores risk on a 0–100 scale, and stores scan history in SQLite or hosted PostgreSQL. The dashboard shows evidence, remediation, graphs, and scan comparisons. Workflow code is never executed by the scanner.
 
 ## Install and verify from a fresh clone
 

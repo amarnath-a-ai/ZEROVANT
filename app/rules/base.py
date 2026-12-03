@@ -9,6 +9,7 @@ from enum import Enum
 from typing import Any
 
 from app.parser.model import Workflow
+from app.secret_scan import CURRENT, redact_literals
 
 SECRET_TOKEN_PATTERN = re.compile(
     r"\b((?:gh[pousr]_[A-Za-z0-9_]{10,})|(?:github_pat_[A-Za-z0-9_]{10,})|(?:AKIA[0-9A-Z]{16})|(?:sk-ant-[A-Za-z0-9_-]{10,})|(?:sk-[A-Za-z0-9_-]{10,})|(?:glpat-[A-Za-z0-9_-]{10,}))\b"
@@ -26,7 +27,7 @@ TOKEN_PREFIXES = ("ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "AKIA",
 
 
 def _configured_secrets():
-    return tuple(secret for name in SECRET_SETTINGS if (secret := os.environ.get(name)))
+    return (*CURRENT.get(), *(secret for name in SECRET_SETTINGS if (secret := os.environ.get(name))))
 
 
 def redact_secret_value(text: str) -> str:
@@ -48,7 +49,7 @@ def _redact(text, secrets):
         text = PEM_BLOCK_PATTERN.sub("[REDACTED PRIVATE KEY]", text)
     if any(prefix in text for prefix in TOKEN_PREFIXES):
         text = SECRET_TOKEN_PATTERN.sub(_mask, text)
-    return text
+    return redact_literals(text)
 
 
 def redact_report(value):
@@ -60,7 +61,7 @@ def _redact_report(value, secrets):
     if isinstance(value, str):
         return _redact(value, secrets)
     if isinstance(value, dict):
-        return {key: _redact_report(item, secrets) for key, item in value.items()}
+        return {(_redact(key, secrets) if isinstance(key, str) else key): _redact_report(item, secrets) for key, item in value.items()}
     if isinstance(value, list):
         return [_redact_report(item, secrets) for item in value]
     return value
@@ -95,10 +96,11 @@ class Finding:
     advisories: dict[str, Any] | None = None
 
     def __post_init__(self):
-        if self.step:
-            self.step = redact_secret_value(self.step)
-        if self.evidence:
-            self.evidence = redact_secret_value(self.evidence)
+        secrets = _configured_secrets()
+        for name in ("title", "file", "job", "step", "evidence"):
+            value = getattr(self, name)
+            if value:
+                setattr(self, name, _redact(value, secrets))
         if not self.fingerprint:
             self.fingerprint = self.compute_fingerprint()
 
@@ -119,7 +121,7 @@ class Finding:
         if self.advisories is None:
             del d["advisories"]
         d["severity"] = self.severity.value if isinstance(self.severity, Severity) else str(self.severity)
-        return d
+        return redact_report(d)
 
 
 class BaseRule(ABC):

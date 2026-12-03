@@ -22,7 +22,7 @@ class ExcessivePermissionsRule(BaseRule):
     id = "R002"
     name = "excessive_permissions"
     description = (
-        "Workflow or job omits explicit permissions block (defaulting to write-all) "
+        "Workflow or job omits explicit permissions block (external defaults are unknown) "
         "or specifies excessive explicit write scopes"
     )
     default_severity = Severity.HIGH
@@ -91,7 +91,7 @@ class ExcessivePermissionsRule(BaseRule):
                     Finding(
                         id=f"f-r002-{len(findings)+1:04d}",
                         rule_id=self.id,
-                        title="Omitted Permissions Block (Defaulting to Permissive Token)",
+                        title="Omitted Permissions Block (External Defaults Unknown)",
                         severity=Severity.MEDIUM,
                         file=workflow.file_path,
                         job=job_id,
@@ -99,7 +99,7 @@ class ExcessivePermissionsRule(BaseRule):
                         line=job.line,
                         evidence=(
                             f"Job '{job_id}' and top-level workflow omit explicit 'permissions:' configuration. "
-                            "GITHUB_TOKEN permissions will default to repository settings (often write-all by default)."
+                            "Effective GITHUB_TOKEN permissions depend on enterprise, organization, repository and event settings not visible here."
                         ),
                         tags=list(self.tags),
                         base_score=6.0,

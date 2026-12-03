@@ -8,6 +8,8 @@ from app.explain import RemediationExplainer
 from app.ingest import GitHubClient
 from app.parser import load_workflows
 from app.parser.model import Workflow
+from app.reporting import serialize_scoring
+from app.secret_scan import secret_scope
 from app.storage.repository import ScanRepository, synthetic_repo_identity
 
 MAX_STORED_FINDINGS = 1000
@@ -122,44 +124,46 @@ def run_scan(
     if not workflows and workflow_snapshot != []:
         raise IncompleteWorkflowScan("No workflow definitions were found.")
 
-    findings, chains, scoring_result = analyze_workflows(workflows)
-    if len(findings) > MAX_STORED_FINDINGS or len(chains) > MAX_STORED_CHAINS:
-        raise IncompleteWorkflowScan("Scan output exceeds the storage limit. Reduce the workflow set and retry.")
-    repo_score = scoring_result.repo_score
-    if repo_score >= 75.0:
-        risk_level = "CRITICAL"
-    elif repo_score >= 50.0:
-        risk_level = "HIGH"
-    elif repo_score >= 25.0:
-        risk_level = "MEDIUM"
-    else:
-        risk_level = "LOW"
+    with secret_scope(workflows):
+        findings, chains, scoring_result = analyze_workflows(workflows)
+        if len(findings) > MAX_STORED_FINDINGS or len(chains) > MAX_STORED_CHAINS:
+            raise IncompleteWorkflowScan("Scan output exceeds the storage limit. Reduce the workflow set and retry.")
+        score_data = serialize_scoring(scoring_result)
+        repo_score = score_data["repo_score"]
+        if repo_score >= 75.0:
+            risk_level = "CRITICAL"
+        elif repo_score >= 50.0:
+            risk_level = "HIGH"
+        elif repo_score >= 25.0:
+            risk_level = "MEDIUM"
+        else:
+            risk_level = "LOW"
 
-    # 5. Explainability & Remediation
-    explainer = RemediationExplainer(anthropic_api_key=anthropic_api_key, enable_llm=use_llm)
-    scan_explanation = explainer.explain_all(findings, chains, workflows)
+        # 5. Explainability & Remediation
+        explainer = RemediationExplainer(anthropic_api_key=anthropic_api_key, enable_llm=use_llm)
+        scan_explanation = explainer.explain_all(findings, chains, workflows)
 
-    # 6. Database Storage
-    repo_mgr = repository or ScanRepository(db_path=db_path)
-    repo_id = repo_mgr.get_or_create_repo(name=target_name, url=target_url)
+        # 6. Database Storage
+        repo_mgr = repository or ScanRepository(db_path=db_path)
+        repo_id = repo_mgr.get_or_create_repo(name=target_name, url=target_url)
 
-    scan_id = repo_mgr.save_scan(
-        repo_id=repo_id,
-        scan_data={
-            "id": scan_id,
-            "commit_sha": commit_sha,
-            "ref": ref,
-            "repo_score": repo_score,
-            "risk_level": risk_level,
-            "finding_count": len(findings),
-            "chain_count": len(chains),
-            "source_type": resolved_source_type,
-            "severity_distribution": scoring_result.severity_distribution,
-            "findings": findings,
-            "chains": chains,
-            "explanations": scan_explanation.findings,
-            "workflows": workflows,
-        },
-    )
+        scan_id = repo_mgr.save_scan(
+            repo_id=repo_id,
+            scan_data={
+                "id": scan_id,
+                "commit_sha": commit_sha,
+                "ref": ref,
+                "repo_score": repo_score,
+                "risk_level": risk_level,
+                "finding_count": len(findings),
+                "chain_count": len(chains),
+                "source_type": resolved_source_type,
+                "severity_distribution": score_data["severity_distribution"],
+                "findings": findings,
+                "chains": chains,
+                "explanations": scan_explanation.findings,
+                "workflows": workflows,
+            },
+        )
 
-    return scan_id
+        return scan_id

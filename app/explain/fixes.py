@@ -305,6 +305,9 @@ def generate_fix_diff(finding: Finding, raw_workflow: str = "") -> str:
     raw = get_raw_workflow(finding, raw_workflow)
     file_label = finding.file or "workflow.yml"
 
+    if raw and redact_secret_value(raw) != raw:
+        return _generate_fallback_diff(finding, file_label)
+
     if raw and len(raw) <= 64 * 1024:
         fixed = apply_mechanical_fix(finding, raw)
         if fixed and fixed != raw:

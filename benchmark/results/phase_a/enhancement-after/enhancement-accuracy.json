@@ -1,0 +1,627 @@
+{
+  "all": {
+    "tp": 26,
+    "fp": 0,
+    "fn": 0,
+    "tn": 38,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+  },
+  "per_rule": {
+    "R005": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "tn": 16,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "insecure-tls": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 0,
+      "tn": 11,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "world-writable-permissions": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 0,
+      "tn": 11,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "reserved": {
+    "tp": 4,
+    "fp": 0,
+    "fn": 0,
+    "tn": 8,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+  },
+  "cases": [
+    {
+      "id": "secret-workflow-password",
+      "rule": "R005",
+      "expected": true,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "secret-workflow-reference",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-workflow-placeholder",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-workflow-hash",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-workflow-aws-example",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": false
+    },
+    {
+      "id": "secret-workflow-literal",
+      "rule": "R005",
+      "expected": true,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "secret-job-password",
+      "rule": "R005",
+      "expected": true,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "secret-job-reference",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-job-placeholder",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-job-hash",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": false
+    },
+    {
+      "id": "secret-job-aws-example",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-job-literal",
+      "rule": "R005",
+      "expected": true,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "secret-step-password",
+      "rule": "R005",
+      "expected": true,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "secret-step-reference",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-step-placeholder",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": false
+    },
+    {
+      "id": "secret-step-hash",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-step-aws-example",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-step-literal",
+      "rule": "R005",
+      "expected": true,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "secret-input-password",
+      "rule": "R005",
+      "expected": true,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "secret-input-reference",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": false
+    },
+    {
+      "id": "secret-input-placeholder",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-input-hash",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-input-aws-example",
+      "rule": "R005",
+      "expected": false,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "secret-input-literal",
+      "rule": "R005",
+      "expected": true,
+      "rationale": "Literal sensitive assignment requires review; full secret references, documented examples and public hashes do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "tls-command-00",
+      "rule": "insecure-tls",
+      "expected": true,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": true
+    },
+    {
+      "id": "tls-command-01",
+      "rule": "insecure-tls",
+      "expected": true,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "tls-command-02",
+      "rule": "insecure-tls",
+      "expected": true,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "tls-command-03",
+      "rule": "insecure-tls",
+      "expected": true,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "tls-command-04",
+      "rule": "insecure-tls",
+      "expected": false,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "tls-command-05",
+      "rule": "insecure-tls",
+      "expected": false,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": false
+    },
+    {
+      "id": "tls-command-06",
+      "rule": "insecure-tls",
+      "expected": false,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "tls-command-07",
+      "rule": "insecure-tls",
+      "expected": false,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "tls-command-08",
+      "rule": "insecure-tls",
+      "expected": false,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "tls-command-09",
+      "rule": "insecure-tls",
+      "expected": false,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "tls-command-10",
+      "rule": "insecure-tls",
+      "expected": true,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": true
+    },
+    {
+      "id": "tls-command-11",
+      "rule": "insecure-tls",
+      "expected": false,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "tls-command-12",
+      "rule": "insecure-tls",
+      "expected": false,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "tls-command-13",
+      "rule": "insecure-tls",
+      "expected": true,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "tls-command-14",
+      "rule": "insecure-tls",
+      "expected": true,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "tls-command-15",
+      "rule": "insecure-tls",
+      "expected": false,
+      "rationale": "Executable downloader option disables TLS verification; documentation, option values and secure requests do not.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": false
+    },
+    {
+      "id": "tls-env-GIT_SSL_NO_VERIFY-true",
+      "rule": "insecure-tls",
+      "expected": true,
+      "rationale": "Explicit TLS bypass environment configuration versus secure value.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "tls-env-GIT_SSL_NO_VERIFY-false",
+      "rule": "insecure-tls",
+      "expected": false,
+      "rationale": "Explicit TLS bypass environment configuration versus secure value.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "tls-env-NODE_TLS_REJECT_UNAUTHORIZED-0",
+      "rule": "insecure-tls",
+      "expected": true,
+      "rationale": "Explicit TLS bypass environment configuration versus secure value.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "tls-env-NODE_TLS_REJECT_UNAUTHORIZED-1",
+      "rule": "insecure-tls",
+      "expected": false,
+      "rationale": "Explicit TLS bypass environment configuration versus secure value.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "filesystem-00",
+      "rule": "world-writable-permissions",
+      "expected": true,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": true
+    },
+    {
+      "id": "filesystem-01",
+      "rule": "world-writable-permissions",
+      "expected": true,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "filesystem-02",
+      "rule": "world-writable-permissions",
+      "expected": true,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "filesystem-03",
+      "rule": "world-writable-permissions",
+      "expected": true,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "filesystem-04",
+      "rule": "world-writable-permissions",
+      "expected": true,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "filesystem-05",
+      "rule": "world-writable-permissions",
+      "expected": true,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": true
+    },
+    {
+      "id": "filesystem-06",
+      "rule": "world-writable-permissions",
+      "expected": false,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "filesystem-07",
+      "rule": "world-writable-permissions",
+      "expected": false,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "filesystem-08",
+      "rule": "world-writable-permissions",
+      "expected": false,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "filesystem-09",
+      "rule": "world-writable-permissions",
+      "expected": false,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "filesystem-10",
+      "rule": "world-writable-permissions",
+      "expected": false,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": false
+    },
+    {
+      "id": "filesystem-11",
+      "rule": "world-writable-permissions",
+      "expected": false,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "filesystem-12",
+      "rule": "world-writable-permissions",
+      "expected": false,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "filesystem-13",
+      "rule": "world-writable-permissions",
+      "expected": false,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "filesystem-14",
+      "rule": "world-writable-permissions",
+      "expected": true,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "filesystem-15",
+      "rule": "world-writable-permissions",
+      "expected": false,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": true,
+      "observed": false
+    },
+    {
+      "id": "filesystem-16",
+      "rule": "world-writable-permissions",
+      "expected": false,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    },
+    {
+      "id": "filesystem-17",
+      "rule": "world-writable-permissions",
+      "expected": true,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "filesystem-18",
+      "rule": "world-writable-permissions",
+      "expected": true,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": true
+    },
+    {
+      "id": "filesystem-19",
+      "rule": "world-writable-permissions",
+      "expected": false,
+      "rationale": "Explicit other-user write bit on a path; executable-only or owner-only access is not flagged.",
+      "cohort": "author-labelled",
+      "holdout": false,
+      "observed": false
+    }
+  ]
+}

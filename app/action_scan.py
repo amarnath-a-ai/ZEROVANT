@@ -21,7 +21,10 @@ from app.ingest.github_client import (
     GitHubClientError,
 )
 from app.parser import load_workflows
-from app.rules.base import Severity, redact_secret_value
+from app.reporting import build_result
+from app.rules.base import Severity
+from app.rules.registry import RuleEvaluationError
+from app.secret_scan import secret_scope
 
 EVENTS = {"push", "pull_request", "workflow_dispatch", "schedule"}
 SHA = re.compile(r"[a-f0-9]{40}")
@@ -164,28 +167,30 @@ def audit(config: ActionConfig, snapshot: list[tuple[str, str]]) -> dict:
         workflows.append(parsed[0].workflow)
     if not workflows:
         raise ActionInputError("There were no workflow definitions to audit.")
-    findings, chains, scores = analyze_workflows(workflows)
-    exceeded = (
-        (config.max_risk is not None and scores.repo_score > config.max_risk)
-        or (config.min_severity is not None
-            and any(SEVERITIES.index(f.severity) <= SEVERITIES.index(config.min_severity) for f in findings))
-    )
-    # Repository-controlled evidence, names, commands and remediation never enter the reports.
-    return {
-        "schema_version": 1,
-        "provenance": config.context(),
-        "workflows": len(workflows),
-        "scoring": {"repo_score": scores.repo_score, "severity_distribution": scores.severity_distribution},
-        "findings": [
-            {"rule_id": f.rule_id, "severity": f.severity.value, "file": redact_secret_value(f.file),
-             "line": f.line, "score": scores.finding_scores[f.id]}
-            for f in findings
-        ],
-        "chains": [{"type": c.chain_type.value, "score": scores.chain_scores[c.id]} for c in chains],
-        "policy": {"status": "threshold_exceeded" if exceeded else "passed",
-                   "enforce": config.fail, "max_risk": config.max_risk,
-                   "min_severity": config.min_severity.value if config.min_severity else None},
-    }
+    with secret_scope(workflows):
+        findings, chains, scores = analyze_workflows(workflows)
+        exceeded = (
+            (config.max_risk is not None and scores.repo_score > config.max_risk)
+            or (config.min_severity is not None
+                and any(SEVERITIES.index(f.severity) <= SEVERITIES.index(config.min_severity) for f in findings))
+        )
+        shared = build_result(findings, chains, scores, repository=config.repository, commit_sha=config.commit, minimal=True)
+        # Repository-controlled evidence, names, commands and remediation never enter the reports.
+        return {
+            "schema_version": 1,
+            "provenance": config.context(),
+            "workflows": len(workflows),
+            "scoring": {"repo_score": scores.repo_score, "severity_distribution": scores.severity_distribution},
+            "findings": [
+                {"rule_id": f["rule_id"], "severity": f["severity"], "file": f["file"],
+                 "line": f["line"], "score": scores.finding_scores[f["id"]]}
+                for f in shared["findings"]
+            ],
+            "chains": [{"type": c.chain_type.value, "score": scores.chain_scores[c.id]} for c in chains],
+            "policy": {"status": "threshold_exceeded" if exceeded else "passed",
+                       "enforce": config.fail, "max_risk": config.max_risk,
+                       "min_severity": config.min_severity.value if config.min_severity else None},
+        }
 
 
 def markdown_summary(report: dict) -> str:
@@ -262,7 +267,7 @@ def main(argv=None, env=None) -> int:
     except ActionInputError as exc:
         print(f"ZEROVANT: {exc}", file=sys.stderr)
         return 2
-    except (GitHubClientError, OSError, ValueError, RecursionError):
+    except (GitHubClientError, OSError, ValueError, RecursionError, RuleEvaluationError):
         print("ZEROVANT: commit retrieval or report generation failed.", file=sys.stderr)
         return 2
     return int(config.fail and result["policy"]["status"] == "threshold_exceeded")

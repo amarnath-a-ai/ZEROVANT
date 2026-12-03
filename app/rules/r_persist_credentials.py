@@ -1,8 +1,11 @@
 """Rule 11: persist-credentials: actions/checkout without persist-credentials: false."""
 
-from app.config import TRUSTED_ACTION_OWNERS
+from app.config import TRUSTED_ACTION_OWNERS, UNTRUSTED_CONTEXT_PATTERNS
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
+from app.rules.context import is_checkout
+from app.rules.r_curl_pipe_shell import downloads_into_interpreter
+from app.rules.shell import supports_posix
 
 
 class PersistCredentialsRule(BaseRule):
@@ -12,8 +15,8 @@ class PersistCredentialsRule(BaseRule):
     name = "persist_credentials"
     description = (
         "actions/checkout executed without 'persist-credentials: false' in a job that later uses "
-        "third-party actions, uploads artifacts, or pushes. By default, checkout stores "
-        "the privileged repository token in .git/config, where third-party actions or artifacts can leak it."
+        "third-party actions, uploads artifacts, or pushes. Persisted authentication can remain available "
+        "to later job operations; its storage mechanism depends on the checkout version."
     )
     default_severity = Severity.HIGH
     category = "credentials"
@@ -34,7 +37,7 @@ class PersistCredentialsRule(BaseRule):
                 continue
 
             for idx, step in enumerate(job.steps):
-                if not step.uses or "checkout" not in step.uses.lower():
+                if not is_checkout(step):
                     continue
 
                 persist_val = str(step.with_params.get("persist-credentials", "true")).strip().lower()
@@ -60,6 +63,15 @@ class PersistCredentialsRule(BaseRule):
                             risk_reason = f"subsequent third-party action '{sub_step.uses}'"
                             break
 
+                    # Observable injection/download sinks can expose retained credentials.
+                    if sub_step.run and (
+                        any(pattern.search(sub_step.run) for pattern in UNTRUSTED_CONTEXT_PATTERNS)
+                        or (supports_posix(workflow, job, sub_step) and downloads_into_interpreter(sub_step.run))
+                    ):
+                        has_risky_subsequent_step = True
+                        risk_reason = "subsequent untrusted interpolation or remote script execution"
+                        break
+
                     # 3. Executes git push
                     if sub_step.run and "git push" in sub_step.run.lower():
                         has_risky_subsequent_step = True
@@ -73,7 +85,7 @@ class PersistCredentialsRule(BaseRule):
                         Finding(
                             id=f"f-persist-cred-{len(findings)+1:04d}",
                             rule_id=self.id,
-                            title="actions/checkout Leaves Credential in .git/config",
+                            title="actions/checkout Persists Repository Authentication",
                             severity=self.default_severity,
                             file=workflow.file_path,
                             job=job_id,
@@ -81,8 +93,8 @@ class PersistCredentialsRule(BaseRule):
                             line=finding_line,
                             evidence=(
                                 f"Step '{step_display}' runs actions/checkout without 'persist-credentials: false' "
-                                f"in a job with {risk_reason}. The GITHUB_TOKEN remains stored in plain text inside "
-                                ".git/config on the runner filesystem, exposing it to potential exfiltration."
+                                f"in a job with {risk_reason}. Persisted authentication remains available to later "
+                                "job operations. Storage and exposure depend on the checkout version and runner context."
                             ),
                             tags=list(self.tags),
                             base_score=7.8,

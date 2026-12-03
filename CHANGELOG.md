@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Integrated Phase A (2026-12-03)
+
+- Expand R005 and scoped output redaction; add contextual TLS and world-writable chmod checks (32 total).
+- Correct OIDC overrides, checkout/download contexts, chain IDs, duplicate scoring and fail-closed rule errors. Preserve legacy interfaces and add internal result schema.
+- Add author-labelled gap benchmarks, privacy/parity regressions and measured performance evidence. See docs/reports/phase_a_security_engine.md for limitations, 780 unique passing tests and review gate. No deployment.
+
 ## Revised Phase A · Investigation checkpoint
 
 - Expand existing cross-interface parity checks to the synthetic corpus and hosted guest route, including malformed-input rejection.

@@ -4,6 +4,7 @@ import re
 
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
+from app.rules.context import is_checkout
 
 # Patterns referencing untrusted pull request head references
 PR_HEAD_REF_PATTERNS = [
@@ -45,14 +46,7 @@ class PrTargetCheckoutRule(BaseRule):
                 continue
 
             for step in job.steps:
-                # Check for actions/checkout step
-                is_checkout = False
-                if step.uses and "checkout" in step.uses.lower():
-                    is_checkout = True
-                elif step.name and "checkout" in step.name.lower():
-                    is_checkout = True
-
-                if not is_checkout:
+                if not is_checkout(step):
                     continue
 
                 # Inspect ref parameter in with_params

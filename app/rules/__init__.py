@@ -12,6 +12,7 @@ from app.rules.r_dispatch_input_injection import DispatchInputInjectionRule
 from app.rules.r_excessive_permissions import ExcessivePermissionsRule
 from app.rules.r_github_env_injection import GitHubEnvInjectionRule
 from app.rules.r_insecure_commands_enabled import InsecureCommandsEnabledRule
+from app.rules.r_insecure_tls import InsecureTLSRule
 from app.rules.r_known_vulnerable_action import KnownVulnerableActionRule
 from app.rules.r_long_lived_credentials import LongLivedCredentialsRule
 from app.rules.r_missing_timeout import MissingTimeoutRule
@@ -31,6 +32,7 @@ from app.rules.r_unpinned_action import UnpinnedActionRule
 from app.rules.r_unpinned_docker_image import UnpinnedDockerImageRule
 from app.rules.r_unpinned_reusable_workflow import UnpinnedReusableWorkflowRule
 from app.rules.r_workflow_run_untrusted_artifact import WorkflowRunUntrustedArtifactRule
+from app.rules.r_world_writable import WorldWritableRule
 from app.rules.registry import RuleRegistry, default_registry
 
 CORE_RULES = [
@@ -78,7 +80,9 @@ BATCH_D_RULES = [
     KnownVulnerableActionRule,
 ]
 
-ALL_RULES = CORE_RULES + BATCH_A_RULES + BATCH_B_RULES + BATCH_C_RULES + BATCH_D_RULES
+PHASE_A_RULES = [InsecureTLSRule, WorldWritableRule]
+
+ALL_RULES = CORE_RULES + BATCH_A_RULES + BATCH_B_RULES + BATCH_C_RULES + BATCH_D_RULES + PHASE_A_RULES
 
 for rule_cls in ALL_RULES:
     default_registry.register(rule_cls)

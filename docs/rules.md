@@ -1,6 +1,6 @@
-# Security Rules Specification (30 Rules)
+# Security Rules Specification (32 Rules)
 
-The CI/CD Pipeline Security Auditor implements 30 deterministic static security analysis rules covering GitHub Actions CI/CD supply chain risks, secret exfiltration, permission escalation, and operational hygiene.
+The CI/CD Pipeline Security Auditor implements 32 deterministic static security analysis rules covering GitHub Actions CI/CD supply chain risks, secret exfiltration, permission escalation, and operational hygiene.
 
 ## Examples and severity rationale
 
@@ -126,3 +126,20 @@ While 17 rules in the engine have fully deterministic mechanical fixes that can 
 | `R009` (`self-hosted-runner`) | Infrastructure Security | Deciding whether to migrate to GitHub-hosted cloud runners (`ubuntu-latest`) or deploy an ephemeral runner autoscaling infrastructure (e.g. Actions Runner Controller) is an infrastructure architecture decision. |
 | `R010` (`third-party-action`) | Supply Chain | Organizations must evaluate whether to vendor the third-party action internally, fork it into their enterprise organization, or audit and pin the external upstream version. |
 
+
+
+## Integrated Phase A additions and contextual corrections
+
+### insecure-tls — explicit TLS verification bypass
+
+Medium, high pattern confidence; CWE-295. Checks simple POSIX curl `-k`/`--insecure`, wget `--no-check-certificate`, and recognized GIT_SSL_NO_VERIFY/NODE_TLS_REJECT_UNAUTHORIZED settings. Inherited workflow/job/step settings respect leading command assignment overrides. Actual interception is not established. Example: `curl -k https://example.invalid/file`; safe alternative: `curl --cacert trusted-ca.pem https://example.invalid/file`. Review CA provenance. Quoted examples and header arguments are not flags. Complex shell grammar and other language TLS libraries are deferred. Remediation is guidance only. See curl's official certificate-verification documentation.
+
+### world-writable-permissions — explicit other-user write access
+
+Medium, high pattern confidence; CWE-732. Checks simple POSIX chmod with numeric other-write bits (for example 777/666) or symbolic o/a write grants and a target path. Example: `chmod -R 777 build`; a narrower example is `chmod 750 build` when only the owner/group require access. That replacement is not automatically valid for all repositories. `chmod +x`, ordinary owner/group-only modes and quoted examples do not establish this issue. Unknown shells, runtime ownership, umask, container isolation and legitimate shared-directory needs can change impact. Guidance only; no automatic patch.
+
+### Updated R005 and existing contextual rules
+
+R005 now observes recognizable literals across bounded workflow text and sensitive assignments, with scoped redaction before output. Provider-shaped credentials are High; generic sensitive assignments Medium. Valid secret/environment expressions, known examples/placeholders, public keys and common SHA/hash forms are conservatively excluded. Example: `DATABASE_PASSWORD: SyntheticOnly_example_42`; safe pattern: `DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}`. No active credential is inferred. Encoded/split/generated values and arbitrary language semantics are not comprehensively covered; no entropy-only detector is claimed.
+
+OIDC now respects explicit job overrides. Checkout uses parsed exact action identity and flags persistence only with an observable subsequent risk. Remote curl/wget-to-shell detection uses simple command tokens rather than quoted/comment text. These checks still cannot prove external IAM, branch protection or execution reachability. Review the measured false positives and deferred gaps in `reports/phase_a_security_engine.md`.

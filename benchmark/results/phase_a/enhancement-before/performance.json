@@ -1,0 +1,145 @@
+{
+  "python": "3.11.9",
+  "platform": "Windows",
+  "samples": 30,
+  "workloads": {
+    "small": {
+      "parse": {
+        "median_ms": 0.369,
+        "p95_ms": 0.455
+      },
+      "detect": {
+        "median_ms": 0.022,
+        "p95_ms": 0.033
+      },
+      "correlate": {
+        "median_ms": 0.002,
+        "p95_ms": 0.005
+      },
+      "serialize": {
+        "median_ms": 0.004,
+        "p95_ms": 0.007
+      },
+      "total": {
+        "median_ms": 0.396,
+        "p95_ms": 0.499
+      },
+      "peak_python_allocated_bytes": 13998
+    },
+    "medium": {
+      "parse": {
+        "median_ms": 1.186,
+        "p95_ms": 1.42
+      },
+      "detect": {
+        "median_ms": 0.119,
+        "p95_ms": 0.145
+      },
+      "correlate": {
+        "median_ms": 0.003,
+        "p95_ms": 0.005
+      },
+      "serialize": {
+        "median_ms": 0.005,
+        "p95_ms": 0.009
+      },
+      "total": {
+        "median_ms": 1.314,
+        "p95_ms": 1.563
+      },
+      "peak_python_allocated_bytes": 30960
+    },
+    "large": {
+      "parse": {
+        "median_ms": 16.913,
+        "p95_ms": 18.47
+      },
+      "detect": {
+        "median_ms": 1.912,
+        "p95_ms": 2.307
+      },
+      "correlate": {
+        "median_ms": 0.007,
+        "p95_ms": 0.01
+      },
+      "serialize": {
+        "median_ms": 0.013,
+        "p95_ms": 0.019
+      },
+      "total": {
+        "median_ms": 18.928,
+        "p95_ms": 20.684
+      },
+      "peak_python_allocated_bytes": 368560
+    },
+    "snapshot": {
+      "parse": {
+        "median_ms": 7.589,
+        "p95_ms": 8.69
+      },
+      "detect": {
+        "median_ms": 0.307,
+        "p95_ms": 0.459
+      },
+      "correlate": {
+        "median_ms": 0.014,
+        "p95_ms": 0.017
+      },
+      "serialize": {
+        "median_ms": 0.018,
+        "p95_ms": 0.021
+      },
+      "total": {
+        "median_ms": 7.939,
+        "p95_ms": 9.088
+      },
+      "peak_python_allocated_bytes": 46894
+    },
+    "many-findings": {
+      "parse": {
+        "median_ms": 5.617,
+        "p95_ms": 5.934
+      },
+      "detect": {
+        "median_ms": 2.942,
+        "p95_ms": 3.322
+      },
+      "correlate": {
+        "median_ms": 0.184,
+        "p95_ms": 0.259
+      },
+      "serialize": {
+        "median_ms": 2.715,
+        "p95_ms": 3.42
+      },
+      "total": {
+        "median_ms": 11.543,
+        "p95_ms": 12.755
+      },
+      "peak_python_allocated_bytes": 841558
+    },
+    "bounded-adversarial": {
+      "parse": {
+        "median_ms": 6.524,
+        "p95_ms": 6.95
+      },
+      "detect": {
+        "median_ms": 0.596,
+        "p95_ms": 0.72
+      },
+      "correlate": {
+        "median_ms": 0.004,
+        "p95_ms": 0.006
+      },
+      "serialize": {
+        "median_ms": 0.008,
+        "p95_ms": 0.012
+      },
+      "total": {
+        "median_ms": 7.138,
+        "p95_ms": 7.612
+      },
+      "peak_python_allocated_bytes": 103620
+    }
+  }
+}

@@ -656,7 +656,7 @@ def test_fingerprint_stability_all_30_rules():
     from app.rules import default_registry
 
     rules = default_registry.list_rules()
-    assert len(rules) == 30
+    assert len(rules) == 32
 
     for rule in rules:
         f_early = Finding(

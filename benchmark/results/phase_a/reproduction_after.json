@@ -1,0 +1,75 @@
+{
+  "risk": 99.528227,
+  "findings": [
+    {
+      "rule": "R002",
+      "severity": "HIGH",
+      "line": 8
+    },
+    {
+      "rule": "oidc-write-untrusted",
+      "severity": "HIGH",
+      "line": 8
+    },
+    {
+      "rule": "R005",
+      "severity": "MEDIUM",
+      "line": 13
+    },
+    {
+      "rule": "R005",
+      "severity": "MEDIUM",
+      "line": 14
+    },
+    {
+      "rule": "missing-timeout",
+      "severity": "LOW",
+      "line": 17
+    },
+    {
+      "rule": "persist-credentials",
+      "severity": "HIGH",
+      "line": 21
+    },
+    {
+      "rule": "R001",
+      "severity": "HIGH",
+      "line": 22
+    },
+    {
+      "rule": "R001",
+      "severity": "HIGH",
+      "line": 27
+    },
+    {
+      "rule": "R006",
+      "severity": "MEDIUM",
+      "line": 35
+    },
+    {
+      "rule": "R004",
+      "severity": "CRITICAL",
+      "line": 38
+    },
+    {
+      "rule": "curl-pipe-shell",
+      "severity": "HIGH",
+      "line": 41
+    },
+    {
+      "rule": "insecure-tls",
+      "severity": "MEDIUM",
+      "line": 41
+    },
+    {
+      "rule": "world-writable-permissions",
+      "severity": "MEDIUM",
+      "line": 44
+    }
+  ],
+  "chains": [
+    "injection-to-exfil",
+    "credential-persistence",
+    "oidc-abuse"
+  ]
+}

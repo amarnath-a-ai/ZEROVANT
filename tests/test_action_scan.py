@@ -12,6 +12,7 @@ import yaml
 from app import create_app
 from app.action_scan import ActionConfig, ActionInputError, CommitWorkflows, main
 from app.ingest.github_client import GitHubClient, GitHubNetworkError, GitHubRateLimitError
+from benchmark.phase_a_cases import cases as enhancement_cases
 from cli import main as cli_main
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -219,11 +220,12 @@ PARITY_CORPUS = sorted(
 )
 
 
-@pytest.mark.parametrize("fixture", PARITY_CORPUS, ids=lambda path: path.stem)
+@pytest.mark.parametrize("fixture", PARITY_CORPUS + enhancement_cases(), ids=lambda value: value.stem if isinstance(value, Path) else value["id"])
 def test_cli_web_and_action_share_findings_and_scoring(runner, tmp_path, monkeypatch, capsys, fixture):
-    source = fixture.read_text(encoding="utf-8")
-    invalid = fixture.name in {"edge_empty.yml", "edge_malformed.yml"}
-    error_status = 400 if fixture.name == "edge_empty.yml" else 422
+    source = fixture.read_text(encoding="utf-8") if isinstance(fixture, Path) else fixture["source"]
+    name = fixture.name if isinstance(fixture, Path) else fixture["id"]
+    invalid = name in {"edge_empty.yml", "edge_malformed.yml"}
+    error_status = 400 if name == "edge_empty.yml" else 422
     path = tmp_path / "workflows"
     path.mkdir()
     (path / "ci.yml").write_text(source, encoding="utf-8")

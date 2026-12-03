@@ -13,6 +13,7 @@ from yaml.tokens import AliasToken, AnchorToken, TagToken
 from app.analysis import analyze_workflows
 from app.parser import load_workflows
 from app.rules.base import redact_secret_value
+from app.secret_scan import secret_scope
 
 SUPPORTED_FIXES = {
     "missing-timeout": "A 15-minute limit may stop legitimate long-running jobs. Review job duration.",
@@ -218,6 +219,7 @@ def validate_fix(snapshot, *, path, fingerprint, rule):
     # Zero context avoids showing neighboring source or credentials in the preview.
     patch = "".join(difflib.unified_diff(original.splitlines(keepends=True), updated.splitlines(keepends=True),
                                         fromfile="before", tofile="after", n=0))
-    if not patch or len(patch) > 4096 or redact_secret_value(patch) != patch:
-        raise ManualReview("A safe preview could not be displayed.")
+    with secret_scope(_models(snapshot)):
+        if not patch or len(patch) > 4096 or redact_secret_value(patch) != patch:
+            raise ManualReview("A safe preview could not be displayed.")
     return ValidatedFix(original, updated, path, rule, patch, baseline.repo_score, result.repo_score, 1)
