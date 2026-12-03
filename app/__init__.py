@@ -39,6 +39,9 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
     )
     if test_config:
         app.config.update(test_config)
+    app.config["RENDER_STATELESS_PREVIEW"] = (
+        app.config.get("RENDER_YAML_PREVIEW") or app.config.get("RENDER_REPOSITORY_PREVIEW")
+    )
 
     # Register blueprints
     from app.api.routes import api_bp
@@ -143,7 +146,7 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
 
     @app.route("/")
     def home():
-        preview = app.config.get("RENDER_YAML_PREVIEW")
+        preview = app.config.get("RENDER_STATELESS_PREVIEW")
         if mode == "hosted" and (preview or request.headers.get("Accept") != "application/json"):
             return render_template(
                 "public_landing.html", hosted_mode=True, signed_in=bool(g.get("account_id")),
@@ -176,7 +179,7 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
 
     @app.route("/ready")
     def ready():
-        if app.config.get("RENDER_YAML_PREVIEW"):
+        if app.config.get("RENDER_STATELESS_PREVIEW"):
             return jsonify({"status": "ready"}), 200
         if probe := app.extensions.get("hosted_readiness"):
             try:

@@ -6,6 +6,8 @@ from collections import defaultdict
 
 from flask import current_app, g, jsonify
 
+from app.ingest.github_client import GitHubRateLimitError
+
 
 class InMemoryRateLimiter:
     """Thread-safe sliding-window rate limiter per client IP."""
@@ -64,6 +66,14 @@ class InMemoryRateLimiter:
 
 # Global in-memory rate limiter instance
 limiter = InMemoryRateLimiter()
+
+
+def reserve_guest_github_request():
+    """Share a conservative anonymous GitHub budget within the single web worker."""
+    budget = current_app.extensions["hosted_guest_github_limiter"]
+    allowed, retry_after = budget.is_allowed("global", limit=40, window_seconds=3600)
+    if not allowed:
+        raise GitHubRateLimitError("Guest GitHub egress budget exhausted.", retry_after=retry_after)
 
 
 def reserve_hosted_scan_slot():

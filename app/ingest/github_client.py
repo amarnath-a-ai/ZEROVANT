@@ -4,6 +4,7 @@ import base64
 import os
 import re
 import time
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import unquote, urlparse
 
@@ -14,6 +15,9 @@ GITHUB_IDENTIFIER_PATTERN = re.compile(r"^[a-zA-Z0-9_.-]+$")
 DEFAULT_MAX_FILE_SIZE = 1 * 1024 * 1024  # 1 MB
 DEFAULT_MAX_DIR_SIZE = 2 * 1024 * 1024   # 2 MB
 MAX_WORKFLOW_FILES = 50
+GUEST_WORKFLOW_FILES = 12
+GUEST_WORKFLOW_BYTES = 128 * 1024
+GUEST_REPOSITORY_BYTES = 512 * 1024
 HOSTED_GITHUB_PROXIES = {"direct": None, "pythonanywhere": "http://proxy.server:3128"}
 
 
@@ -52,10 +56,13 @@ class GitHubResourceNotFoundError(GitHubClientError):
 class GitHubRateLimitError(GitHubClientError):
     """Raised when GitHub API rate limits are exceeded (HTTP 403/429)."""
 
-    def __init__(self, message: str, reset_timestamp: int | None = None, remaining: int = 0):
+    def __init__(
+        self, message: str, reset_timestamp: int | None = None, remaining: int = 0, retry_after: int | None = None,
+    ):
         super().__init__(message)
         self.reset_timestamp = reset_timestamp
         self.remaining = remaining
+        self.retry_after = retry_after
 
 
 class GitHubAuthError(GitHubClientError):
@@ -241,6 +248,9 @@ class GitHubClient:
         timeout: float = 10.0,
         max_file_size: int = DEFAULT_MAX_FILE_SIZE,
         session: requests.Session | None = None,
+        max_workflow_files: int = MAX_WORKFLOW_FILES,
+        max_directory_size: int = DEFAULT_MAX_DIR_SIZE,
+        reserve_request: Callable[[], None] | None = None,
     ):
         self._token = os.environ.get("GITHUB_TOKEN", "") if token is None else token
         self.base_url = base_url.rstrip("/")
@@ -248,6 +258,9 @@ class GitHubClient:
             raise GitHubSSRFError("Forbidden GitHub API host.")
         self.timeout = timeout
         self.max_file_size = max_file_size
+        self.max_workflow_files = max_workflow_files
+        self.max_directory_size = max_directory_size
+        self._reserve_request = reserve_request
         self.session = session or GitHubSession()
         self.session.trust_env = False
 
@@ -265,10 +278,13 @@ class GitHubClient:
         return f"<GitHubClient base_url='{self.base_url}' authenticated={has_token}>"
 
     @classmethod
-    def hosted_public(cls, egress: str) -> "GitHubClient":
+    def hosted_public(cls, egress: str, *, guest_budget: Callable[[], None] | None = None) -> "GitHubClient":
         """Use public credentials and only an explicitly approved hosting proxy."""
         proxy = HOSTED_GITHUB_PROXIES[egress]
-        client = cls(token="")
+        client = cls(token="") if guest_budget is None else cls(
+            token="", max_file_size=GUEST_WORKFLOW_BYTES, max_workflow_files=GUEST_WORKFLOW_FILES,
+            max_directory_size=GUEST_REPOSITORY_BYTES, reserve_request=guest_budget,
+        )
         if proxy:
             client.session.proxies["https"] = proxy
         return client
@@ -383,10 +399,7 @@ class GitHubClient:
         if len(items) >= 1000:
             raise GitHubPayloadTooLargeError("GitHub workflow listing may be incomplete.")
 
-        workflows: list[tuple[str, str]] = []
-        workflow_paths = set()
-        remaining = DEFAULT_MAX_DIR_SIZE
-
+        candidates = []
         for item in items:
             if not isinstance(item, dict):
                 raise GitHubClientError("Invalid GitHub workflow listing item.")
@@ -395,7 +408,15 @@ class GitHubClient:
                 continue
             if selected is not None and name != selected:
                 continue
-            if len(workflows) >= MAX_WORKFLOW_FILES or remaining <= 0:
+            candidates.append((name, item))
+            if len(candidates) > self.max_workflow_files:
+                raise GitHubPayloadTooLargeError("GitHub workflow listing exceeds scan limits.")
+
+        workflows: list[tuple[str, str]] = []
+        workflow_paths = set()
+        remaining = self.max_directory_size
+        for name, item in candidates:
+            if remaining <= 0:
                 raise GitHubPayloadTooLargeError("GitHub workflow listing exceeds scan limits.")
 
             file_path = f".github/workflows/{name}"
@@ -456,6 +477,8 @@ class GitHubClient:
             timeout = min(self.timeout, deadline - time.monotonic())
             if timeout <= 0:
                 raise GitHubNetworkError("GitHub scan request timed out.")
+            if self._reserve_request is not None:
+                self._reserve_request()
             resp = self.session.get(url, params=params, timeout=timeout, stream=True, allow_redirects=False)
             try:
                 if 300 <= resp.status_code < 400:
@@ -476,6 +499,8 @@ class GitHubClient:
         timeout = min(self.timeout, deadline - time.monotonic())
         if timeout <= 0:
             raise GitHubNetworkError("GitHub scan request timed out.")
+        if self._reserve_request is not None:
+            self._reserve_request()
         try:
             with self.session.get(
                 download_url, headers={"Authorization": None},
@@ -497,11 +522,14 @@ class GitHubClient:
             raise GitHubAuthError("GitHub authentication failed (HTTP 401). Verify GITHUB_TOKEN.")
 
         if resp.status_code in (403, 429):
-            remaining = int(resp.headers.get("X-RateLimit-Remaining", "0") or 0)
+            remaining_header = resp.headers.get("X-RateLimit-Remaining", "")
+            remaining = int(remaining_header) if remaining_header.isascii() and remaining_header.isdecimal() else 0
             reset_ts = resp.headers.get("X-RateLimit-Reset")
-            reset_int = int(reset_ts) if reset_ts and reset_ts.isdigit() else None
+            reset_int = int(reset_ts) if reset_ts and reset_ts.isascii() and reset_ts.isdecimal() else None
+            retry = resp.headers.get("Retry-After", "")
+            retry_after = int(retry) if retry.isascii() and retry.isdecimal() else None
             msg = f"GitHub API rate limit exceeded (HTTP {resp.status_code}). Reset timestamp: {reset_int}"
-            raise GitHubRateLimitError(msg, reset_timestamp=reset_int, remaining=remaining)
+            raise GitHubRateLimitError(msg, reset_timestamp=reset_int, remaining=remaining, retry_after=retry_after)
 
         if resp.status_code >= 400:
             raise GitHubClientError(

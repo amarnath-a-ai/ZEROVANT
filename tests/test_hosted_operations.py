@@ -393,3 +393,116 @@ def test_render_yaml_preview_routes_and_ephemeral_results(tmp_path, monkeypatch)
                           json={"yaml": WORKFLOW}, environ_overrides={"REMOTE_ADDR": "192.0.2.3"})
     assert limited.status_code == 429 and limited.headers["Retry-After"]
     assert not database.exists()
+
+
+@pytest.fixture
+def render_repository_preview():
+    return create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": "https://zerovant-test.onrender.com",
+        "RENDER_FREE_PILOT": True, "RENDER_REPOSITORY_PREVIEW": True,
+        "RENDER_REPOSITORY_PEERS": "10.0.0.8",
+    })
+
+
+def test_render_repository_preview_fails_closed_without_pinned_ingress():
+    with pytest.raises(RuntimeError, match="verified ingress"):
+        create_app("testing", {
+            "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": "https://zerovant-test.onrender.com",
+            "RENDER_FREE_PILOT": True, "RENDER_REPOSITORY_PREVIEW": True,
+        })
+
+
+def test_render_repository_preview_checks_peer_then_limits_client(render_repository_preview, monkeypatch):
+    app = render_repository_preview
+    client = app.test_client()
+    origin = app.config["PUBLIC_ORIGIN"]
+    host = "http://zerovant-test.onrender.com"
+    commit = "a" * 40
+    calls = []
+
+    def resolve(self, url, ref):
+        calls.append(url)
+        return commit
+
+    def read(self, url, ref, *, require_pinned):
+        assert ref == commit and require_pinned
+        return [(".github/workflows/ci.yml", WORKFLOW)]
+
+    monkeypatch.setattr(GitHubClient, "fetch_commit", resolve)
+    monkeypatch.setattr(GitHubClient, "fetch_workflows", read)
+    payload = {"repo_url": "https://github.com/example/public"}
+    path = "/api/guest/scan"
+    headers = {"Origin": origin, "CF-Connecting-IP": "1.1.1.1"}
+
+    denied = client.post(path, base_url=host, headers=headers, json=payload,
+                         environ_overrides={"REMOTE_ADDR": "10.0.0.9"})
+    assert denied.status_code == 503 and calls == []
+    assert client.post(path, base_url=host, headers={"Origin": origin}, json=payload,
+                       environ_overrides={"REMOTE_ADDR": "10.0.0.8"}).status_code == 503
+    valid = client.post(path, base_url=host, headers=headers, json=payload,
+                        environ_overrides={"REMOTE_ADDR": "10.0.0.8"})
+    assert valid.status_code == 200 and valid.json["scan"]["commit_sha"] == commit
+    assert valid.headers["Cache-Control"] == "no-store" and "Set-Cookie" not in valid.headers
+    same_client = client.post(path, base_url=host, headers={**headers, "X-Forwarded-For": "8.8.8.8"},
+                              json=payload, environ_overrides={"REMOTE_ADDR": "10.0.0.8"})
+    assert same_client.status_code == 429 and same_client.headers["Retry-After"]
+    assert len(calls) == 1
+    second_client = client.post(path, base_url=host, headers={**headers, "CF-Connecting-IP": "9.9.9.9"},
+                                json=payload, environ_overrides={"REMOTE_ADDR": "10.0.0.8"})
+    assert second_client.status_code == 200 and len(calls) == 2
+    assert client.post(path, base_url=host, headers={"Origin": origin}, json={"yaml": WORKFLOW}).status_code == 200
+    assert client.get("/workspace", base_url=host).status_code == 404
+    assert client.get(f"/api/scans/{valid.json['scan']['id']}", base_url=host).status_code == 404
+    assert "hosted_accounts" not in app.extensions
+
+
+def test_render_repository_preview_shares_egress_budget_without_blocking_yaml(render_repository_preview, monkeypatch):
+    app = render_repository_preview
+    client = app.test_client()
+    origin = app.config["PUBLIC_ORIGIN"]
+    host = "http://zerovant-test.onrender.com"
+    budget = app.extensions["hosted_guest_github_limiter"]
+    for _ in range(40):
+        assert budget.is_allowed("global", limit=40, window_seconds=3600)[0]
+
+    def never_connect(*args, **kwargs):
+        pytest.fail("A saturated budget must stop the request before opening an upstream connection.")
+
+    monkeypatch.setattr("requests.Session.get", never_connect)
+    path = "/api/guest/scan"
+    for ip in ("1.1.1.1", "9.9.9.9"):
+        headers = {"Origin": origin, "CF-Connecting-IP": ip}
+        response = client.post(path, base_url=host, headers=headers, json={"repo_url": "https://github.com/example/public"},
+                               environ_overrides={"REMOTE_ADDR": "10.0.0.8"})
+        assert response.status_code == 503 and response.json["error"]["code"] == "GITHUB_RATE_LIMIT"
+        assert response.headers["Retry-After"]
+    assert client.post(path, base_url=host, headers={"Origin": origin}, json={"yaml": WORKFLOW}).status_code == 200
+
+
+def test_render_repository_preview_denies_inaccessible_repo_and_origin(render_repository_preview, monkeypatch):
+    from types import SimpleNamespace
+
+    app = render_repository_preview
+    client = app.test_client()
+    calls = []
+
+    def rejected(self, url, **kwargs):
+        assert "Authorization" not in self.headers
+        calls.append(url)
+        return SimpleNamespace(status_code=404, close=lambda: None)
+
+    monkeypatch.setattr("requests.Session.get", rejected)
+    options = {
+        "base_url": "http://zerovant-test.onrender.com",
+        "json": {"repo_url": "https://github.com/example/hidden"},
+        "environ_overrides": {"REMOTE_ADDR": "10.0.0.8"},
+    }
+    path = "/api/guest/scan"
+    assert client.post(path, headers={"Origin": "https://other.test"}, **options).status_code == 403
+    assert not calls
+    assert client.post(path, headers={"Origin": app.config["PUBLIC_ORIGIN"], "CF-Connecting-IP": "1.1.1.1, 8.8.8.8"},
+                       **options).status_code == 503
+    assert not calls
+    response = client.post(path, headers={"Origin": app.config["PUBLIC_ORIGIN"], "CF-Connecting-IP": "1.1.1.1"}, **options)
+    assert response.status_code == 502 and response.json["error"]["code"] == "UPSTREAM_NOT_FOUND"
+    assert b"example/hidden" not in response.data and len(calls) == 1

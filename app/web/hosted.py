@@ -3,8 +3,10 @@
 import os
 import re
 from functools import partial
-from ipaddress import ip_address
+from hashlib import blake2s
+from ipaddress import ip_address, ip_network
 from pathlib import Path
+from secrets import token_bytes
 from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
@@ -205,9 +207,9 @@ def register_hosted(app: Flask) -> None:
     app.config.update(DEBUG=False, TRUSTED_HOSTS=[hostname], ALLOW_LOCAL_PATH=False, RATELIMIT_ENABLED=True)
     storage = app.config["HOSTED_STORAGE"]
     database_url = app.config.pop("HOSTED_DATABASE_URL")
-    if app.config.get("RENDER_YAML_PREVIEW"):
+    if app.config.get("RENDER_STATELESS_PREVIEW"):
         if not app.config.get("RENDER_FREE_PILOT") or app.config.get("RESTRICTED_PILOT"):
-            raise RuntimeError("Invalid YAML preview configuration.")
+            raise RuntimeError("Invalid stateless Render preview configuration.")
         app.config.update(MAX_CONTENT_LENGTH=160 * 1024, SECRET_KEY=None)
         app.extensions.update(
             hosted_scan_slots=BoundedSemaphore(1),
@@ -215,6 +217,16 @@ def register_hosted(app: Flask) -> None:
             pilot_request_limiter=InMemoryRateLimiter(max_clients=1),
             pilot_scan_limiter=InMemoryRateLimiter(max_clients=1),
         )
+        if app.config.get("RENDER_REPOSITORY_PREVIEW"):
+            if app.config.get("RENDER_YAML_PREVIEW") or app.config.get("RENDER_ACCOUNTS_PREVIEW"):
+                raise RuntimeError("Render previews must select just one scope.")
+            app.extensions.update(
+                render_repository_peers=_repository_peers(app.config.get("RENDER_REPOSITORY_PEERS", "")),
+                render_repository_key=token_bytes(32),
+                render_repository_clients=InMemoryRateLimiter(max_clients=1024),
+                pilot_repository_limiter=InMemoryRateLimiter(max_clients=1),
+                hosted_guest_github_limiter=InMemoryRateLimiter(max_clients=1),
+            )
         app.register_blueprint(identity)
         _protect_hosted(app, origin)
         return
@@ -239,6 +251,7 @@ def register_hosted(app: Flask) -> None:
     app.extensions["hosted_scan_slots"] = BoundedSemaphore(1)
     app.extensions["hosted_scan_limiter"] = InMemoryRateLimiter()
     app.extensions["hosted_guest_limiter"] = InMemoryRateLimiter(requests_per_minute=2)
+    app.extensions["hosted_guest_github_limiter"] = InMemoryRateLimiter(max_clients=1)
     if app.config.get("RENDER_FREE_PILOT"):
         app.extensions["pilot_request_limiter"] = InMemoryRateLimiter(max_clients=1)
         app.extensions["pilot_scan_limiter"] = InMemoryRateLimiter(max_clients=1)
@@ -357,6 +370,43 @@ def _register_sqlite(app: Flask):
     app.cli.add_command(hosted_restore)
 
 
+def _repository_peers(configured: str):
+    """Require explicit ingress socket addresses rather than guessed ranges."""
+    try:
+        peers = frozenset(ip_address(part.strip()) for part in configured.split(",") if part.strip())
+    except (AttributeError, ValueError):
+        raise RuntimeError("Render repository ingress peers must be literal IP addresses.") from None
+    if not 1 <= len(peers) <= 16 or any(
+        peer.is_unspecified or peer.is_loopback or peer.is_multicast or "%" in str(peer) for peer in peers
+    ):
+        raise RuntimeError("Render repository preview requires verified ingress socket addresses.")
+    return peers
+
+
+def _admit_render_repository(app: Flask):
+    """Use the edge client field only through an explicitly trusted socket peer."""
+    raw = request.headers.get("CF-Connecting-IP", "")
+    try:
+        peer = ip_address(request.remote_addr or "")
+        if peer not in app.extensions["render_repository_peers"] or len(raw) > 45 or "%" in raw:
+            raise ValueError
+        client = ip_address(raw)
+        client = getattr(client, "ipv4_mapped", None) or client
+        if not client.is_global or client.is_multicast:
+            raise ValueError
+    except ValueError:
+        return _error(503, "REPOSITORY_INGRESS_UNAVAILABLE",
+                      "Public repository scanning is temporarily unavailable. You can still paste YAML.")
+
+    network = ip_network((client, 32 if client.version == 4 else 64), strict=False)
+    bucket = blake2s(network.network_address.packed, key=app.extensions["render_repository_key"]).hexdigest()
+    allowed, retry_after = app.extensions["render_repository_clients"].is_allowed(bucket, limit=1)
+    if not allowed:
+        response, status = _error(429, "REPOSITORY_RATE_LIMIT", "Too many repository scans. Try again later.")
+        return response, status, {"Retry-After": str(retry_after)}
+    return None
+
+
 def _protect_hosted(app: Flask, origin: str):
     def pilot_limit(resource, limit, window):
         limiter = app.extensions.get(f"pilot_{resource}_limiter")
@@ -370,9 +420,8 @@ def _protect_hosted(app: Flask, origin: str):
     @app.before_request
     def protect_workspace():
         endpoint = request.endpoint
-        if app.config.get("RENDER_YAML_PREVIEW"):
-            # Render terminates TLS. This stateless route set never uses forwarding
-            # headers, session cookies, or client IPs for a security decision.
+        if app.config.get("RENDER_STATELESS_PREVIEW"):
+            # Render terminates TLS. No preview trusts forwarding for the request scheme.
             if request.host != urlsplit(origin).netloc:
                 return _error(400, "INVALID_ORIGIN", "Use the configured HTTPS origin.")
             if request.method in {"GET", "HEAD"} and (
@@ -384,8 +433,17 @@ def _protect_hosted(app: Flask, origin: str):
                 return _error(404, "NOT_FOUND", "Resource Not Found")
             if request.headers.get("Origin") != origin:
                 return _error(403, "ORIGIN_NOT_ALLOWED", "Send this request from the configured HTTPS origin.")
-            return (pilot_limit("request", 60, 60) or pilot_limit("guest", 2, 60)
-                    or pilot_limit("scan", 96, PILOT_WINDOW_SECONDS) or reserve_hosted_scan_slot())
+            if limited := pilot_limit("request", 60, 60):
+                return limited
+            payload = request.get_json(silent=True) if app.config.get("RENDER_REPOSITORY_PREVIEW") else None
+            if isinstance(payload, dict) and "repo_url" in payload:
+                if denied := _admit_render_repository(app):
+                    return denied
+                if limited := pilot_limit("repository", 12, 3600):
+                    return limited
+            elif limited := pilot_limit("guest", 2, 60):
+                return limited
+            return pilot_limit("scan", 96, PILOT_WINDOW_SECONDS) or reserve_hosted_scan_slot()
         if app.config.get("RESTRICTED_PILOT") and (
             endpoint not in {"health", "ready"} or request.method not in {"GET", "HEAD"}
         ):
