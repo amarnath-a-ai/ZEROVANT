@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+import { githubTarget, localHandoff } from '../extension/github.mjs';
+
+test('the manifest limits access to the current tab on invocation', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url)));
+  assert.equal(manifest.manifest_version, 3);
+  assert.deepEqual(manifest.permissions, ['activeTab']);
+  for (const key of ['content_scripts', 'background', 'host_permissions', 'optional_host_permissions', 'externally_connectable']) {
+    assert.equal(manifest[key], undefined);
+  }
+});
+
+test('repository and Actions URLs target the default branch and discard URL metadata', () => {
+  for (const path of ['owner/repo', 'owner/repo/actions']) {
+    const target = githubTarget('https://github.com/' + path + '?view=example#example');
+    assert.equal(target.repository, 'owner/repo');
+    assert.equal(target.revision, null);
+    assert.equal(target.scanURL, 'https://github.com/owner/repo');
+    const url = new URL(localHandoff(target));
+    assert.equal(url.origin, 'https://localhost:5086');
+    assert.equal(url.pathname, '/guest');
+    assert.equal(url.search, '');
+    assert.equal(new URLSearchParams(url.hash.slice(1)).get('repo'), target.scanURL);
+  }
+});
+
+test('workflow paths preserve commit SHA or branch without forwarding a fragment', () => {
+  const sha = 'a'.repeat(40);
+  for (const ref of [sha, 'feature/topic']) {
+    const target = githubTarget(`https://github.com/owner/repo/blob/${ref}/.github/workflows/build.yml#L24`);
+    assert.equal(target.workflow, 'build.yml');
+    assert.equal(target.revision, ref);
+    assert.equal(target.commitPinned, ref === sha);
+    assert.equal(target.scanURL, 'https://github.com/owner/repo/tree/' + ref);
+    assert.ok(!target.source.includes('#'));
+  }
+});
+
+test('reject unsupported hosts, pages and paths', () => {
+  for (const url of [
+    undefined, 'http://github.com/owner/repo', 'https://github.com.example/owner/repo',
+    'https://name@github.com/owner/repo', 'https://github.com:8443/owner/repo',
+    'https://github.com/owner/repo/commit/123', 'https://github.com/owner/repo/blob/main/README.md',
+    'https://github.com/owner/repo/blob/main/.github/workflows/a%20b.yml',
+    'https://github.com/owner/repo/tree/branch..name',
+    'https://github.com/owner/repo/issues/1', 'file:///test.html',
+  ]) {
+    assert.equal(githubTarget(url), null, String(url));
+  }
+});

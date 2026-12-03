@@ -80,6 +80,10 @@ The hosted guest screen accepts pasted workflow YAML. In hosted configurations t
 
 Guest scans stay out of saved history. The page shows a rounded risk score, and the downloadable JSON keeps full precision. Expand a finding to read its explanation and copy its suggested diff for manual review. The scanner never applies these edits. Only submit public or synthetic workflows with sensitive values removed.
 
+## Browser extension
+
+The Manifest V3 extension identifies public GitHub targets and opens the local guest scanner at the selected revision. Follow the [Chrome and Edge installation guide](docs/BROWSER_EXTENSION.md) to install the unpacked extension or build its ZIP.
+
 ## Documentation
 
 - [Installation and usage](docs/usage.md)

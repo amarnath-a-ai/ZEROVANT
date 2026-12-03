@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ZEROVANT</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.mjs"></script>
+</head>
+<body>
+  <main>
+    <header><span class="mark" aria-hidden="true">Z</span><h1>ZEROVANT</h1></header>
+    <p id="status" role="status">Checking the current tab…</p>
+    <section id="target" hidden aria-label="GitHub target">
+      <h2 id="repository"></h2>
+      <p id="revision"></p>
+      <p id="workflow" hidden></p>
+      <button id="scan" type="button">Open repository scan</button>
+      <a id="source" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+    </section>
+    <details>
+      <summary>Local scanner and CLI setup</summary>
+      <p>Repository scans require the local scanner. The public preview accepts pasted YAML.</p>
+      <p>Local workflow files can be scanned offline with the CLI after installation.</p>
+      <code id="cli-command">zerovant scan .github/workflows --format markdown --explain</code>
+      <p><a href="https://github.com/amarnath-a-ai/ZEROVANT#install-the-standalone-cli" target="_blank" rel="noopener noreferrer">ZEROVANT installation on GitHub</a></p>
+    </details>
+  </main>
+</body>
+</html>

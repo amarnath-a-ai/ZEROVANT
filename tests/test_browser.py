@@ -98,8 +98,15 @@ def test_guest_repository_source_report_and_remediation(chromium, hosted_tls_ser
     context = chromium.new_context(ignore_https_errors=True, permissions=["clipboard-read", "clipboard-write"])
     try:
         page = context.new_page()
-        page.goto(origin + "/guest")
-        page.get_by_label("Public GitHub repository URL").fill("https://github.com/example/project")
+        from urllib.parse import quote
+
+        target = "https://github.com/example/project/tree/" + sha
+        submissions = []
+        page.on("request", lambda request: submissions.append(request.method) if "/api/guest/scan" in request.url else None)
+        page.goto(origin + "/guest#repo=" + quote(target, safe=""))
+        expect(page.get_by_label("Public GitHub repository URL")).to_have_value(target)
+        expect(page.locator("#guest-status")).to_contain_text("Review the public repository URL")
+        assert submissions == []
         page.get_by_role("button", name="Scan repository").click()
         expect(page.get_by_role("link", name="Scanned commit " + sha[:12])).to_have_attribute(
             "href", f"https://github.com/example/project/commit/{sha}")
