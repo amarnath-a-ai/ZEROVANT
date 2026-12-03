@@ -19,6 +19,10 @@ try:
 except ValueError:
     raise RuntimeError("ZEROVANT_TRUSTED_PROXY_IPS must contain only IP addresses.") from None
 secure_scheme_headers = {"X-FORWARDED-PROTO": "https"}
+if os.environ.get("RENDER") == "true":
+    forwarded_allow_ips = ""
+    secure_scheme_headers = {}
+    forwarder_headers = ""
 limit_request_line = 4094
 limit_request_fields = 64
 limit_request_field_size = 8190

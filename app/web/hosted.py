@@ -47,6 +47,11 @@ SIGNED_ENDPOINTS = {"automation_api.github_push", "automation_api.worker_tick", 
 GUEST_SCAN_ENDPOINT = "api.guest_scan"
 SCAN_ENDPOINTS = {GUEST_SCAN_ENDPOINT, "api.trigger_scan", "github_app.scan"}
 PILOT_WINDOW_SECONDS = 24 * 60 * 60
+PREVIEW_PAGES = {"home", "identity.guest", "health", "ready"}
+PREVIEW_ASSETS = {
+    "css/tokens.css", "css/base.css", "css/components.css", "css/landing.css", "css/hosted.css",
+    "fonts/InterVariable.woff2", "js/landing.js", "js/theme.js", "js/icons.js", "js/guest.js",
+}
 LOCAL_GITHUB_ENDPOINTS = {
     "api.github_integration_status", "api.github_connect_token", "api.github_list_repos",
     "api.github_repo_branches", "api.github_webhook_receiver",
@@ -200,6 +205,19 @@ def register_hosted(app: Flask) -> None:
     app.config.update(DEBUG=False, TRUSTED_HOSTS=[hostname], ALLOW_LOCAL_PATH=False, RATELIMIT_ENABLED=True)
     storage = app.config["HOSTED_STORAGE"]
     database_url = app.config.pop("HOSTED_DATABASE_URL")
+    if app.config.get("RENDER_YAML_PREVIEW"):
+        if not app.config.get("RENDER_FREE_PILOT") or app.config.get("RESTRICTED_PILOT"):
+            raise RuntimeError("Invalid YAML preview configuration.")
+        app.config.update(MAX_CONTENT_LENGTH=160 * 1024, SECRET_KEY=None)
+        app.extensions.update(
+            hosted_scan_slots=BoundedSemaphore(1),
+            pilot_guest_limiter=InMemoryRateLimiter(max_clients=1),
+            pilot_request_limiter=InMemoryRateLimiter(max_clients=1),
+            pilot_scan_limiter=InMemoryRateLimiter(max_clients=1),
+        )
+        app.register_blueprint(identity)
+        _protect_hosted(app, origin)
+        return
     if storage not in {"", "sqlite", "postgresql"}:
         raise RuntimeError("ZEROVANT_HOSTED_STORAGE must be sqlite or postgresql.")
     if storage == "sqlite" and database_url:
@@ -208,7 +226,14 @@ def register_hosted(app: Flask) -> None:
         _register_postgres(app, database_url)
     else:
         _register_sqlite(app)
-    _register_identity(app)
+    restricted = app.config.get("RESTRICTED_PILOT")
+    if restricted:
+        app.extensions.update(hosted_operator_login=False, hosted_providers={})
+    else:
+        _register_identity(app)
+    if app.config.get("RENDER_ACCOUNTS_PREVIEW"):
+        app.extensions["pilot_login_limiter"] = InMemoryRateLimiter(max_clients=1)
+        app.extensions["pilot_guest_limiter"] = InMemoryRateLimiter(max_clients=1)
     app.extensions["hosted_login_limiter"] = InMemoryRateLimiter()
     app.extensions["hosted_login_slots"] = BoundedSemaphore(1)
     app.extensions["hosted_scan_slots"] = BoundedSemaphore(1)
@@ -221,7 +246,7 @@ def register_hosted(app: Flask) -> None:
     app.register_blueprint(identity)
     app.register_blueprint(monitor_bp)
     app.register_blueprint(automation_bp)
-    if any(key.startswith("ZEROVANT_GITHUB_APP_") and value for key, value in os.environ.items()):
+    if not restricted and any(key.startswith("ZEROVANT_GITHUB_APP_") and value for key, value in os.environ.items()):
         from app.web.github_app import register_github_app
 
         register_github_app(app)
@@ -258,6 +283,17 @@ def _register_identity(app: Flask):
     def readiness():
         database_probe()
         store.check_ready()
+        if app.config.get("RENDER_ACCOUNTS_PREVIEW"):
+            from sqlalchemy import text
+
+            from app.storage.postgres import runtime_transaction
+
+            with runtime_transaction(store.engine) as connection:
+                installed = connection.execute(text(
+                    "SELECT to_regprocedure('zerovant.expire_workspace_records()') IS NOT NULL"
+                )).scalar_one()
+                if not installed:
+                    raise StorageError("Workspace retention migration is missing.")
 
     try:
         readiness()
@@ -334,9 +370,38 @@ def _protect_hosted(app: Flask, origin: str):
     @app.before_request
     def protect_workspace():
         endpoint = request.endpoint
+        if app.config.get("RENDER_YAML_PREVIEW"):
+            # Render terminates TLS. This stateless route set never uses forwarding
+            # headers, session cookies, or client IPs for a security decision.
+            if request.host != urlsplit(origin).netloc:
+                return _error(400, "INVALID_ORIGIN", "Use the configured HTTPS origin.")
+            if request.method in {"GET", "HEAD"} and (
+                endpoint in PREVIEW_PAGES
+                or (endpoint == "static" and request.view_args.get("filename") in PREVIEW_ASSETS)
+            ):
+                return None if endpoint == "health" else pilot_limit("request", 60, 60)
+            if endpoint != GUEST_SCAN_ENDPOINT or request.method != "POST":
+                return _error(404, "NOT_FOUND", "Resource Not Found")
+            if request.headers.get("Origin") != origin:
+                return _error(403, "ORIGIN_NOT_ALLOWED", "Send this request from the configured HTTPS origin.")
+            return (pilot_limit("request", 60, 60) or pilot_limit("guest", 2, 60)
+                    or pilot_limit("scan", 96, PILOT_WINDOW_SECONDS) or reserve_hosted_scan_slot())
+        if app.config.get("RESTRICTED_PILOT") and (
+            endpoint not in {"health", "ready"} or request.method not in {"GET", "HEAD"}
+        ):
+            return _error(404, "NOT_FOUND", "Resource Not Found")
+        render_probe = app.config.get("RESTRICTED_PILOT") and app.config.get("RENDER_EDGE_PROBES")
+        if render_probe and request.host != urlsplit(origin).netloc:
+            return _error(400, "INVALID_ORIGIN", "Use the configured HTTPS origin.")
         if endpoint is None:
             return None
-        if not request.is_secure:
+        accounts_preview = app.config.get("RENDER_ACCOUNTS_PREVIEW")
+        if accounts_preview and (
+            request.blueprint in {"monitor_api", "automation_api", "github_app"}
+            or endpoint in LOCAL_GITHUB_ENDPOINTS
+        ):
+            return _error(404, "NOT_FOUND", "Resource Not Found")
+        if not request.is_secure and not render_probe:
             return _error(400, "HTTPS_REQUIRED", "Hosted mode requires HTTPS.")
         if endpoint != "health":
             if limited := pilot_limit("request", 60, 60):
@@ -353,9 +418,16 @@ def _protect_hosted(app: Flask, origin: str):
         if request.method not in SAFE_METHODS and request.headers.get("Origin") != origin:
             return _error(403, "ORIGIN_NOT_ALLOWED", "Send this request from the configured HTTPS origin.")
 
+        if accounts_preview and endpoint == "identity.start":
+            if limited := pilot_limit("login", 8, 60):
+                return limited
+
         if endpoint == "identity.guest":
             return None
         if endpoint == GUEST_SCAN_ENDPOINT:
+            if accounts_preview:
+                return (pilot_limit("guest", 2, 60) or pilot_limit("scan", 96, PILOT_WINDOW_SECONDS)
+                        or reserve_hosted_scan_slot())
             allowed, retry_after = app.extensions["hosted_guest_limiter"].is_allowed(request.remote_addr or "unknown")
             if not allowed:
                 response, status = _error(429, "SCAN_RATE_LIMIT", "Too many guest scans. Try again shortly.")

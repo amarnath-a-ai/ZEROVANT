@@ -1085,3 +1085,159 @@ def test_parallel_repository_creation_handles_duplicate_name(databases, actors):
     with ThreadPoolExecutor(max_workers=2) as pool:
         ids = list(pool.map(repository.get_or_create_repo, ("same-name", "same-name")))
     assert ids == [ids[0], ids[0]]
+
+
+def test_operator_retention_expires_synthetic_scans_and_audits(databases, actors):
+    from app.storage.postgres_retention import expire_records
+
+    owner, runtime = databases
+    principal, other, _ = actors
+    for actor in (principal, other):
+        with workspace_transaction(runtime, actor) as conn:
+            conn.execute(text("INSERT INTO zerovant.repos (id, name) VALUES ('retention', 'retention')"))
+            conn.execute(text("""
+                INSERT INTO zerovant.scans
+                    (id, repo_id, scanned_at, repo_score, risk_level, finding_count, chain_count, source_type)
+                VALUES
+                    ('expired', 'retention', (timezone('UTC', now()) - interval '29 days 12 hours')::text, 0, 'LOW', 0, 0, 'paste'),
+                    ('invalid', 'retention', NULL, 0, 'LOW', 0, 0, 'paste'),
+                    ('fresh', 'retention', timezone('UTC', now())::text, 0, 'LOW', 0, 0, 'paste')
+            """))
+            conn.execute(text("""
+                INSERT INTO zerovant.workflows (id, scan_id, file_path)
+                VALUES ('expired-child', 'expired', 'synthetic.yml'), ('fresh-child', 'fresh', 'synthetic.yml')
+            """))
+            conn.execute(text("""
+                INSERT INTO zerovant.audit_events (workspace_id, actor_id, action, occurred_at)
+                VALUES (:workspace, :user, 'scan_admitted', now() - interval '29 days 12 hours'),
+                       (:workspace, :user, 'scan_admitted', now())
+            """), {"workspace": actor.workspace_id, "user": actor.user_id})
+    with runtime.begin() as conn, pytest.raises(ValueError, match="schema owner"):
+        expire_records(conn)
+    with runtime.begin() as conn, pytest.raises(DBAPIError) as error:
+        conn.execute(text("SELECT * FROM zerovant.expire_workspace_records()"))
+    assert error.value.orig.sqlstate == "42501"
+    with owner.begin() as conn:
+        assert expire_records(conn) == (4, 2)
+        assert expire_records(conn) == (0, 0)
+    for actor in (principal, other):
+        with workspace_transaction(runtime, actor) as conn:
+            assert conn.execute(text("SELECT id FROM zerovant.scans")).scalars().all() == ["fresh"]
+            assert conn.execute(text("SELECT id FROM zerovant.workflows")).scalars().all() == ["fresh-child"]
+            assert conn.execute(text("SELECT count(*) FROM zerovant.audit_events")).scalar_one() == 1
+
+
+def test_restricted_render_wsgi_boots_without_oauth(databases, monkeypatch):
+    import runpy
+
+    for name in list(os.environ):
+        if name.startswith(("ZEROVANT_SUPABASE_", "ZEROVANT_GITHUB_APP_")):
+            monkeypatch.delenv(name)
+    for name in ("ZEROVANT_MIGRATION_DATABASE_URL", "ZEROVANT_TRUSTED_PROXY_IPS", "GITHUB_TOKEN",
+                 "ANTHROPIC_API_KEY", "GUNICORN_CMD_ARGS", "ZEROVANT_DATA_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    host = "zerovant-pilot-test.onrender.com"
+    origin = f"https://{host}"
+    for key, value in {
+        "RENDER": "true",
+        "RENDER_EXTERNAL_HOSTNAME": host,
+        "ZEROVANT_MODE": "hosted",
+        "ZEROVANT_HOSTED_STORAGE": "postgresql",
+        "ZEROVANT_HOSTED_AUTH": "supabase",
+        "ZEROVANT_PUBLIC_ORIGIN": origin,
+        "ZEROVANT_DATABASE_URL": os.environ["ZEROVANT_TEST_POSTGRES_RUNTIME_URL"],
+    }.items():
+        monkeypatch.setenv(key, value)
+
+    application = runpy.run_path("deploy/wsgi.py")["application"]
+    try:
+        client = application.test_client()
+        assert application.extensions["hosted_providers"] == {}
+        assert "hosted_identity" not in application.extensions
+        assert not application.extensions["hosted_operator_login"]
+        assert client.get("/health", base_url=f"http://{host}").status_code == 200
+        assert client.get("/ready", base_url=origin).json == {"status": "ready"}
+        assert client.get("/login", base_url=origin).status_code == 404
+        assert client.post("/api/guest/scan", base_url=origin).status_code == 404
+    finally:
+        application.extensions["hosted_accounts"].engine.dispose()
+
+    monkeypatch.delenv("RENDER")
+    with pytest.raises(RuntimeError, match="Configure at least one Supabase authentication provider"):
+        runpy.run_path("deploy/wsgi.py")
+
+
+
+def test_render_accounts_wsgi_preserves_oauth_and_workspace_boundaries(oauth_app, monkeypatch):
+    import runpy
+
+    from werkzeug.test import Client
+
+    _, calls, subjects = oauth_app
+    host = "zerovant-test.onrender.com"
+    transport = f"http://{host}"
+    origin = f"https://{host}"
+    for name, value in {
+        "RENDER": "true", "RENDER_EXTERNAL_HOSTNAME": host, "ZEROVANT_RENDER_PREVIEW": "accounts",
+        "ZEROVANT_MODE": "hosted", "ZEROVANT_HOSTED_STORAGE": "postgresql",
+        "ZEROVANT_HOSTED_AUTH": "supabase", "ZEROVANT_PUBLIC_ORIGIN": origin,
+        "ZEROVANT_DATABASE_URL": os.environ["ZEROVANT_TEST_POSTGRES_RUNTIME_URL"],
+        "ZEROVANT_TRUSTED_PROXY_IPS": "",
+    }.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("ZEROVANT_MIGRATION_DATABASE_URL", raising=False)
+    entrypoint = runpy.run_path("deploy/wsgi.py")
+    app = entrypoint["app"]
+    browser = Client(entrypoint["application"])
+    second = Client(entrypoint["application"])
+    headers = {"Origin": origin, "X-Forwarded-Proto": "http", "X-Forwarded-Host": "other.invalid"}
+    try:
+        login = browser.get("/login", base_url=transport, headers=headers)
+        assert login.status_code == 200
+        assert b"Continue with GitHub" in login.data and b"Continue with Google" in login.data
+        assert browser.get("/login", base_url="http://other.invalid", headers=headers).status_code == 400
+        assert browser.get("/ready", base_url=transport).status_code == 200
+        assert browser.post("/auth/start/github", base_url=transport, data={"intent": "login"}).status_code == 403
+        for client, provider, code, subject in (
+            (browser, "github", "phase12-controlled-github", "120001"),
+            (second, "google", "phase12-controlled-google", "120002"),
+        ):
+            subjects[code] = subject
+            started = client.post(f"/auth/start/{provider}", base_url=transport, headers=headers)
+            assert started.status_code == 200
+            assert "Secure; HttpOnly" in started.headers["Set-Cookie"]
+            done = client.get(f"/auth/callback/{provider}", base_url=transport, query_string={"code": code})
+            assert done.status_code == 303 and done.location == "/workspace#overview"
+            assert "Secure; HttpOnly" in done.headers["Set-Cookie"]
+        assert [call[0] for call in calls] == ["github", "google"]
+        workspace = browser.get("/workspace", base_url=transport)
+        assert workspace.status_code == 200
+        assert all(item in workspace.data for item in (b"Attack Graph", b"Findings", b"Remediation"))
+        assert b'scan-repo-url' not in workspace.data and b'data-route="monitoring"' not in workspace.data
+        assert browser.get("/api/monitors", base_url=transport).status_code == 404
+        assert browser.post("/api/monitoring/worker", base_url=transport, headers=headers).status_code == 404
+        assert browser.post("/api/guest/scan", base_url=transport, headers=headers,
+                            json={"repo_url": "https://github.com/example/project"}).status_code == 400
+        assert browser.post("/api/scan", base_url=transport, headers=headers,
+                            json={"repo_url": "https://github.com/example/project"}).status_code == 400
+        scanned = browser.post("/api/scan", base_url=transport, headers=headers, json={"yaml": WORKFLOW})
+        assert scanned.status_code == 201
+        path = "/api/scans/" + scanned.json["scan_id"]
+        assert browser.get(path, base_url=transport).status_code == 200
+        assert second.get(path, base_url=transport).status_code == 404
+    finally:
+        app.extensions["hosted_accounts"].engine.dispose()
+
+@pytest.mark.parametrize("provider", ["github", "google"])
+def test_oauth_retry_navigates_to_a_fresh_login(oauth_app, provider):
+    app, _, _ = oauth_app
+    client = app.test_client()
+    assert _oauth_start(client, provider).status_code == 200
+    cancelled = client.get(f"/auth/callback/{provider}?error=access_denied", base_url=ORIGIN)
+    assert cancelled.status_code == 400
+    assert cancelled.headers["Referrer-Policy"] == "no-referrer"
+    assert b'<form' not in cancelled.data
+    assert b'href="/login"' in cancelled.data
+    assert client.get("/login", base_url=ORIGIN).headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    assert client.post(f"/auth/start/{provider}", base_url=ORIGIN, headers={"Origin": "null"}).status_code == 403
+    assert _oauth_start(client, provider).status_code == 200

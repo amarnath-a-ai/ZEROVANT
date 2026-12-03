@@ -1,0 +1,7 @@
+{% extends "account_base.html" %}
+{% block title %}Sign-in issue{% endblock %}
+{% block content %}
+  <h1>{{ 'Account action' if g.account_id else 'Sign in to ZEROVANT' }}</h1>
+  <p role="alert">{{ error }}</p>
+  <a class="btn btn-primary" href="{{ url_for(retry_endpoint) }}">{{ 'Back to account' if g.account_id else 'Back to sign in' }}</a>
+{% endblock %}

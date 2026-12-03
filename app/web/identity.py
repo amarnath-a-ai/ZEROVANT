@@ -52,7 +52,10 @@ def session_response(token: str, endpoint: str, **values):
 
 
 def _message(text, status=400):
-    return make_response(render_template("login.html", error=text, providers=providers()), status)
+    # The OAuth response suppresses its referrer, including the origin of
+    # any form POST that Chromium would submit directly from this document.
+    retry_endpoint = "identity.profile" if g.account_id else "hosted.login"
+    return make_response(render_template("identity_error.html", error=text, retry_endpoint=retry_endpoint), status)
 
 
 @identity.post("/auth/start/<provider_name>")

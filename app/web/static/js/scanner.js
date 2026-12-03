@@ -5,7 +5,7 @@ const form = document.getElementById('workflow-scan-form');
 const status = document.getElementById('workflow-scan-status');
 const controls = document.getElementById('scan-source-controls');
 const submit = form.querySelector('[type="submit"]');
-let source = 'repo_url';
+let source = controls.querySelector('[aria-pressed=true]').dataset.source;
 let scanning = false;
 
 function selectSource(next) {
@@ -60,9 +60,10 @@ form.addEventListener('submit', async (event) => {
 window.ScannerModule = {
   init(params) {
     const repoUrl = params?.get('url');
-    if (repoUrl && !scanning) {
+    const repositoryField = form.elements.namedItem('repo_url');
+    if (repoUrl && repositoryField && !scanning) {
       selectSource('repo_url');
-      form.elements.namedItem('repo_url').value = repoUrl;
+      repositoryField.value = repoUrl;
     }
   },
 };

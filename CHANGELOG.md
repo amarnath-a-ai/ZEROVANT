@@ -1,5 +1,10 @@
 # Changelog
 
+## Roadmap Phase 11 · Public YAML-only preview
+
+- Serve the existing landing page and in-memory YAML scanner on Render Free with risk scores, findings, attack-path diagrams and suggested fixes.
+- Limit the public route set and apply exact host and origin checks and shared request budgets. Workspace, authentication, repository ingestion and monitoring routes stay disabled.
+
 ## Roadmap Phase 10 · Security assessment
 
 - Reject incomplete workflow listings and ambiguous YAML. Bound expanded scalar processing, local input and saved results.

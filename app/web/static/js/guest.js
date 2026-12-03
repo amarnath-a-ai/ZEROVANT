@@ -21,6 +21,27 @@ function render(scan) {
     if (explanation?.fix_diff) item.append(element('pre', explanation.fix_diff));
     content.append(item);
   }
+  if (scan.chains.length) {
+    content.append(element('h2', 'Hypothetical attack paths'));
+    for (const chain of scan.chains) {
+      const details = document.createElement('details');
+      details.append(element('summary', chain.chain_type), element('p', chain.narrative));
+      const nodes = new Map(chain.nodes.map(node => [node.id, node.label]));
+      const path = document.createElement('ol');
+      path.className = 'guest-chain';
+      for (const edge of chain.edges) {
+        const step = document.createElement('li');
+        step.append(
+          element('strong', nodes.get(edge.source)),
+          element('span', ` → ${edge.label.replaceAll('_', ' ')} → `),
+          element('strong', nodes.get(edge.target)),
+        );
+        path.append(step);
+      }
+      details.append(path);
+      content.append(details);
+    }
+  }
   results.replaceChildren(content);
 }
 

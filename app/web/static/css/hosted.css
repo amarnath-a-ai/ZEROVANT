@@ -24,6 +24,13 @@
 .guest-panel { width: min(100%, 48rem); }
 .guest-panel details { margin-block: .65rem; }
 .guest-panel pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.guest-chain { display: grid; gap: .5rem; margin: .75rem 0; padding-inline-start: 1.5rem; }
+.guest-chain li {
+  padding: .5rem;
+  border: 1px solid var(--border-solid);
+  border-radius: .5rem;
+  overflow-wrap: anywhere;
+}
 .account-menu { position: relative; }
 .account-menu > div {
   position: absolute;

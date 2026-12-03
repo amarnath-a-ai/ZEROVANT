@@ -208,7 +208,7 @@ def test_wsgi_requires_explicit_mode(tmp_path, monkeypatch):
     ("ZEROVANT_HOSTED_AUTH", "operator", "ZEROVANT_HOSTED_AUTH"),
     ("ZEROVANT_PUBLIC_ORIGIN", "https://localhost", "ZEROVANT_PUBLIC_ORIGIN"),
     ("ZEROVANT_MIGRATION_DATABASE_URL", "synthetic-operator-setting", "operator-only"),
-    ("ZEROVANT_TRUSTED_PROXY_IPS", "", "TLS proxy peers"),
+    ("ZEROVANT_TRUSTED_PROXY_IPS", "192.0.2.23", "empty TLS proxy peer list"),
 ])
 def test_render_wsgi_requires_safe_configuration(monkeypatch, setting, value, message):
     for name, configured in {
@@ -218,7 +218,7 @@ def test_render_wsgi_requires_safe_configuration(monkeypatch, setting, value, me
         "ZEROVANT_HOSTED_STORAGE": "postgresql",
         "ZEROVANT_HOSTED_AUTH": "supabase",
         "ZEROVANT_PUBLIC_ORIGIN": "https://zerovant-test.onrender.com",
-        "ZEROVANT_TRUSTED_PROXY_IPS": "127.0.0.1",
+        "ZEROVANT_TRUSTED_PROXY_IPS": "",
     }.items():
         monkeypatch.setenv(name, configured)
     for name in ("ZEROVANT_MIGRATION_DATABASE_URL", "GITHUB_TOKEN", "ANTHROPIC_API_KEY",
@@ -279,3 +279,113 @@ def test_gunicorn_rejects_invalid_forwarded_peer_without_echoing_it(monkeypatch)
         runpy.run_path("deploy/gunicorn.conf.py")
     assert invalid_peer not in str(error.value)
     assert error.value.__suppress_context__
+
+
+def test_restricted_pilot_exposes_only_https_get_and_head_probes(tmp_path):
+    app = create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": ORIGIN, "HOSTED_DATA_DIR": str(tmp_path / "restricted"),
+        "RENDER_FREE_PILOT": True, "RESTRICTED_PILOT": True,
+    })
+    client = app.test_client()
+    for path in ("/health", "/ready"):
+        for method in ("GET", "HEAD"):
+            assert client.open(path, method=method, base_url=ORIGIN).status_code == 200
+        assert client.get(path, base_url="http://operations.test").status_code == 400
+        assert client.options(path, base_url=ORIGIN).status_code == 404
+    for route in app.url_map.iter_rules():
+        if route.endpoint in {"health", "ready"}:
+            continue
+        path = route.rule
+        for argument in route.arguments:
+            path = path.replace(f"<{argument}>", "42").replace(f"<int:{argument}>", "42")
+            path = path.replace(f"<path:{argument}>", "42").replace(f"<uuid:{argument}>", "00000000-0000-0000-0000-000000000042")
+        for method in route.methods - {"HEAD", "OPTIONS"}:
+            assert client.open(path, method=method, base_url=ORIGIN).status_code == 404, (method, path)
+
+
+def test_render_edge_probes_ignore_forwarding_and_require_exact_host(tmp_path, monkeypatch):
+    app = create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": ORIGIN, "HOSTED_DATA_DIR": str(tmp_path / "edge"),
+        "RENDER_FREE_PILOT": True, "RESTRICTED_PILOT": True, "RENDER_EDGE_PROBES": True,
+    })
+    client = app.test_client()
+    transport = "http://operations.test"
+    headers = {
+        "Forwarded": "for=192.0.2.2;proto=https;host=operations.test",
+        "X-Forwarded-Proto": "https", "X-Forwarded-Host": "operations.test",
+        "X-Forwarded-For": "192.0.2.2", "SCRIPT_NAME": "/health", "PATH_INFO": "/health",
+    }
+    for path in ("/health", "/ready"):
+        assert client.get(path, base_url=transport).status_code == 200
+        assert client.get(path, base_url=transport, headers=headers).status_code == 200
+        assert client.get(path, base_url="http://wrong.test", headers=headers).status_code == 404
+        assert client.post(path, base_url=transport, headers=headers).status_code == 404
+    assert client.post("/api/guest/scan", base_url=transport, headers=headers).status_code == 404
+    assert client.get("/", base_url=transport, headers=headers).status_code == 404
+
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("ZEROVANT_TRUSTED_PROXY_IPS", "192.0.2.2")
+    settings = runpy.run_path("deploy/gunicorn.conf.py")
+    assert settings["forwarded_allow_ips"] == ""
+    assert settings["secure_scheme_headers"] == {}
+    assert settings["forwarder_headers"] == ""
+
+
+
+def test_render_yaml_preview_routes_and_ephemeral_results(tmp_path, monkeypatch):
+    host = "zerovant-test.onrender.com"
+    transport = f"http://{host}"
+    origin = f"https://{host}"
+    database = tmp_path / "never-created.db"
+    for name, value in {
+        "RENDER": "true", "RENDER_EXTERNAL_HOSTNAME": host, "ZEROVANT_RENDER_PREVIEW": "yaml",
+        "ZEROVANT_MODE": "hosted", "ZEROVANT_HOSTED_STORAGE": "postgresql",
+        "ZEROVANT_HOSTED_AUTH": "supabase", "ZEROVANT_PUBLIC_ORIGIN": origin,
+        "ZEROVANT_DATABASE_URL": "postgresql+psycopg://unused.invalid/never",
+        "ZEROVANT_TRUSTED_PROXY_IPS": "",
+    }.items():
+        monkeypatch.setenv(name, value)
+    for name in ("ZEROVANT_MIGRATION_DATABASE_URL", "GITHUB_TOKEN", "ANTHROPIC_API_KEY",
+                 "GUNICORN_CMD_ARGS", "ZEROVANT_DATA_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    app = runpy.run_path("deploy/wsgi.py")["application"]
+    app.config["DATABASE_PATH"] = str(database)
+    client = app.test_client()
+    assert "hosted_accounts" not in app.extensions
+    assert "hosted_identity" not in app.extensions
+    assert client.get("/", base_url=transport).status_code == 200
+    guest = client.get("/guest", base_url=transport)
+    assert guest.status_code == 200 and b"Scan YAML" in guest.data and b'repo-url' not in guest.data
+    assert guest.headers["Strict-Transport-Security"].startswith("max-age=")
+    assert "default-src 'self'" in guest.headers["Content-Security-Policy"]
+    assert client.get("/ready", base_url=transport).json == {"status": "ready"}
+    for path in ("/workspace", "/login", "/signup", "/auth/start/github", "/api/scans",
+                 "/api/stats", "/api/health", "/static/js/app.js"):
+        assert client.get(path, base_url=transport).status_code == 404
+    for path in ("/api/scan", "/api/github/webhook", "/api/automation/worker-tick", "/account/delete"):
+        assert client.post(path, base_url=transport, headers={"Origin": origin}).status_code == 404
+    for asset in ("css/landing.css", "css/hosted.css", "js/guest.js", "js/icons.js", "fonts/InterVariable.woff2"):
+        assert client.get(f"/static/{asset}", base_url=transport).status_code == 200
+
+    headers = {"Origin": origin, "X-Forwarded-For": "192.0.2.1", "X-Forwarded-Proto": "https"}
+    path = "/api/guest/scan"
+    assert client.post(path, base_url=transport, json={"yaml": WORKFLOW}).status_code == 403
+    assert client.post(path, base_url=transport, headers={**headers, "Origin": "https://other.test"},
+                       json={"yaml": WORKFLOW}).status_code == 403
+    assert client.post(path, base_url="http://other.test", headers=headers, json={"yaml": WORKFLOW}).status_code == 400
+    forbidden = client.post(path, base_url=transport, headers=headers, json={"repo_url": "https://github.com/a/b"})
+    assert forbidden.status_code == 400
+    workflow = Path("tests/fixtures/extension/chains/chain_credential_persistence.yml").read_text(encoding="utf-8")
+    result = client.post(path, base_url=transport, headers=headers, json={"yaml": workflow})
+    assert result.status_code == 200
+    scan = result.json["scan"]
+    assert scan["repo_score"] > 0
+    assert any(finding["explanation"]["fix_diff"] for finding in scan["findings"])
+    assert scan["chains"][0]["nodes"] and scan["chains"][0]["edges"]
+    assert result.headers["Cache-Control"] == "no-store"
+    assert not result.headers.getlist("Set-Cookie")
+    assert client.get(f"/api/scans/{scan['id']}", base_url=transport).status_code == 404
+    limited = client.post(path, base_url=transport, headers={**headers, "X-Forwarded-For": "192.0.2.2"},
+                          json={"yaml": WORKFLOW}, environ_overrides={"REMOTE_ADDR": "192.0.2.3"})
+    assert limited.status_code == 429 and limited.headers["Retry-After"]
+    assert not database.exists()

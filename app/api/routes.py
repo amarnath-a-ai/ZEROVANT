@@ -165,7 +165,9 @@ def workspace_summary():
         return "", 404
     extensions = current_app.extensions
     account = g.account_id
-    monitors = extensions["hosted_monitors"].list(account)
+    monitors = None
+    if not current_app.config.get("RENDER_ACCOUNTS_PREVIEW"):
+        monitors = extensions["hosted_monitors"].list(account)
     connections = extensions.get("github_app_store")
     remediation = extensions.get("remediation_store")
     return jsonify({
@@ -202,6 +204,10 @@ def _submit_scan(*, guest_repository=None):
                 "message": "Malformed JSON payload.",
             }
         }), 400
+
+    yaml_only = current_app.config.get("RENDER_YAML_PREVIEW") or current_app.config.get("RENDER_ACCOUNTS_PREVIEW")
+    if yaml_only and (not isinstance(data, dict) or set(data) != {"yaml"}):
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Submit pasted workflow YAML only."}}), 400
 
     if current_app.config["ZEROVANT_MODE"] == "hosted" and isinstance(data, dict):
         if data.keys() - {"repo_url", "yaml", "ref", "local_path"}:

@@ -74,7 +74,8 @@ async function renderWorkspace(version) {
     return;
   }
   setStatus(status);
-  const { connected, monitoring, pending } = result.data;
+  const { connected, pending } = result.data;
+  const monitoring = result.data.monitoring || [];
   const latest = monitoring.filter((item) => item.last_checked)
     .sort((a, b) => b.last_checked - a.last_checked);
   const failures = monitoring.filter((item) => Number(item.failure_count) > 0 || item.last_status === 'revoked');
@@ -83,11 +84,16 @@ async function renderWorkspace(version) {
   monitoringLabel.href = '#monitoring';
   output.append(
     node('p', (connected == null ? 'GitHub App unavailable' : connected + ' connected repositories') +
-      ' · ' + monitoring.filter((item) => item.enabled).length + ' enabled schedules · ' +
+      ' · ' + (result.data.monitoring ? monitoring.filter((item) => item.enabled).length +
+        ' enabled schedules' : 'Monitoring unavailable') + ' · ' +
       (pending == null ? 'Validated plans unavailable' : pending.length + ' plans awaiting owner approval')),
-    node('p', failures.length ? failures.length + ' monitors need attention.' : 'No monitor failures recorded.'),
-    monitoringLabel,
   );
+  if (result.data.monitoring) {
+    output.append(
+      node('p', failures.length ? failures.length + ' monitors need attention.' : 'No monitor failures recorded.'),
+      monitoringLabel,
+    );
+  }
   for (const item of latest.slice(0, 5)) {
     const row = node('li', item.repository + ' · ' + new Date(item.last_checked * 1000).toLocaleString());
     if (item.changes) {

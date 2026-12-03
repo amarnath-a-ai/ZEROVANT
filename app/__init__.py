@@ -143,9 +143,10 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
 
     @app.route("/")
     def home():
-        if mode == "hosted" and request.headers.get("Accept") != "application/json":
+        preview = app.config.get("RENDER_YAML_PREVIEW")
+        if mode == "hosted" and (preview or request.headers.get("Accept") != "application/json"):
             return render_template(
-                "public_landing.html", hosted_mode=True, signed_in=bool(g.account_id),
+                "public_landing.html", hosted_mode=True, signed_in=bool(g.get("account_id")),
                 rule_count=len(default_registry.list_rules()), chain_count=len(CHAIN_DEFINITIONS),
             )
         return index()
@@ -175,6 +176,8 @@ def create_app(config_name: str | None = None, test_config: dict[str, Any] | Non
 
     @app.route("/ready")
     def ready():
+        if app.config.get("RENDER_YAML_PREVIEW"):
+            return jsonify({"status": "ready"}), 200
         if probe := app.extensions.get("hosted_readiness"):
             try:
                 probe()

@@ -52,7 +52,7 @@
         <a class="sidebar-link" href="#repositories" data-route="repositories">
           <span class="sidebar-icon"><i data-lucide="folder-git-2"></i></span> Repositories
         </a>
-        {% if hosted_mode %}
+        {% if hosted_mode and not config.RENDER_ACCOUNTS_PREVIEW %}
         <a class="sidebar-link" href="#monitoring" data-route="monitoring">
           <span class="sidebar-icon"><i data-lucide="activity"></i></span> Monitoring
         </a>
@@ -129,7 +129,7 @@
 
       <!-- Viewport / Screens -->
       <main class="app-content" id="workspace-main" tabindex="-1">
-        {% if hosted_mode %}
+        {% if hosted_mode and not config.RENDER_ACCOUNTS_PREVIEW %}
         <section id="screen-monitoring" class="app-screen hidden">
           <div class="page-header"><div><h2 class="page-title">Monitoring</h2><p class="page-desc">Track default-branch workflow security. Automatic checks require a running scheduler.</p></div></div>
           <div class="solid scan-panel">
@@ -232,25 +232,29 @@
         <!-- SCREEN 02 — SCAN REPOSITORY                                       -->
         <!-- ================================================================= -->
         <section id="screen-scanner" class="app-screen hidden">
-          <div class="page-header"><div><h2 class="page-title">Scan Repository</h2><p class="page-desc">{% if hosted_mode %}Inspect GitHub Actions workflows from a public repository or pasted YAML.{% else %}Inspect GitHub Actions workflows from a repository, YAML, or a local directory.{% endif %}</p></div></div>
+          <div class="page-header"><div><h2 class="page-title">Scan Repository</h2><p class="page-desc">{% if config.RENDER_ACCOUNTS_PREVIEW %}Paste a GitHub Actions workflow to inspect it.{% elif hosted_mode %}Inspect GitHub Actions workflows from a public repository or pasted YAML.{% else %}Inspect GitHub Actions workflows from a repository, YAML, or a local directory.{% endif %}</p></div></div>
           <div class="glass scan-frame"><div class="solid scan-panel">
             <div class="panel-heading"><h3>Workflow source</h3><i data-lucide="radar" data-size="22"></i></div>
             <div class="segmented neo" id="scan-source-controls" role="group" aria-label="Workflow source">
+              {% if not config.RENDER_ACCOUNTS_PREVIEW %}
               <button class="filter-tab active" type="button" data-source="repo_url" aria-pressed="true">GitHub URL</button>
-              <button class="filter-tab" type="button" data-source="yaml" aria-pressed="false">Pasted YAML</button>
+              {% endif %}
+              <button class="filter-tab{% if config.RENDER_ACCOUNTS_PREVIEW %} active{% endif %}" type="button" data-source="yaml" aria-pressed="{{ 'true' if config.RENDER_ACCOUNTS_PREVIEW else 'false' }}">Pasted YAML</button>
               {% if not hosted_mode %}
               <button class="filter-tab" type="button" data-source="local_path" aria-pressed="false">Local directory</button>
               {% endif %}
             </div>
             <form id="workflow-scan-form" method="post">
+              {% if not config.RENDER_ACCOUNTS_PREVIEW %}
               <div class="scan-source" data-scan-field="repo_url">
                 <label class="input-label" for="scan-repo-url">GitHub repository URL</label>
                 <input type="url" id="scan-repo-url" name="repo_url" class="input-field" placeholder="https://github.com/owner/repository" required>
                 <p class="field-help">Use a GitHub repository URL. The scanner reads its workflow files.</p>
               </div>
-              <div class="scan-source hidden" data-scan-field="yaml">
+              {% endif %}
+              <div class="scan-source{% if not config.RENDER_ACCOUNTS_PREVIEW %} hidden{% endif %}" data-scan-field="yaml">
                 <label class="input-label" for="scan-yaml">GitHub Actions YAML</label>
-                <textarea id="scan-yaml" name="yaml" class="input-field mono" rows="11" required disabled spellcheck="false"></textarea>
+                <textarea id="scan-yaml" name="yaml" class="input-field mono" rows="11" required {% if not config.RENDER_ACCOUNTS_PREVIEW %}disabled{% endif %} spellcheck="false"></textarea>
               </div>
               {% if not hosted_mode %}
               <div class="scan-source hidden" data-scan-field="local_path">
