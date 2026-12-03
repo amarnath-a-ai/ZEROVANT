@@ -32,6 +32,31 @@ sh demo/run_demo.sh
 
 The demo builds a disposable local layout using the project's existing synthetic chain fixtures, writes scan history to a fresh temporary database, then applies a hardened configuration and rescans. Both scripts print the database path. Zizmor and Poutine are optional benchmark tools and are unnecessary for the core tests and demo.
 
+## Install the standalone CLI
+
+From a checkout containing Phase C, use Python 3.11:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\zerovant.exe --help
+.\.venv\Scripts\zerovant.exe --version
+```
+
+On Linux or macOS, use `.venv/bin/python` and `.venv/bin/zerovant`. Clean installation was verified on Windows. With the virtual environment active:
+
+```text
+zerovant scan .github/workflows/ci.yml --format markdown --explain
+zerovant scan .github/workflows --format json --chains --max-risk 65
+zerovant scan --repo amarnath-a-ai/ZEROVANT --format sarif --fail-on-severity high
+zerovant rules
+zerovant explain missing-timeout
+```
+
+Local scans work offline after installation. Public repository scans use GitHub's API and its anonymous limits. The scanner needs no hosted ZEROVANT service, account or PostgreSQL. Exit 1 means a completed scan exceeded `--max-risk` or met or exceeded `--fail-on-severity`. Exit 0 means a successful scan with no enforced threshold match. Invalid or incomplete scans return 2. `--exit-code` retains the High-or-Critical policy. JSON without `--chains` keeps the legacy findings list.
+
+For CI, use the [read-only Action example](deploy/zerovant-action.yml.example) and [Action guide](docs/GITHUB_ACTION_INTEGRATION.md). The Action scans the caller's exact committed workflows using the job token.
+
 ## Scan and inspect
 
 For the unified Windows platform, run `.\deploy\local-platform.ps1 start` and open [https://localhost:5086/](https://localhost:5086/). It serves the landing, guest scanner, sign-in and workspace on one loopback origin. [Prerequisites, local accounts and shutdown](docs/LOCAL_PLATFORM.md) · [Dashboard walkthrough](docs/DASHBOARD.md)

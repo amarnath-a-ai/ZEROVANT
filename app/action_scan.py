@@ -24,6 +24,7 @@ from app.parser import load_workflows
 from app.reporting import build_result
 from app.rules.base import Severity
 from app.rules.registry import RuleEvaluationError
+from app.scoring.scorer import exceeds_policy
 from app.secret_scan import secret_scope
 
 EVENTS = {"push", "pull_request", "workflow_dispatch", "schedule"}
@@ -169,10 +170,8 @@ def audit(config: ActionConfig, snapshot: list[tuple[str, str]]) -> dict:
         raise ActionInputError("There were no workflow definitions to audit.")
     with secret_scope(workflows):
         findings, chains, scores = analyze_workflows(workflows)
-        exceeded = (
-            (config.max_risk is not None and scores.repo_score > config.max_risk)
-            or (config.min_severity is not None
-                and any(SEVERITIES.index(f.severity) <= SEVERITIES.index(config.min_severity) for f in findings))
+        exceeded = exceeds_policy(
+            findings, scores.repo_score, max_risk=config.max_risk, min_severity=config.min_severity,
         )
         shared = build_result(findings, chains, scores, repository=config.repository, commit_sha=config.commit, minimal=True)
         # Repository-controlled evidence, names, commands and remediation never enter the reports.

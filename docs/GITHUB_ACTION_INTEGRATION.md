@@ -4,7 +4,7 @@ The composite Action at the repository root audits committed GitHub Actions YAML
 
 ## Use from a workflow
 
-Use the [public runner example](../deploy/zerovant-action.yml.example) as a starting point once its full scanner commit is available on GitHub. It pins the locally verified revision `fb6b41c412bc127b5e0a26ba627676807179d907`. Save it under `.github/workflows/` in a repository you are authorized to scan. Review the action pin before merging. This development phase does not publish the revision or list the Action in the Marketplace.
+Use the [public runner example](../deploy/zerovant-action.yml.example) in a repository you are authorized to scan. It pins published revision `76a65501a419cdb9bae3ad11581d56e7b8ba4156`, which passed [Phase 11 hosted verification](reports/phase_11_public_deployment.md#github-hosted-action-verification). Save the example under `.github/workflows/`. Phase C verified the current implementation locally with controlled GitHub responses. Update the pin when the matching release is available.
 
 | Input | Default | Use |
 | --- | --- | --- |

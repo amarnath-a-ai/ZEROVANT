@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import re
 import sys
+from html import escape
 from pathlib import Path
 
 from app.analysis import analyze_workflows
@@ -11,18 +13,34 @@ from app.ingest import GitHubClient
 from app.ingest.github_client import GitHubClientError
 from app.parser import load_workflows
 from app.parser.model import Workflow
-from app.reporting import build_result
+from app.reporting import SCANNER_VERSION, build_result
 from app.rules import default_registry
 from app.rules.base import Finding, Severity
 from app.rules.registry import RuleEvaluationError
+from app.scoring.scorer import exceeds_policy
 from app.secret_scan import secret_scope
+
+
+def risk_ceiling(value: str) -> float:
+    try:
+        result = float(value)
+    except ValueError:
+        result = -1
+    if not 0 <= result <= 100:
+        raise argparse.ArgumentTypeError("choose a risk ceiling from 0 to 100")
+    return result
 
 
 def parse_args(args=None):
     parser = argparse.ArgumentParser(
         description="CI/CD Pipeline Security Auditor - Statically scan GitHub Actions workflows."
     )
+    parser.add_argument("--version", action="version", version=f"ZEROVANT {SCANNER_VERSION}")
     subparsers = parser.add_subparsers(dest="command", help="Command to execute")
+
+    subparsers.add_parser("rules", help="List the available static checks")
+    explain_parser = subparsers.add_parser("explain", help="Describe a rule")
+    explain_parser.add_argument("rule_id", help="Rule identifier from zerovant rules")
 
     scan_parser = subparsers.add_parser("scan", help="Scan workflows")
     scan_parser.add_argument(
@@ -39,7 +57,7 @@ def parse_args(args=None):
     )
     scan_parser.add_argument(
         "--format",
-        choices=["table", "json", "sarif"],
+        choices=["table", "json", "markdown", "sarif"],
         default="table",
         help="Output format (default: table)",
     )
@@ -72,6 +90,9 @@ def parse_args(args=None):
         default=False,
         help="Exit with code 1 if CRITICAL or HIGH findings are discovered",
     )
+    scan_parser.add_argument("--max-risk", type=risk_ceiling, help="Exit 1 when risk exceeds this ceiling")
+    scan_parser.add_argument("--fail-on-severity", type=str.upper, choices=[level.value for level in Severity],
+                             help="Exit 1 on this severity or higher")
     scan_parser.add_argument(
         "--save",
         action="store_true",
@@ -140,6 +161,28 @@ def format_table(findings: list[Finding], chains: list[Chain] | None = None) -> 
         lines.append(f"Total attack chains: {len(chains)}")
         lines.append("")
 
+    return "\n".join(lines)
+
+
+def markdown_text(value: str) -> str:
+    """Keep source-derived text inert in a Markdown renderer."""
+    single_line = " ".join(value.splitlines())
+    return re.sub(r"([\\`*_{}\[\]()#+.!|~])", r"\\\1", escape(single_line))
+
+
+def format_markdown(findings, chains, score, explanation) -> str:
+    lines = ["# ZEROVANT workflow audit", "", f"Risk score: {score:.6f}/100 (lower is safer).", "",
+             f"Findings: {len(findings)}", ""]
+    for finding in findings:
+        lines.append(f"- **{finding.severity.value}** {finding.rule_id}: {markdown_text(finding.title)}"
+                     f" - {markdown_text(finding.file)}:{finding.line}")
+        if explanation and (item := explanation.findings.get(finding.id)):
+            for label, text in (("What", item.what), ("Why", item.why), ("How", item.how)):
+                lines.append(f"  - {label}: {markdown_text(text)}")
+    if chains:
+        lines.extend(["", "## Hypothetical attack paths", ""])
+        for chain in chains:
+            lines.append(f"- {markdown_text(chain.chain_type.value)}: {markdown_text(chain.narrative)}")
     return "\n".join(lines)
 
 
@@ -262,6 +305,8 @@ def run_scan(args) -> int:
                         print(f"\n[{cid}] {cexp.chain_type.upper()}")
                         print(f"  NARRATIVE: {cexp.narrative}")
                         print(f"  BREAK THE CHAIN: {cexp.break_the_chain}")
+        elif args.format == "markdown":
+            print(format_markdown(findings, all_chains if args.chains else [], scoring_result.repo_score, scan_explanation))
         elif args.format == "sarif":
             # SARIF baseline format
             sarif_data = {
@@ -322,19 +367,34 @@ def run_scan(args) -> int:
             if args.format == "table":
                 print(f"\n[+] Scan saved to database with ID: {saved_scan_id}")
 
-        if args.exit_code:
-            has_high_or_crit = any(
-                f.severity in (Severity.CRITICAL, Severity.HIGH) for f in findings
-            )
-            return 1 if has_high_or_crit else 0
-
-        return 0
+        severity = getattr(args, "fail_on_severity", None)
+        floor = Severity(severity) if severity else None
+        if args.exit_code and (floor is None or floor == Severity.CRITICAL):
+            floor = Severity.HIGH
+        return int(exceeds_policy(findings, scoring_result.repo_score,
+                                  max_risk=getattr(args, "max_risk", None), min_severity=floor))
 
 
 def main(argv=None):
     args = parse_args(argv)
     if not args.command:
         print("CI/CD Pipeline Security Auditor CLI. Run with --help for options.")
+        return 0
+
+    if args.command == "rules":
+        for rule in default_registry.list_rules():
+            print(f"{rule.id}  {rule.default_severity.value}  {rule.name}")
+        return 0
+
+    if args.command == "explain":
+        rule = next((rule for rule in default_registry.list_rules() if rule.id.lower() == args.rule_id.lower()), None)
+        if rule is None:
+            print("Unknown rule. Use 'zerovant rules' to list identifiers.", file=sys.stderr)
+            return 2
+        print(f"{rule.id} - {rule.name} [{rule.default_severity.value}]")
+        print(rule.description)
+        for reference in rule.references:
+            print(reference)
         return 0
 
     if args.command == "scan":

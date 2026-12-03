@@ -21,8 +21,8 @@ jobs:
     steps:
       - name: Audit committed workflow files
         id: zerovant
-        # Verified local revision. Available on GitHub after an authorized publication.
-        uses: amarnath-a-ai/ZEROVANT@fb6b41c412bc127b5e0a26ba627676807179d907
+        # Published revision checked in the Phase 11 hosted run.
+        uses: amarnath-a-ai/ZEROVANT@76a65501a419cdb9bae3ad11581d56e7b8ba4156
         with:
           target: .github/workflows
           max-risk: '65'
