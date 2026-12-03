@@ -130,3 +130,7 @@ Keep phase prompt files outside this repository.
 6. Remaining limitations (honest)
 7. Git commit message
 Stop after a single-phase work order. For an explicitly authorised multi-phase work order, report each verified phase and continue until the requested scope is complete or a concrete blocker requires input.
+
+## Git development policy
+
+Use meaningful tested commits with descriptive messages and accurate GitHub noreply attribution. Keep credentials and personal information out of history. Prepare verified milestones on development branches and use reviewed pull requests for significant changes. Keep main stable. Obtain explicit approval for remote publication unless already authorized for the exact branch. Do not manipulate timestamps or create artificial commits. Maintain INR 0 expenditure.
