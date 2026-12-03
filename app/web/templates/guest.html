@@ -8,6 +8,7 @@
   <p>Paste a GitHub Actions workflow to see its risk score, findings and suggested fixes. The preview keeps no scan history. Use public or synthetic YAML and remove secrets before submitting.</p>
   {% else %}
   <p>{% if not config.RENDER_ACCOUNTS_PREVIEW %}Scan a public GitHub repository or paste a{% else %}Paste a{% endif %} GitHub Actions workflow. Results are available on this page until you leave or run another scan.</p>
+  <p>Use public or synthetic workflows and remove secrets before submitting.</p>
   <p><a href="{{ url_for('hosted.login') }}">Sign in to save scan history</a></p>
   {% if not config.RENDER_ACCOUNTS_PREVIEW %}
   <form action="{{ url_for('api.guest_scan') }}" method="post">

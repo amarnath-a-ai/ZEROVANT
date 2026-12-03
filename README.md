@@ -49,6 +49,12 @@ By default the dashboard is a local, single-operator application. Keep local mod
 The opt-in hosted mode adds account sign-in and isolated workspaces for public GitHub scans and pasted YAML. See [hosted configuration](docs/hosted_mode.md) and [release progress](PROJECT_PROGRESS.md) before exposing it.
 Hosted workspaces can track public repositories on a schedule and review remediation across scans. PostgreSQL workspaces can also monitor explicitly connected GitHub App repositories. See [continuous monitoring](docs/CONTINUOUS_MONITORING.md) and [signed automation](docs/monitoring_automation.md).
 
+### Guest reports
+
+The hosted guest screen accepts pasted workflow YAML. In hosted configurations that permit public repository scans, you can also submit a public GitHub repository URL. ZEROVANT resolves the requested ref and scans that exact commit. The results link to the commit and affected workflow lines. The restricted production previews continue to accept pasted YAML only.
+
+Guest scans stay out of saved history. The page shows a rounded risk score, and the downloadable JSON keeps full precision. Expand a finding to read its explanation and copy its suggested diff for manual review. The scanner never applies these edits. Only submit public or synthetic workflows with sensitive values removed.
+
 ## Documentation
 
 - [Installation and usage](docs/usage.md)

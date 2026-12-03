@@ -216,7 +216,7 @@ def _submit_scan(*, guest_repository=None):
     try:
         validated = validate_scan_request(
             data,
-            allow_local_path=current_app.config.get("ALLOW_LOCAL_PATH", False),
+            allow_local_path=guest_repository is None and current_app.config.get("ALLOW_LOCAL_PATH", False),
             max_yaml_size=128 * 1024 if guest_repository else current_app.config["MAX_YAML_SIZE"],
             local_scan_root=current_app.config.get("LOCAL_SCAN_ROOT"),
         )
@@ -229,16 +229,27 @@ def _submit_scan(*, guest_repository=None):
         else None
     )
     try:
+        ref = validated.get("ref")
+        pinned = {}
+        if guest_repository is not None and github_client is not None:
+            if ref is not None and (not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9._/-]{1,255}", ref)):
+                return jsonify({"error": {"code": "INVALID_REF", "message": "Use a valid GitHub branch or commit reference."}}), 400
+            commit = github_client.fetch_commit(validated["repo_url"], ref)
+            ref = commit
+            pinned = {"commit_sha": commit, "require_complete_source": True}
         scan_id = run_scan(
             source=validated["source"],
             source_type=validated["source_type"],
             repo_url=validated.get("repo_url"),
-            ref=validated.get("ref"),
+            ref=ref,
             repository=guest_repository or get_repository(),
             github_client=github_client,
+            **pinned,
         )
-        if guest_repository:
-            return jsonify({"status": "completed", "scan": guest_repository.get_scan(scan_id)}), 200
+        if guest_repository is not None:
+            response = jsonify({"status": "completed", "scan": guest_repository.get_scan(scan_id)})
+            response.cache_control.no_store = True
+            return response, 200
         return jsonify({
             "scan_id": scan_id,
             "status": "completed",

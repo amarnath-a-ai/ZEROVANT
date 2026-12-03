@@ -85,6 +85,38 @@ def test_hosted_guest_scan_and_protected_dashboard(chromium, hosted_tls_server):
         context.close()
 
 
+def test_guest_repository_source_report_and_remediation(chromium, hosted_tls_server, monkeypatch):
+    origin, _ = hosted_tls_server
+    sha = "a" * 40
+    monkeypatch.setattr(GitHubClient, "fetch_commit", lambda *args: sha)
+
+    def fetch(self, url, ref, *, require_pinned):
+        assert ref == sha and require_pinned
+        return [(".github/workflows/ci.yml", CLEAN.replace("    timeout-minutes: 5\n", ""))]
+
+    monkeypatch.setattr(GitHubClient, "fetch_workflows", fetch)
+    context = chromium.new_context(ignore_https_errors=True, permissions=["clipboard-read", "clipboard-write"])
+    try:
+        page = context.new_page()
+        page.goto(origin + "/guest")
+        page.get_by_label("Public GitHub repository URL").fill("https://github.com/example/project")
+        page.get_by_role("button", name="Scan repository").click()
+        expect(page.get_by_role("link", name="Scanned commit " + sha[:12])).to_have_attribute(
+            "href", f"https://github.com/example/project/commit/{sha}")
+        page.locator("#guest-results summary").first.click()
+        expect(page.get_by_role("link", name="View workflow line on GitHub")).to_have_attribute(
+            "href", re.compile(rf"https://github.com/example/project/blob/{sha}/\.github/workflows/ci\.yml#L[1-9]"))
+        page.get_by_role("button", name="Copy suggested diff").click()
+        expect(page.locator("#guest-status")).to_contain_text("Suggested diff copied")
+        assert "timeout-minutes" in page.evaluate("navigator.clipboard.readText()")
+        with page.expect_download() as download:
+            page.get_by_role("button", name="Download JSON report").click()
+        assert download.value.suggested_filename == "zerovant-scan.json"
+        assert sha in download.value.path().read_text(encoding="utf-8")
+    finally:
+        context.close()
+
+
 def test_provider_navigation_keeps_self_only_form_policy(chromium, hosted_tls_server):
     pytest.importorskip("jwt")
     from app.integrations.supabase_auth import SupabaseProvider

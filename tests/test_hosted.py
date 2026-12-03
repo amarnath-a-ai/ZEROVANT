@@ -227,3 +227,32 @@ def test_sign_in_limit_and_cli_provisioning(hosted_app, monkeypatch):
     limited = sign_in(client, "baduser")
     assert limited.status_code == 429
     assert int(limited.headers["Retry-After"]) >= 1
+
+def test_guest_repository_scan_records_the_exact_public_commit(hosted_app, monkeypatch):
+    from base64 import b64encode
+    from types import SimpleNamespace
+
+    commit = "a" * 40
+    calls = []
+
+    def github_response(self, url, params, deadline):
+        assert "Authorization" not in self.session.headers
+        calls.append((url, params))
+        if url.endswith("/commits"):
+            return SimpleNamespace(status_code=200, json=lambda: [{"sha": commit}])
+        workflow = {"name": "ci.yml", "type": "file", "encoding": "base64",
+                    "content": b64encode(CLEAN.encode()).decode()}
+        return SimpleNamespace(status_code=200, json=lambda: [workflow])
+
+    monkeypatch.setattr(GitHubClient, "_make_request", github_response)
+    response = post(hosted_app.test_client(), "/api/guest/scan",
+                    json={"repo_url": "https://github.com/owner/public-repo/tree/stable"})
+    assert response.status_code == 200
+    scan = response.json["scan"]
+    assert scan["commit_sha"] == commit and scan["ref"] == commit
+    assert scan["repo_url"] == "https://github.com/owner/public-repo"
+    assert response.headers["Cache-Control"] == "no-store"
+    assert calls == [
+        ("https://api.github.com/repos/owner/public-repo/commits", {"per_page": 1, "sha": "stable"}),
+        ("https://api.github.com/repos/owner/public-repo/contents/.github/workflows", {"ref": commit}),
+    ]

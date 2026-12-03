@@ -288,10 +288,17 @@ class GitHubClient:
 
     def fetch_default_branch_commit(self, repo_input: str) -> str:
         """Resolve the newest default-branch commit for an immutable monitoring scan."""
+        return self.fetch_commit(repo_input)
+
+    def fetch_commit(self, repo_input: str, ref: str | None = None) -> str:
+        """Resolve a GitHub ref through the fixed REST host."""
         owner, repo, _ = parse_and_validate_github_url(repo_input)
+        params = {"per_page": 1}
+        if ref:
+            params["sha"] = ref
         response = self._make_request(
             f"{self.base_url}/repos/{owner}/{repo}/commits",
-            params={"per_page": 1}, deadline=time.monotonic() + self.timeout,
+            params=params, deadline=time.monotonic() + self.timeout,
         )
         if response.status_code == 404:
             raise GitHubResourceNotFoundError("GitHub repository not found.")
