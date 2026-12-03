@@ -1,4 +1,4 @@
-import { githubTarget, localHandoff } from './github.mjs';
+import { githubTarget, scannerHandoff } from './github.mjs';
 
 const status = document.querySelector('#status');
 const scan = document.querySelector('#scan');
@@ -23,13 +23,14 @@ async function prepare() {
     document.querySelector('#source').href = target.source;
     document.querySelector('#cli-command').textContent =
       'zerovant scan --repo ' + target.scanURL + ' --format markdown --explain';
+    document.querySelector('#public-scan').href = scannerHandoff(target);
     document.querySelector('#target').hidden = false;
-    status.textContent = 'Review and run the repository scan in the local report tab.';
+    status.textContent = 'Choose a scanner, then confirm the repository on its scan page.';
     scan.addEventListener('click', async () => {
       scan.disabled = true;
       status.textContent = 'Opening the local scanner…';
       try {
-        await chrome.tabs.create({ url: localHandoff(target) });
+        await chrome.tabs.create({ url: scannerHandoff(target, { local: true }) });
       } catch {
         status.textContent = 'Could not open the scanner. Start it locally or use the CLI below.';
         scan.disabled = false;

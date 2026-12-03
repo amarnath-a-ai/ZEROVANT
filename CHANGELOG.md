@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 prerelease candidate
+
+- Add commit-pinned guest source links and ephemeral reports.
+- Install a standalone CLI with Markdown reports and shared CI policy thresholds.
+- Add a minimal-permission extension with public and local scanner handoff.
+
 ## Unreleased — Integrated Phase A (2026-12-03)
 
 - Expand R005 and scoped output redaction; add contextual TLS and world-writable chmod checks (32 total).

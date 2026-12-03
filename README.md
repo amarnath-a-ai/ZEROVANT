@@ -82,7 +82,7 @@ Guest scans stay out of saved history. The page shows a rounded risk score, and 
 
 ## Browser extension
 
-The Manifest V3 extension identifies public GitHub targets and opens the local guest scanner at the selected revision. Follow the [Chrome and Edge installation guide](docs/BROWSER_EXTENSION.md) to install the unpacked extension or build its ZIP.
+The Manifest V3 extension identifies public GitHub targets and opens the public or local guest scanner at the selected revision when repository scans are available. Follow the [Chrome and Edge installation guide](docs/BROWSER_EXTENSION.md) to install the unpacked extension or build its ZIP.
 
 ## Documentation
 
@@ -101,6 +101,8 @@ The Manifest V3 extension identifies public GitHub targets and opens the local g
 - [Academic context](docs/academic.md), [viva preparation](docs/viva_prep.md), and [demo walkthrough](demo/README.md)
 
 See the [changelog](CHANGELOG.md) for release history.
+
+See the [public roadmap](docs/PUBLIC_ROADMAP.md), [security policy](SECURITY.md), and [contribution guide](CONTRIBUTING.md).
 
 ## License
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { githubTarget, localHandoff } from '../extension/github.mjs';
+import { githubTarget, scannerHandoff } from '../extension/github.mjs';
 
 test('the manifest limits access to the current tab on invocation', () => {
   const manifest = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url)));
@@ -19,11 +19,15 @@ test('repository and Actions URLs target the default branch and discard URL meta
     assert.equal(target.repository, 'owner/repo');
     assert.equal(target.revision, null);
     assert.equal(target.scanURL, 'https://github.com/owner/repo');
-    const url = new URL(localHandoff(target));
+    const url = new URL(scannerHandoff(target, { local: true }));
     assert.equal(url.origin, 'https://localhost:5086');
     assert.equal(url.pathname, '/guest');
     assert.equal(url.search, '');
     assert.equal(new URLSearchParams(url.hash.slice(1)).get('repo'), target.scanURL);
+    const publicURL = new URL(scannerHandoff(target));
+    assert.equal(publicURL.origin, 'https://zerovant-restricted-pilot.onrender.com');
+    assert.equal(publicURL.search, '');
+    assert.equal(new URLSearchParams(publicURL.hash.slice(1)).get('repo'), target.scanURL);
   }
 });
 

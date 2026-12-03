@@ -133,11 +133,15 @@ for (const form of document.querySelectorAll('form')) {
 // The URL fragment only prefills the form. The guest page still requires submission.
 const repositoryInput = document.querySelector('#repo-url');
 const handoff = new URLSearchParams(location.hash.slice(1)).get('repo');
-if (repositoryInput && handoff
+if (handoff
     && /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}(?:\/tree\/[A-Za-z0-9._/-]{1,255})?$/.test(handoff)
     && !handoff.includes('..')) {
-  repositoryInput.value = handoff;
   history.replaceState(history.state, '', location.pathname + location.search);
-  repositoryInput.focus();
-  status.textContent = 'Review the public repository URL and select Scan repository.';
+  if (repositoryInput) {
+    repositoryInput.value = handoff;
+    repositoryInput.focus();
+    status.textContent = 'Review the public repository URL and select Scan repository.';
+  } else {
+    status.textContent = 'This preview only accepts pasted YAML. For repository scans, use the local scanner or CLI.';
+  }
 }

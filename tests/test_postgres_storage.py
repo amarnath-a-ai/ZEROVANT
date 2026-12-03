@@ -824,9 +824,17 @@ def test_hosted_routes_guest_and_tenant_boundaries(hosted_postgres, monkeypatch)
     assert guest_result.status_code == 200, guest_result.json
     assert guest_result.headers["Cache-Control"] == "no-store"
     assert first.get(f"/api/scans/{guest_result.json['scan']['id']}", base_url=ORIGIN).status_code == 404
-    monkeypatch.setattr("app.ingest.github_client.GitHubClient.fetch_workflows", lambda *_, **__: [("ci.yml", WORKFLOW)])
+    commit = "a" * 40
+    monkeypatch.setattr("app.ingest.github_client.GitHubClient.fetch_commit", lambda *_, **__: commit)
+
+    def workflows(_client, url, ref, *, require_pinned):
+        assert url == "https://github.com/example/public" and ref == commit and require_pinned
+        return [(".github/workflows/ci.yml", WORKFLOW)]
+
+    monkeypatch.setattr("app.ingest.github_client.GitHubClient.fetch_workflows", workflows)
     public = _post(guest, "/api/guest/scan", json={"repo_url": "https://github.com/example/public"})
     assert public.status_code == 200 and public.json["scan"]["finding_count"] == 1
+    assert public.json["scan"]["commit_sha"] == commit
     assert guest.get(f"/api/scans/{public.json['scan']['id']}", base_url=ORIGIN).status_code == 401
     assert _post(second, "/api/scan", json={"yaml": WORKFLOW, "workspace_id": str(principal.workspace_id)}).status_code == 400
     assert second.get("/api/repos", base_url=ORIGIN).json["repos"] == []

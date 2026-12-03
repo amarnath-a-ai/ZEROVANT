@@ -34,8 +34,10 @@ export function githubTarget(rawURL) {
   };
 }
 
-export function localHandoff(target) {
-  const destination = new URL('https://localhost:5086/guest');
+export function scannerHandoff(target, { local = false } = {}) {
+  const destination = new URL(local
+    ? 'https://localhost:5086/guest'
+    : 'https://zerovant-restricted-pilot.onrender.com/guest');
   destination.hash = new URLSearchParams({ repo: target.scanURL }).toString();
   return destination.href;
 }
