@@ -1,5 +1,9 @@
 # Changelog
 
+## Next patch
+
+- Wait for the guest scanner's JSON handlers before enabling submission. This fix is outside the immutable 1.1.0 tag.
+
 ## 1.1.0 prerelease candidate
 
 - Add commit-pinned guest source links and ephemeral reports.

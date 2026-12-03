@@ -54,6 +54,20 @@ def hosted_tls_server(tmp_path, monkeypatch):
         server.server_close()
 
 
+def test_guest_scan_cannot_submit_before_module_loads(chromium, hosted_tls_server):
+    origin, _ = hosted_tls_server
+    context = chromium.new_context(ignore_https_errors=True)
+    try:
+        page = context.new_page()
+        page.route("**/static/js/guest.js", lambda route: route.abort())
+        page.goto(origin + "/guest")
+        page.get_by_label("GitHub Actions workflow YAML").fill(CLEAN)
+        expect(page.get_by_role("button", name="Scan YAML")).to_be_disabled()
+        expect(page.get_by_role("button", name="Scan repository")).to_be_disabled()
+    finally:
+        context.close()
+
+
 def test_hosted_guest_scan_and_protected_dashboard(chromium, hosted_tls_server):
     origin, _ = hosted_tls_server
     context = chromium.new_context(ignore_https_errors=True)

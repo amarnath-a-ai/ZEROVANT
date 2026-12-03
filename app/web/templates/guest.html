@@ -14,15 +14,16 @@
   <form action="{{ url_for('api.guest_scan') }}" method="post">
     <label class="input-label" for="repo-url">Public GitHub repository URL</label>
     <input class="input-field" id="repo-url" name="repo_url" type="url" maxlength="1024" placeholder="https://github.com/owner/repository" required>
-    <button type="submit" class="btn btn-primary">Scan repository</button>
+    <button type="submit" class="btn btn-primary" disabled>Scan repository</button>
   </form>
   {% endif %}
   {% endif %}
   <form action="{{ url_for('api.guest_scan') }}" method="post">
     <label class="input-label" for="workflow-yaml">GitHub Actions workflow YAML</label>
     <textarea class="input-field" id="workflow-yaml" name="yaml" rows="10" maxlength="131072" required></textarea>
-    <button type="submit" class="btn btn-primary">Scan YAML</button>
+    <button type="submit" class="btn btn-primary" disabled>Scan YAML</button>
   </form>
+  <noscript><p>Enable JavaScript to submit a guest scan.</p></noscript>
   <p id="guest-status" role="status"></p>
   <div id="guest-results"></div>
 {% endblock %}

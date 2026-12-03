@@ -130,6 +130,9 @@ for (const form of document.querySelectorAll('form')) {
   });
 }
 
+// Keep native form submission disabled until all JSON handlers are installed.
+for (const button of buttons) button.disabled = false;
+
 // The URL fragment only prefills the form. The guest page still requires submission.
 const repositoryInput = document.querySelector('#repo-url');
 const handoff = new URLSearchParams(location.hash.slice(1)).get('repo');
