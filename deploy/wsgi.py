@@ -1,0 +1,60 @@
+"""Explicit WSGI entry point. The built-in Flask server remains for local development."""
+
+import os
+import re
+
+from app import create_app
+
+if os.environ.get("ZEROVANT_MODE") not in {"local", "hosted"}:
+    raise RuntimeError("Set ZEROVANT_MODE to local or hosted before starting WSGI.")
+
+render_service = os.environ.get("RENDER") == "true"
+preview = os.environ.get("ZEROVANT_RENDER_PREVIEW", "")
+yaml_preview = preview == "yaml"
+accounts_preview = preview == "accounts"
+if preview and not (render_service and preview in {"yaml", "accounts"}):
+    raise RuntimeError("The preview requires an explicitly configured Render service.")
+if render_service:
+    hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*\.onrender\.com", hostname):
+        raise RuntimeError("A provider-issued Render hostname is required.")
+    required = {
+        "ZEROVANT_MODE": "hosted",
+        "ZEROVANT_HOSTED_STORAGE": "postgresql",
+        "ZEROVANT_HOSTED_AUTH": "supabase",
+        "ZEROVANT_PUBLIC_ORIGIN": f"https://{hostname}",
+    }
+    for setting, expected in required.items():
+        if os.environ.get(setting) != expected:
+            raise RuntimeError(f"Invalid public deployment setting: {setting}.")
+    forbidden = ("ZEROVANT_MIGRATION_DATABASE_URL", "GITHUB_TOKEN", "ANTHROPIC_API_KEY",
+                 "GUNICORN_CMD_ARGS", "ZEROVANT_DATA_DIR")
+    if any(os.environ.get(setting) for setting in forbidden):
+        raise RuntimeError("Remove operator-only credentials and overrides from the public service.")
+    if os.environ.get("ZEROVANT_TRUSTED_PROXY_IPS", "").strip():
+        raise RuntimeError("Render requires an empty TLS proxy peer list.")
+    if accounts_preview and any(
+        value for key, value in os.environ.items()
+        if key.startswith("ZEROVANT_GITHUB_APP_") or key in {
+            "GITHUB_WEBHOOK_SECRET", "ZEROVANT_HOSTED_WEBHOOK_SECRET", "ZEROVANT_MONITOR_TICK_SECRET",
+        }
+    ):
+        raise RuntimeError("Repository and monitoring credentials must be absent from the accounts preview.")
+
+app = create_app("production", {
+    "RENDER_FREE_PILOT": render_service,
+    "RESTRICTED_PILOT": render_service and not preview,
+    "RENDER_EDGE_PROBES": render_service and not preview,
+    "RENDER_YAML_PREVIEW": yaml_preview,
+    "RENDER_ACCOUNTS_PREVIEW": accounts_preview,
+})
+application = app
+
+if accounts_preview:
+    def application(environ, start_response):
+        # Render Free exposes this listener only through its TLS-terminating
+        # edge. Bind that deployment invariant to the exact provider host.
+        # Gunicorn trusts no forwarding headers on Render.
+        if environ.get("HTTP_HOST") == hostname:
+            environ["wsgi.url_scheme"] = "https"
+        return app(environ, start_response)

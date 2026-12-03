@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZEROVANT static result v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "scanner_version",
+    "analysis_type",
+    "attack_paths_hypothetical",
+    "provenance",
+    "findings",
+    "chains",
+    "scoring",
+    "remediation",
+    "limitations",
+    "disclosure"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "scanner_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "analysis_type": {
+      "const": "static"
+    },
+    "attack_paths_hypothetical": {
+      "const": true
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "repository",
+        "commit_sha"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit_sha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-fA-F0-9]{40}$"
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "rule_id",
+          "severity",
+          "file",
+          "line",
+          "fingerprint"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "INFO",
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "chains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "chain_type",
+          "finding_ids",
+          "chain_score"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "chain_type": {
+            "type": "string"
+          },
+          "finding_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "chain_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          }
+        }
+      }
+    },
+    "scoring": {
+      "type": "object",
+      "required": [
+        "repo_score",
+        "finding_scores",
+        "chain_scores",
+        "severity_distribution",
+        "breakdown"
+      ],
+      "properties": {
+        "repo_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "finding_scores": {
+          "type": "object"
+        },
+        "chain_scores": {
+          "type": "object"
+        },
+        "severity_distribution": {
+          "type": "object"
+        },
+        "breakdown": {
+          "type": "array"
+        }
+      }
+    },
+    "remediation": {
+      "type": "object"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "disclosure": {
+      "enum": [
+        "full",
+        "minimal"
+      ]
+    }
+  }
+}

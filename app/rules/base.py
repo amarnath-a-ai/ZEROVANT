@@ -9,26 +9,62 @@ from enum import Enum
 from typing import Any
 
 from app.parser.model import Workflow
+from app.secret_scan import CURRENT, redact_literals
 
 SECRET_TOKEN_PATTERN = re.compile(
     r"\b((?:gh[pousr]_[A-Za-z0-9_]{10,})|(?:github_pat_[A-Za-z0-9_]{10,})|(?:AKIA[0-9A-Z]{16})|(?:sk-ant-[A-Za-z0-9_-]{10,})|(?:sk-[A-Za-z0-9_-]{10,})|(?:glpat-[A-Za-z0-9_-]{10,}))\b"
 )
+PEM_BLOCK_PATTERN = re.compile(
+    r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z]+ )?PRIVATE KEY-----|\Z)"
+)
+SECRET_SETTINGS = (
+    "GITHUB_TOKEN", "GITHUB_WEBHOOK_SECRET", "ANTHROPIC_API_KEY",
+    "ZEROVANT_GITHUB_APP_CLIENT_SECRET", "ZEROVANT_GITHUB_APP_WEBHOOK_SECRET",
+    "ZEROVANT_HOSTED_WEBHOOK_SECRET", "ZEROVANT_MONITOR_TICK_SECRET",
+    "ZEROVANT_DATABASE_URL", "ZEROVANT_MIGRATION_DATABASE_URL",
+)
+TOKEN_PREFIXES = ("ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "AKIA", "sk-", "glpat-")
+
+
+def _configured_secrets():
+    return (*CURRENT.get(), *(secret for name in SECRET_SETTINGS if (secret := os.environ.get(name))))
 
 
 def redact_secret_value(text: str) -> str:
     """Redact raw credentials in finding evidence, retaining at most 4 chars + '[REDACTED]' marker."""
+    return _redact(text, _configured_secrets())
+
+
+def _redact(text, secrets):
     if not text:
         return ""
-    for name in ("GITHUB_TOKEN", "GITHUB_WEBHOOK_SECRET", "ANTHROPIC_API_KEY"):
-        value = os.environ.get(name)
-        if value:
-            text = text.replace(value, "[REDACTED]")
+    for value in secrets:
+        text = text.replace(value, "[REDACTED]")
 
     def _mask(match: re.Match) -> str:
         token = match.group(1)
         return token[:4] + "...[REDACTED]"
 
-    return SECRET_TOKEN_PATTERN.sub(_mask, text)
+    if "-----BEGIN " in text:
+        text = PEM_BLOCK_PATTERN.sub("[REDACTED PRIVATE KEY]", text)
+    if any(prefix in text for prefix in TOKEN_PREFIXES):
+        text = SECRET_TOKEN_PATTERN.sub(_mask, text)
+    return redact_literals(text)
+
+
+def redact_report(value):
+    """Sanitize display fields in structured records, preserving their types."""
+    return _redact_report(value, _configured_secrets())
+
+
+def _redact_report(value, secrets):
+    if isinstance(value, str):
+        return _redact(value, secrets)
+    if isinstance(value, dict):
+        return {(_redact(key, secrets) if isinstance(key, str) else key): _redact_report(item, secrets) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_redact_report(item, secrets) for item in value]
+    return value
 
 
 class Severity(str, Enum):
@@ -60,8 +96,11 @@ class Finding:
     advisories: dict[str, Any] | None = None
 
     def __post_init__(self):
-        if self.evidence:
-            self.evidence = redact_secret_value(self.evidence)
+        secrets = _configured_secrets()
+        for name in ("title", "file", "job", "step", "evidence"):
+            value = getattr(self, name)
+            if value:
+                setattr(self, name, _redact(value, secrets))
         if not self.fingerprint:
             self.fingerprint = self.compute_fingerprint()
 
@@ -82,7 +121,7 @@ class Finding:
         if self.advisories is None:
             del d["advisories"]
         d["severity"] = self.severity.value if isinstance(self.severity, Severity) else str(self.severity)
-        return d
+        return redact_report(d)
 
 
 class BaseRule(ABC):
@@ -125,7 +164,7 @@ class BaseRule(ABC):
             elif hasattr(step, "uses") and step.uses:
                 step_display = step.uses
             elif hasattr(step, "run") and step.run:
-                step_display = step.run.splitlines()[0][:40]
+                step_display = redact_secret_value(step.run.splitlines()[0])[:40]
             else:
                 step_display = str(step)
 

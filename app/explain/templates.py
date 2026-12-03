@@ -104,7 +104,7 @@ RULE_TEMPLATES: dict[str, dict[str, str]] = {
     },
     "persist-credentials": {
         "what": "Action 'actions/checkout' is used without explicitly setting 'persist-credentials: false'.",
-        "why": "By default, actions/checkout persists the temporary GITHUB_TOKEN inside '.git/config' on disk. Subsequent steps, build scripts, or third-party actions can read this file and exfiltrate the token.",
+        "why": "By default, actions/checkout retains authentication for later job operations. Storage differs by version, including Git configuration or runner temporary files. Exposure depends on later code and runner context; this is not proof of token theft.",
         "how": "Add 'with: persist-credentials: false' to the actions/checkout step configuration.",
     },
     "secret-to-unpinned-action": {
@@ -326,6 +326,20 @@ CHAIN_TEMPLATES: dict[str, dict[str, Any]] = {
 # ---------------------------------------------------------------------------
 # Template Explainer Class
 # ---------------------------------------------------------------------------
+
+
+RULE_TEMPLATES.update({
+    "insecure-tls": {
+        "what": "TLS certificate verification is explicitly disabled in this execution context.",
+        "why": "A connection could accept an untrusted endpoint. An actual interception is not established.",
+        "how": "Remove the bypass and configure a trusted CA when needed. Test connectivity; restoring verification may reject existing certificates. https://curl.se/docs/sslcerts.html",
+    },
+    "world-writable-permissions": {
+        "what": "An executed chmod command grants other-user write access.",
+        "why": "Other processes may modify affected files where runner isolation permits; actual access is not proven.",
+        "how": "Choose the minimum owner/group permissions for the specific paths. Review shared-directory behavior before changing modes. https://www.gnu.org/software/coreutils/manual/html_node/File-permissions.html",
+    },
+})
 
 
 class TemplateExplainer:

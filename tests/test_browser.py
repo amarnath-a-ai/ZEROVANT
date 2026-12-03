@@ -1,5 +1,6 @@
 """Chromium checks for the real dashboard and its Flask API."""
 
+import re
 from pathlib import Path
 from threading import Thread
 
@@ -28,6 +29,258 @@ jobs:
     steps:
       - run: echo checked
 """
+
+
+@pytest.fixture
+def hosted_tls_server(tmp_path, monkeypatch):
+    pytest.importorskip("cryptography")
+    monkeypatch.delenv("ZEROVANT_HOSTED_AUTH", raising=False)
+    for provider in ("GITHUB", "GOOGLE"):
+        for setting in ("URL", "KEY"):
+            monkeypatch.delenv(f"ZEROVANT_SUPABASE_{provider}_{setting}", raising=False)
+    server = make_server("127.0.0.1", 0, None, ssl_context="adhoc")
+    origin = f"https://127.0.0.1:{server.server_port}"
+    server.app = create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "HOSTED_STORAGE": "sqlite", "HOSTED_DATABASE_URL": "",
+        "PUBLIC_ORIGIN": origin, "HOSTED_DATA_DIR": str(tmp_path / "browser-guest"),
+    })
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield origin, server.app
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+def test_guest_scan_cannot_submit_before_module_loads(chromium, hosted_tls_server):
+    origin, _ = hosted_tls_server
+    context = chromium.new_context(ignore_https_errors=True)
+    try:
+        page = context.new_page()
+        page.route("**/static/js/guest.js", lambda route: route.abort())
+        page.goto(origin + "/guest")
+        page.get_by_label("GitHub Actions workflow YAML").fill(CLEAN)
+        expect(page.get_by_role("button", name="Scan YAML")).to_be_disabled()
+        expect(page.get_by_role("button", name="Scan repository")).to_be_disabled()
+    finally:
+        context.close()
+
+
+def test_hosted_guest_scan_and_protected_dashboard(chromium, hosted_tls_server):
+    origin, _ = hosted_tls_server
+    context = chromium.new_context(ignore_https_errors=True)
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        response = page.goto(origin)
+        assert response.headers["content-security-policy"].startswith("default-src 'self'")
+        expect(page.get_by_role("heading", name=re.compile("Defend Your"))).to_be_visible()
+        page.get_by_role("link", name="Sign Up").click()
+        expect(page.get_by_role("heading", name="Create your ZEROVANT workspace")).to_be_visible()
+        expect(page.get_by_text("Google sign-in is unavailable")).to_be_visible()
+        page.get_by_role("link", name="Sign In", exact=True).click()
+        expect(page.get_by_role("heading", name="Sign in to ZEROVANT")).to_be_visible()
+        assert page.get_by_role("button", name="Continue with GitHub").count() == 0
+        assert page.get_by_role("button", name="Continue with Google").count() == 0
+        page.get_by_role("link", name="Continue as Guest").click()
+        yaml = (FIXTURES / "extension/vulnerable/ext_r29_missing_timeout.yml").read_text(encoding="utf-8")
+        page.get_by_label("GitHub Actions workflow YAML").fill(yaml)
+        page.get_by_role("button", name="Scan YAML").click()
+        expect(page.get_by_role("heading", name=re.compile(r"^Risk score "))).to_be_visible()
+        finding = page.locator("#guest-results summary").first
+        finding.click()
+        expect(page.locator("#guest-results details[open] p").last).to_be_visible()
+        assert context.request.get(origin + "/api/repos").status == 401
+        assert errors == []
+    finally:
+        context.close()
+
+
+def test_guest_repository_source_report_and_remediation(chromium, hosted_tls_server, monkeypatch):
+    origin, _ = hosted_tls_server
+    sha = "a" * 40
+    monkeypatch.setattr(GitHubClient, "fetch_commit", lambda *args: sha)
+
+    def fetch(self, url, ref, *, require_pinned):
+        assert ref == sha and require_pinned
+        return [(".github/workflows/ci.yml", CLEAN.replace("    timeout-minutes: 5\n", ""))]
+
+    monkeypatch.setattr(GitHubClient, "fetch_workflows", fetch)
+    context = chromium.new_context(ignore_https_errors=True, permissions=["clipboard-read", "clipboard-write"])
+    try:
+        page = context.new_page()
+        from urllib.parse import quote
+
+        target = "https://github.com/example/project/tree/" + sha
+        submissions = []
+        page.on("request", lambda request: submissions.append(request.method) if "/api/guest/scan" in request.url else None)
+        page.goto(origin + "/guest#repo=" + quote(target, safe=""))
+        expect(page.get_by_label("Public GitHub repository URL")).to_have_value(target)
+        expect(page.locator("#guest-status")).to_contain_text("Review the public repository URL")
+        assert submissions == []
+        page.get_by_role("button", name="Scan repository").click()
+        expect(page.get_by_role("link", name="Scanned commit " + sha[:12])).to_have_attribute(
+            "href", f"https://github.com/example/project/commit/{sha}")
+        page.locator("#guest-results summary").first.click()
+        expect(page.get_by_role("link", name="View workflow line on GitHub")).to_have_attribute(
+            "href", re.compile(rf"https://github.com/example/project/blob/{sha}/\.github/workflows/ci\.yml#L[1-9]"))
+        page.get_by_role("button", name="Copy suggested diff").click()
+        expect(page.locator("#guest-status")).to_contain_text("Suggested diff copied")
+        assert "timeout-minutes" in page.evaluate("navigator.clipboard.readText()")
+        with page.expect_download() as download:
+            page.get_by_role("button", name="Download JSON report").click()
+        assert download.value.suggested_filename == "zerovant-scan.json"
+        assert sha in download.value.path().read_text(encoding="utf-8")
+    finally:
+        context.close()
+
+
+def test_provider_navigation_keeps_self_only_form_policy(chromium, hosted_tls_server):
+    pytest.importorskip("jwt")
+    from app.integrations.supabase_auth import SupabaseProvider
+
+    origin, app = hosted_tls_server
+    project = "https://" + "a" * 20 + ".supabase.co"
+    app.extensions["hosted_providers"] = {
+        "github": SupabaseProvider("github", project, "test-only-browser-key"),
+    }
+
+    class FlowStore:
+        def start(self, provider, link_session):
+            assert provider == "github" and link_session is None
+            return "s" * 43, "v" * 64
+
+    app.extensions["hosted_identity"] = FlowStore()
+    context = chromium.new_context(ignore_https_errors=True)
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("console", lambda event: errors.append(event.text) if event.type == "error" else None)
+        page.route(project + "/**", lambda route: route.fulfill(status=200, body="Controlled provider"))
+        response = page.goto(origin + "/login")
+        assert "form-action 'self'" in response.headers["content-security-policy"]
+        page.get_by_role("button", name="Continue with GitHub").click()
+        expect(page.get_by_text("Controlled provider")).to_be_visible()
+        assert page.url.startswith(project + "/auth/v1/authorize?")
+        assert "code_challenge_method=s256" in page.url
+        assert not errors
+    finally:
+        context.close()
+
+
+def test_github_connections_is_visible_only_when_configured(chromium, hosted_tls_server):
+    from types import SimpleNamespace
+
+    from app.api.limiter import InMemoryRateLimiter
+    from app.web.github_app import github_app
+
+    origin, app = hosted_tls_server
+    app.extensions["hosted_accounts"].add("browser-member", "test-only browser login")
+    app.extensions["github_app"] = SimpleNamespace(install_url="https://github.com/apps/test-only/installations/new")
+    app.extensions["github_app_store"] = SimpleNamespace(
+        installations=lambda _: [{"id": 51, "login": "example", "kind": "User", "active": True}],
+        repositories=lambda _: [{"id": 77, "url": "https://github.com/example/private", "private": True}],
+        can_manage=lambda _: True,
+    )
+    app.extensions["github_app_limiter"] = InMemoryRateLimiter()
+    app.register_blueprint(github_app)
+    context = chromium.new_context(ignore_https_errors=True)
+    try:
+        page = context.new_page()
+        page.goto(origin + "/login")
+        page.get_by_label("Username").fill("browser-member")
+        page.get_by_label("Password").fill("test-only browser login")
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.get_by_role("link", name="Connect GitHub").click()
+        expect(page.get_by_role("heading", name="GitHub connections")).to_be_visible()
+        expect(page.get_by_text("Private · Connected", exact=False)).to_be_visible()
+        expect(page.get_by_role("button", name="Revoke workspace access")).to_be_visible()
+
+        state = {
+            "id": "a" * 32, "repository": "example/private", "enabled": True, "interval_hours": 6,
+            "last_status": "quota_exhausted", "next_check": 1796000000, "last_success": 1795913600,
+            "commit_sha": "b" * 40, "risk_score": 20, "prior_risk_score": 18,
+            "changes": {"introduced": 2, "resolved": 1, "persistent": 1, "recurring": 1},
+            "activity": [{"commit_sha": "b" * 40, "status": "queued", "reason": "rate_limited",
+                          "received_at": 1795900000, "next_attempt": 1796000000, "attempts": 1}],
+        }
+        submissions = []
+
+        def monitor_requests(route):
+            if route.request.method == "POST":
+                submissions.append(route.request.post_data_json)
+                return route.fulfill(status=201, json={"id": state["id"]})
+            return route.fulfill(json={"monitors": [state]})
+
+        page.route(origin + "/api/monitors", monitor_requests)
+        page.goto(origin + "/workspace#monitoring")
+        expect(page.get_by_text("Automatic checks require a running scheduler.", exact=False)).to_be_visible()
+        page.get_by_label("Connected repository").select_option("77")
+        page.get_by_role("button", name="Monitor connected repository").click()
+        expect(page.get_by_text("Monitor added.")).to_be_visible()
+        assert submissions == [{"github_repo_id": "77", "interval_hours": 6}]
+        expect(page.get_by_text("Workspace scan quota reached", exact=False)).to_be_visible()
+        expect(page.get_by_text("2 introduced · 1 resolved · 1 persistent · 1 recurring")).to_be_visible()
+        page.get_by_text("Recent push activity").click()
+        expect(page.get_by_text("GitHub rate limit reached", exact=False)).to_be_visible()
+        state.update(last_status="revoked", enabled=False, activity=[], changes=None, risk_score=None)
+        page.get_by_role("button", name="Refresh list").click()
+        expect(page.get_by_text("Repository access revoked", exact=False)).to_be_visible()
+        expect(page.get_by_role("button", name="Remove monitor")).to_be_visible()
+    finally:
+        context.close()
+
+
+def test_remediation_preview_and_local_approval_in_chromium(chromium, hosted_tls_server):
+    from types import SimpleNamespace
+
+    origin, app = hosted_tls_server
+    app.extensions["hosted_accounts"].add("remediation-member", "test-only browser login")
+    app.extensions["remediation_store"] = SimpleNamespace(pending=lambda _: [])
+    context = chromium.new_context(ignore_https_errors=True)
+    scan = {
+        "id": "scan-controlled-remediation",
+        "repo_name": "github-app:27",
+        "findings": [{
+            "id": "f-01", "rule_id": "missing-timeout", "title": "Missing timeout", "severity": "LOW",
+            "explanation": {"fix_diff": "@@\n+timeout-minutes: 15", "source": "template"},
+        }],
+    }
+    calls = []
+
+    def preview_request(route):
+        calls.append(route.request.post_data_json)
+        return route.fulfill(json={
+            "id": "a" * 64, "can_approve": True, "before_risk": 18, "after_risk": 0,
+            "resolved_count": 1, "new_count": 0, "warning": "Review long-running jobs.",
+            "patch": "+timeout-minutes: 15\n", "remote_write": False,
+        })
+
+    def approve_request(route):
+        calls.append(route.request.post_data_json)
+        return route.fulfill(json={"status": "approved_locally", "remote_write": False})
+
+    try:
+        page = context.new_page()
+        page.goto(origin + "/login")
+        page.get_by_label("Username").fill("remediation-member")
+        page.get_by_label("Password").fill("test-only browser login")
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.route(origin + "/api/scans/" + scan["id"], lambda route: route.fulfill(json=scan))
+        page.route(origin + "/api/remediation/preview", preview_request)
+        page.route(origin + "/api/remediation/" + "a" * 64 + "/approve", approve_request)
+        page.goto(origin + "/workspace#remediation?scan_id=" + scan["id"])
+        page.get_by_role("button", name="Validate at scanned commit").click()
+        expect(page.get_by_text("Static validation passed.", exact=False)).to_be_visible()
+        expect(page.get_by_label("Validated before and after patch")).to_contain_text("timeout-minutes")
+        page.get_by_role("button", name="Approve local PR plan").click()
+        expect(page.get_by_text("Plan approved locally.", exact=False)).to_be_visible()
+        assert calls == [{"scan_id": scan["id"], "finding_id": "f-01"}, {"confirmed": True}]
+    finally:
+        context.close()
 
 
 @pytest.fixture

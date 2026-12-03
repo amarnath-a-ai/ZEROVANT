@@ -1,22 +1,20 @@
 """Rule: Detection of curl or wget piped directly into shell interpreter."""
 
-import re
-
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
-
-COMMAND_SEPARATOR = re.compile(r"([|;&])")
-DOWNLOADER = re.compile(r"\b(?:curl|wget)\b", re.IGNORECASE)
-INTERPRETER = re.compile(r"\s*(?:(?:sudo\s+)?(?:ba|z)?sh|python[23]?|perl|ruby)\b", re.IGNORECASE)
+from app.rules.shell import commands, executable, supports_posix
 
 
 def downloads_into_interpreter(line: str) -> bool:
-    parts = COMMAND_SEPARATOR.split(line)
-    return any(
-        parts[index + 1] == "|" and DOWNLOADER.search(parts[index])
-        and INTERPRETER.match(parts[index + 2])
-        for index in range(0, len(parts) - 2, 2)
-    )
+    if "|" not in line or not any(word in line for word in ("curl", "wget")):
+        return False
+    previous = None
+    for _, tokens, separator in commands(line):
+        program, _ = executable(tokens)
+        if previous in {"curl", "wget"} and program in {"sh", "bash", "zsh", "python", "python2", "python3", "perl", "ruby"}:
+            return True
+        previous = program if separator == "|" else None
+    return False
 
 
 class CurlPipeShellRule(BaseRule):
@@ -47,7 +45,7 @@ class CurlPipeShellRule(BaseRule):
                 continue
 
             for step in job.steps:
-                if not step.run:
+                if not step.run or not supports_posix(workflow, job, step):
                     continue
 
                 run_lines = step.run.splitlines()

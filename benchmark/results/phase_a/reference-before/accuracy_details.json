@@ -1,0 +1,309 @@
+{
+  "per_rule": {
+    "R001": {
+      "tp": 79,
+      "fp": 7,
+      "fn": 0,
+      "precision": 0.9186,
+      "recall": 1.0,
+      "f1": 0.9576
+    },
+    "R002": {
+      "tp": 35,
+      "fp": 8,
+      "fn": 0,
+      "precision": 0.814,
+      "recall": 1.0,
+      "f1": 0.8974
+    },
+    "R003": {
+      "tp": 2,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.6667,
+      "recall": 1.0,
+      "f1": 0.8
+    },
+    "R004": {
+      "tp": 5,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.8333,
+      "recall": 1.0,
+      "f1": 0.9091
+    },
+    "R005": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "R006": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "R007": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "R008": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "R009": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "R010": {
+      "tp": 28,
+      "fp": 8,
+      "fn": 0,
+      "precision": 0.7778,
+      "recall": 1.0,
+      "f1": 0.875
+    },
+    "artifact-leak": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "bot-actor-spoofing": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "cache-poisoning-risk": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "comment-trigger-no-auth": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "continue-on-error-security-step": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "curl-pipe-shell": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "dispatch-input-injection": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "github-env-injection": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "insecure-commands-enabled": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6667
+    },
+    "known-vulnerable-action": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "missing-timeout": {
+      "tp": 49,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "oidc-write-untrusted": {
+      "tp": 3,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.8571
+    },
+    "overprovisioned-secrets": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "permissions-overbroad-job": {
+      "tp": 4,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6667
+    },
+    "persist-credentials": {
+      "tp": 24,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "secret-to-unpinned-action": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "secrets-inherit": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "unpinned-docker-image": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "unpinned-reusable-workflow": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "workflow-run-untrusted-artifact": {
+      "tp": 2,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.6667,
+      "recall": 1.0,
+      "f1": 0.8
+    }
+  },
+  "structural_cases": {
+    "basic": {
+      "accepted": true,
+      "expected": [],
+      "observed": []
+    },
+    "missing_timeout": {
+      "accepted": true,
+      "expected": [
+        "missing-timeout"
+      ],
+      "observed": [
+        "missing-timeout"
+      ]
+    },
+    "matrix": {
+      "accepted": true,
+      "expected": [],
+      "observed": []
+    },
+    "reusable": {
+      "accepted": true,
+      "expected": [],
+      "observed": []
+    },
+    "expression": {
+      "accepted": true,
+      "expected": [],
+      "observed": []
+    },
+    "ambiguous_version": {
+      "accepted": true,
+      "expected": [
+        "R001",
+        "persist-credentials"
+      ],
+      "observed": [
+        "R001"
+      ]
+    },
+    "empty_jobs": {
+      "accepted": false,
+      "expected": null,
+      "observed": null
+    },
+    "malformed": {
+      "accepted": false,
+      "expected": null,
+      "observed": null
+    },
+    "partial_job": {
+      "accepted": false,
+      "expected": null,
+      "observed": null
+    },
+    "duplicate_key": {
+      "accepted": false,
+      "expected": null,
+      "observed": null
+    }
+  },
+  "structural_workflow_binary": {
+    "tn": 4,
+    "tp": 2
+  }
+}

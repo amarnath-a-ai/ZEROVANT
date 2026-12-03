@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ZEROVANT · CI/CD Security Auditor</title>
+  {% for sheet in ('tokens', 'base', 'components', 'landing') %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/' ~ sheet ~ '.css') }}">
+  {% endfor %}
+  <script type="module" src="/static/js/landing.js"></script>
+</head>
+<body>
+  <div class="landing-page" id="view-landing">
+    {% include "landing.html" %}
+  </div>
+</body>
+</html>

@@ -58,7 +58,7 @@ BENCHMARK_GROUND_TRUTH = Path(__file__).resolve().parent.parent / "benchmark" / 
 def test_all_ten_rules_registered():
     """Verify all 10 core security rules and extension rules are registered."""
     registered = default_registry.list_rules()
-    assert len(registered) == 30
+    assert len(registered) == 32
     assert len(CORE_RULES) == 10
     assert len(BATCH_A_RULES) == 5
     assert len(BATCH_B_RULES) == 5

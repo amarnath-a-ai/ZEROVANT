@@ -3,6 +3,8 @@
 from pathlib import Path
 
 DEFAULT_MAX_FILE_SIZE = 1 * 1024 * 1024  # 1 MB limit
+MAX_LOCAL_FILES = 100
+MAX_LOCAL_BYTES = 8 * 1024 * 1024
 
 
 class LocalLoader:
@@ -66,7 +68,11 @@ class LocalLoader:
                 f"File size ({file_size} bytes) exceeds maximum allowed limit of {self.max_file_size} bytes: {file_path}"
             )
 
-        return path.read_text(encoding="utf-8")
+        with path.open("rb") as stream:
+            body = stream.read(self.max_file_size + 1)
+        if len(body) > self.max_file_size:
+            raise ValueError("Workflow file exceeds the configured size limit.")
+        return body.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
 
     def load_from_directory(
         self, dir_path: str | Path, allowed_root: str | Path | None = None
@@ -115,12 +121,16 @@ class LocalLoader:
         candidate_files: list[Path] = []
 
         # Find .yml and .yaml files
-        for ext in ("*.yml", "*.yaml"):
-            candidate_files.extend(search_dir.glob(ext))
+        for path in search_dir.iterdir():
+            if path.suffix in {".yml", ".yaml"}:
+                candidate_files.append(path)
+                if len(candidate_files) > MAX_LOCAL_FILES:
+                    raise ValueError("Local workflow count exceeds the scan limit.")
 
         # Sort for deterministic processing order
         candidate_files.sort(key=lambda p: str(p))
 
+        remaining = MAX_LOCAL_BYTES
         for file_path in candidate_files:
             # Validate symlink escape: the canonical resolved target must be within base_dir
             resolved_file = file_path.resolve()
@@ -131,14 +141,10 @@ class LocalLoader:
                     f"Symlink traversal security violation: '{file_path}' points outside base directory '{base_dir}'"
                 ) from exc
 
-            # Check file size
-            file_size = resolved_file.stat().st_size
-            if file_size > self.max_file_size:
-                raise ValueError(
-                    f"File '{file_path.name}' ({file_size} bytes) exceeds maximum allowed size ({self.max_file_size} bytes)"
-                )
-
-            content = resolved_file.read_text(encoding="utf-8")
+            content = self.load_from_file(resolved_file, allowed_root=base_dir)
+            remaining -= len(content.encode("utf-8"))
+            if remaining < 0:
+                raise ValueError("Local workflow contents exceed the scan limit.")
             # Present relative path for clean reporting
             try:
                 rel_path = str(file_path.relative_to(base_dir)).replace("\\", "/")

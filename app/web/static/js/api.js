@@ -33,6 +33,9 @@ export class ApiClient {
       if (!response.ok) {
         const errorMsg = data?.error?.message || `HTTP ${response.status} Error`;
         const errorCode = data?.error?.code || 'UNKNOWN_ERROR';
+        if (response.status === 401 && errorCode === 'SIGN_IN_REQUIRED') {
+          window.location.assign('/login?expired=1');
+        }
         return { ok: false, status: response.status, code: errorCode, message: errorMsg, data };
       }
 

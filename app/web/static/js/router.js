@@ -11,7 +11,7 @@ class Router {
     this.routes = {};
     this.currentRoute = null;
     this.currentParams = null;
-    this.defaultRoute = 'landing';
+    this.defaultRoute = document.body.dataset.workspace ? 'overview' : 'landing';
 
     window.addEventListener('hashchange', () => this.handleHashChange());
   }
@@ -33,7 +33,7 @@ class Router {
     const path = Object.hasOwn(this.routes, requested) ? requested : this.defaultRoute;
     const params = new URLSearchParams(queryString || '');
 
-    if (path === this.defaultRoute && landingSections.includes(requested)) {
+    if (path === 'landing' && landingSections.includes(requested)) {
       params.set('section', requested);
     }
     this.currentRoute = path;

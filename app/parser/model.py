@@ -58,6 +58,8 @@ class Step:
     if_line: int | None = None
     continue_on_error: Any = None
     continue_on_error_line: int | None = None
+    shell: str = ""
+    end_line: int | None = None
 
 
 @dataclass
@@ -91,6 +93,8 @@ class Job:
     container_image_line: int | None = None
     services: Any = None
     services_line: int | None = None
+    default_shell: str = ""
+    end_line: int | None = None
 
 
 @dataclass
@@ -109,6 +113,7 @@ class Workflow:
     jobs: dict[str, Job] = field(default_factory=dict)
     line: int = 1
     raw_content: str = ""
+    default_shell: str = ""
 
 
 @dataclass

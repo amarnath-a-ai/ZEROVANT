@@ -22,7 +22,7 @@ The CI/CD Pipeline Security Auditor is structured as a pipeline of independent, 
 +-------------------------------------------------------------------------------+
 | Security Rule Engine (app.rules)                                              |
 | - BaseRule interface & RuleRegistry                                          |
-| - 10 Rule Implementations (R001 - R010)                                       |
+| - 30 rules (10 core and 20 extension)                                         |
 | - Emits normalized Finding objects with immutable fingerprints                |
 +-------------------------------------------------------------------------------+
                                       |
@@ -54,6 +54,8 @@ The CI/CD Pipeline Security Auditor is structured as a pipeline of independent, 
 The server treats submitted YAML and remote workflow responses as data throughout the pipeline. Host restrictions and per-source size bounds are checked before interpretation. Bounded composition produces the marked YAML tree without running user code. The database stores complete scan transactions and stable fingerprints support comparison. A separate receipt table provides durable webhook deduplication.
 
 The CLI can enable bounded Anthropic text enrichment. The standard API and demo use template explanations, which keep the same local execution path and scores.
+
+The [current architecture audit](CURRENT_ARCHITECTURE.md) describes local and hosted execution paths, persistence and authentication boundaries.
 
 1. **Static Analysis Without Execution**: Workflows are never executed; variables and secrets are never evaluated in a shell.
 2. **Deterministic Security Logic**: All vulnerability detections, attack path combinations, and risk scores are derived deterministically.

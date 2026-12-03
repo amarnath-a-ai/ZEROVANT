@@ -28,7 +28,7 @@ GitHub Actions installs Chromium with its Linux dependencies and runs these chec
 
 1. **Unit Tests**:
    - `test_parser.py`: YAML parsing, line mapping, schema validation, AST node structure.
-   - `test_rules.py`: Independent testing of all 10 rules against positive and negative fixtures.
+   - `test_rules.py`: Tests of core and extension rules against positive and negative fixtures.
    - `test_correlation.py`: Graph building and attack chain pattern matching.
    - `test_scoring.py`: Deterministic scoring formulas, multipliers, and edge cases.
    - `test_explainability.py`: Template rendering, unified diff accuracy, and LLM fallback safety.
@@ -36,7 +36,7 @@ GitHub Actions installs Chromium with its Linux dependencies and runs these chec
    - `test_api.py`: Flask endpoints, request schema validation, and HTTP response codes.
 
 2. **Integration Tests**:
-   - `test_integration.py`: End-to-end flow from raw workflow ingestion to database storage and API rendering.
+   - `test_integration.py`: Pasted YAML validation, real SQLite storage, and API reads after app restart.
 
 3. **Fixture Corpus Validation**:
    - `test_fixtures.py`: Integrity of all hand-written and real-world fixtures and ground truth validation.

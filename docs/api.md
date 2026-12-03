@@ -1,5 +1,7 @@
 # REST API Specification
 
+The original endpoints below describe local mode. Hosted mode requires HTTPS, sign-in and an exact origin on workspace writes. It scopes persisted results to the signed-in workspace and disables the legacy GitHub integration endpoints. See [hosted mode](hosted_mode.md), [monitor APIs](monitoring.md#api) and [signed automation callbacks](monitoring_automation.md).
+
 **CI/CD Pipeline Security Auditor for Misconfiguration Detection and Explainable Supply-Chain Risk Remediation**  
 *Document Version:* 1.0.0  
 *Base URL:* `/api`  
@@ -74,7 +76,7 @@ All client and server errors return a consistent JSON envelope:
 | **404** | `NOT_FOUND` | The requested scan, repository, or endpoint route was not found. |
 | **413** | `PAYLOAD_TOO_LARGE` | HTTP request body exceeded 2MB or YAML exceeded 1MB. |
 | **415** | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` is not `application/json`. |
-| **422** | `UNPROCESSABLE_ENTITY` | Syntactically invalid YAML that cannot be parsed into an AST. |
+| **422** | `UNPROCESSABLE_ENTITY` | Empty workflow sources, malformed YAML, invalid workflow structures or unreadable local inputs. A failed scan leaves no scan history. |
 | **429** | `RATE_LIMIT_EXCEEDED` | Client IP exceeded request allowance within the sliding window. |
 | **500** | `STORAGE_ERROR` | Database transaction error during record persistence. |
 | **500** | `INTERNAL_SERVER_ERROR` | Unhandled exception encountered during execution. |
@@ -108,7 +110,7 @@ Retrieves static security rule definitions with optional category and tier filte
 
 **Query Parameters:**
 - `category` *(string, optional)*: Filter by rule category (e.g. `credentials`, `permissions`, `runner`, `triggers`, `actions`).
-- `tier` *(string, optional)*: Filter by rule tier (`core` for 25 base rules, `extension` for 5 advanced rules).
+- `tier` *(string, optional)*: Filter by rule tier (`core` for 10 rules, `extension` for 20 rules).
 
 **Response `200 OK`:**
 ```json

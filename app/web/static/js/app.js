@@ -15,6 +15,12 @@ const screens = {
   comparison: [() => import('./comparison.js'), 'ComparisonModule'],
   settings: [() => import('./settings.js'), 'SettingsModule'],
 };
+if (document.getElementById('screen-monitoring')) {
+  screens.monitoring = [() => import('./monitoring.js'), 'MonitoringModule'];
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) window.location.reload();
+  });
+}
 
 let chromeLoaded = false;
 
@@ -77,6 +83,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-route]');
     if (button) router.navigate(button.dataset.route);
+    if (event.target.closest('.workspace-skip')) {
+      event.preventDefault();
+      document.getElementById('workspace-main').focus();
+    }
   });
 
   const mobileToggle = document.getElementById('btn-mobile-menu');

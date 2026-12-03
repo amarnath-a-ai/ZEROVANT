@@ -16,23 +16,27 @@
   <link rel="stylesheet" href="/static/css/landing.css">
   <!-- Cytoscape recognizes this ID and skips injecting its inline container stylesheet. -->
   <link id="__________cytoscape_stylesheet" rel="stylesheet" href="/static/css/details.css">
+  {% if hosted_mode %}<link rel="stylesheet" href="{{ url_for('static', filename='css/hosted.css') }}">{% endif %}
 </head>
-<body>
+<body{% if hosted_mode %} data-workspace="true"{% endif %}>
   <!-- Toast Notification Container -->
   <div id="toast-container" aria-live="polite"></div>
 
   <!-- ========================================================================= -->
   <!-- 1. PUBLIC LANDING VIEW                                                    -->
   <!-- ========================================================================= -->
+  {% if not hosted_mode %}
   <div id="view-landing" class="landing-page">
     {% include "landing.html" %}
   </div>
+  {% endif %}
 
   <div id="view-workspace" class="app-workspace hidden">
+    <a class="workspace-skip" href="#workspace-main">Skip to workspace content</a>
     <!-- Left Translucent Sidebar -->
     <aside class="app-sidebar glass" id="workspace-navigation">
       <div class="sidebar-header">
-        <a href="#landing" class="brand-logo" data-route="landing">
+        <a href="{{ url_for('home') if hosted_mode else '#landing' }}" class="brand-logo" data-route="landing">
           <span class="sidebar-logo" data-brand-mark="true" data-size="26"></span>
           <span>ZEROVANT</span>
         </a>
@@ -48,6 +52,11 @@
         <a class="sidebar-link" href="#repositories" data-route="repositories">
           <span class="sidebar-icon"><i data-lucide="folder-git-2"></i></span> Repositories
         </a>
+        {% if hosted_mode and not config.RENDER_ACCOUNTS_PREVIEW %}
+        <a class="sidebar-link" href="#monitoring" data-route="monitoring">
+          <span class="sidebar-icon"><i data-lucide="activity"></i></span> Monitoring
+        </a>
+        {% endif %}
         <a class="sidebar-link" href="#findings" data-route="findings">
           <span class="sidebar-icon"><i data-lucide="shield-alert"></i></span> Findings <span class="finding-nav-count hidden" id="sidebar-findings-count"></span>
         </a>
@@ -92,16 +101,74 @@
         </div>
 
         <div class="topbar-right">
+          {% if github_app_enabled %}
+          <a class="btn btn-outline" href="{{ url_for('github_app.dashboard') }}">Connect GitHub</a>
+          {% endif %}
           <button class="btn btn-icon theme-toggle-btn neo" aria-label="Toggle Theme" title="Toggle Theme">
             <span class="theme-icon-container"><i data-lucide="sun" data-size="18"></i></span>
           </button>
           <span class="topbar-time" id="last-scan-time">No stored scans</span>
           <a class="btn btn-primary topbar-scan" href="#scanner"><i data-lucide="plus" data-size="16"></i> New Scan</a>
+          {% if external_auth %}
+          <details class="account-menu">
+            <summary class="btn btn-outline">Account</summary>
+            <div>
+              <a class="btn btn-outline" href="{{ url_for('identity.profile') }}">Profile and workspaces</a>
+              <form method="post" action="{{ url_for('hosted.logout') }}">
+                <button type="submit" class="btn btn-outline">Sign out</button>
+              </form>
+            </div>
+          </details>
+          {% elif hosted_mode %}
+          <form method="post" action="{{ url_for('hosted.logout') }}">
+            <button type="submit" class="btn btn-outline">Sign out</button>
+          </form>
+          {% endif %}
         </div>
       </header>
 
       <!-- Viewport / Screens -->
-      <main class="app-content">
+      <main class="app-content" id="workspace-main" tabindex="-1">
+        {% if hosted_mode and not config.RENDER_ACCOUNTS_PREVIEW %}
+        <section id="screen-monitoring" class="app-screen hidden">
+          <div class="page-header"><div><h2 class="page-title">Monitoring</h2><p class="page-desc">Track default-branch workflow security. Automatic checks require a running scheduler.</p></div></div>
+          <div class="solid scan-panel">
+            <form id="monitor-form" method="post">
+              <div class="scan-source">
+                <label class="input-label" for="monitor-url">Public repository URL</label>
+                <input class="input-field" id="monitor-url" type="url" name="repo_url" required placeholder="https://github.com/owner/repository" maxlength="1024">
+              </div>
+              <div class="scan-source">
+                <label class="input-label" for="monitor-interval">Check every (hours)</label>
+                <input class="input-field" id="monitor-interval" type="number" name="interval_hours" min="1" max="168" value="6" required>
+              </div>
+              <button class="btn btn-primary scan-submit" type="submit">Add monitor</button>
+              <p class="page-status" id="monitor-status" role="status"></p>
+            </form>
+            {% if monitor_repositories %}
+            <form id="app-monitor-form" method="post">
+              <div class="scan-source">
+                <label class="input-label" for="monitor-connected-repo">Connected repository</label>
+                <select class="input-field" id="monitor-connected-repo" name="github_repo_id" required>
+                  {% for repo in monitor_repositories %}
+                  <option value="{{ repo.id }}">{{ repo.url }} · {{ 'Private' if repo.private else 'Public' }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="scan-source">
+                <label class="input-label" for="monitor-connected-interval">Check every (hours)</label>
+                <input class="input-field" id="monitor-connected-interval" name="interval_hours" type="number" min="1" max="168" value="6" required>
+              </div>
+              <button class="btn btn-primary scan-submit" type="submit">Monitor connected repository</button>
+            </form>
+            {% endif %}
+          </div>
+          <div class="solid scan-panel">
+            <div class="panel-heading"><h3>Tracked repositories</h3><button class="btn btn-outline btn-sm" id="monitor-refresh" type="button">Refresh list</button></div>
+            <ul class="monitor-list" id="monitor-list" data-check-now="{{ 'yes' if postgres_monitors else 'no' }}"></ul>
+          </div>
+        </section>
+        {% endif %}
 
         <!-- ================================================================= -->
         <!-- SCREEN 01 — COMMAND OVERVIEW                                      -->
@@ -111,6 +178,13 @@
             <div><h2 class="page-title">Overview</h2><p class="page-desc">Security posture across stored workflow scans.</p></div>
           </div>
           <p id="overview-status" class="page-status hidden" role="status"></p>
+          {% if hosted_mode %}
+          <article class="solid settings-panel mb-4">
+            <div class="panel-heading"><h3>Workspace activity</h3><a href="{{ url_for('hosted.guide') }}">Getting started</a></div>
+            <p id="workspace-activity-status" class="page-status" role="status">Loading workspace activity…</p>
+            <div id="workspace-activity"></div>
+          </article>
+          {% endif %}
           <div class="overview-grid">
             <article class="solid overview-score-card">
               <div class="overview-gauge">
@@ -158,29 +232,37 @@
         <!-- SCREEN 02 — SCAN REPOSITORY                                       -->
         <!-- ================================================================= -->
         <section id="screen-scanner" class="app-screen hidden">
-          <div class="page-header"><div><h2 class="page-title">Scan Repository</h2><p class="page-desc">Inspect GitHub Actions workflows from a repository, YAML, or a local directory.</p></div></div>
+          <div class="page-header"><div><h2 class="page-title">Scan Repository</h2><p class="page-desc">{% if config.RENDER_ACCOUNTS_PREVIEW %}Paste a GitHub Actions workflow to inspect it.{% elif hosted_mode %}Inspect GitHub Actions workflows from a public repository or pasted YAML.{% else %}Inspect GitHub Actions workflows from a repository, YAML, or a local directory.{% endif %}</p></div></div>
           <div class="glass scan-frame"><div class="solid scan-panel">
             <div class="panel-heading"><h3>Workflow source</h3><i data-lucide="radar" data-size="22"></i></div>
             <div class="segmented neo" id="scan-source-controls" role="group" aria-label="Workflow source">
+              {% if not config.RENDER_ACCOUNTS_PREVIEW %}
               <button class="filter-tab active" type="button" data-source="repo_url" aria-pressed="true">GitHub URL</button>
-              <button class="filter-tab" type="button" data-source="yaml" aria-pressed="false">Pasted YAML</button>
+              {% endif %}
+              <button class="filter-tab{% if config.RENDER_ACCOUNTS_PREVIEW %} active{% endif %}" type="button" data-source="yaml" aria-pressed="{{ 'true' if config.RENDER_ACCOUNTS_PREVIEW else 'false' }}">Pasted YAML</button>
+              {% if not hosted_mode %}
               <button class="filter-tab" type="button" data-source="local_path" aria-pressed="false">Local directory</button>
+              {% endif %}
             </div>
             <form id="workflow-scan-form" method="post">
+              {% if not config.RENDER_ACCOUNTS_PREVIEW %}
               <div class="scan-source" data-scan-field="repo_url">
                 <label class="input-label" for="scan-repo-url">GitHub repository URL</label>
                 <input type="url" id="scan-repo-url" name="repo_url" class="input-field" placeholder="https://github.com/owner/repository" required>
                 <p class="field-help">Use a GitHub repository URL. The scanner reads its workflow files.</p>
               </div>
-              <div class="scan-source hidden" data-scan-field="yaml">
+              {% endif %}
+              <div class="scan-source{% if not config.RENDER_ACCOUNTS_PREVIEW %} hidden{% endif %}" data-scan-field="yaml">
                 <label class="input-label" for="scan-yaml">GitHub Actions YAML</label>
-                <textarea id="scan-yaml" name="yaml" class="input-field mono" rows="11" required disabled spellcheck="false"></textarea>
+                <textarea id="scan-yaml" name="yaml" class="input-field mono" rows="11" required {% if not config.RENDER_ACCOUNTS_PREVIEW %}disabled{% endif %} spellcheck="false"></textarea>
               </div>
+              {% if not hosted_mode %}
               <div class="scan-source hidden" data-scan-field="local_path">
                 <label class="input-label" for="scan-local-path">Directory path</label>
                 <input type="text" id="scan-local-path" name="local_path" class="input-field" required disabled>
                 <p class="field-help">Local scanning requires a server-configured scan root. Use a directory inside that root.</p>
               </div>
+              {% endif %}
               <button class="btn btn-primary scan-submit" type="submit"><i data-lucide="play" data-size="16"></i> Start Scan</button>
               <p id="workflow-scan-status" class="page-status hidden" role="status"></p>
             </form>
@@ -202,6 +284,15 @@
           </div>
 
           <div class="glass-card pad-150">
+            <div class="findings-search-wrap">
+              <input class="input-field" id="repository-search" type="search" aria-label="Search repositories" placeholder="Search repositories">
+              {% if hosted_mode %}
+              <select class="select-field" id="repository-connection" aria-label="Filter by repository connection">
+                <option value="">All sources</option><option value="public">Connected public</option>
+                <option value="private">Connected private</option><option value="other">Other scan sources</option>
+              </select>
+              {% endif %}
+            </div>
             <div class="table-responsive">
               <table class="glass-table">
                 <thead>
@@ -210,7 +301,7 @@
                     <th>Target URL</th>
                     <th>Total Scans</th>
                     <th>Latest Risk · Lower Is Safer</th>
-                    <th>First Added</th>
+                    <th>Latest Successful Scan</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -235,6 +326,7 @@
               <h2 class="page-title">Findings</h2>
               <p class="page-desc">Detected security issues in a stored scan.</p>
               <p id="findings-scan-label" class="field-help"></p>
+              <div id="findings-report-links" class="monitor-actions"></div>
             </div>
           </div>
 
@@ -250,8 +342,12 @@
             </div>
 
             <div class="findings-search-wrap">
+              <select class="select-field" id="findings-repository" aria-label="Filter by repository"><option value="">Current scan</option></select>
               <select class="select-field" id="findings-category" aria-label="Filter by category"><option value="">Category: All</option></select>
               <select class="select-field" id="findings-tier" aria-label="Filter by tier"><option value="">Tier: All</option></select>
+              <select class="select-field" id="findings-workflow" aria-label="Filter by workflow"><option value="">Workflow: All</option></select>
+              <select class="select-field" id="findings-rule" aria-label="Filter by rule"><option value="">Rule: All</option></select>
+              <select class="select-field" id="findings-posture" aria-label="Filter by finding status"><option value="">Status: All</option></select>
               <select class="select-field" id="findings-sort" aria-label="Sort findings"><option value="score">Finding score</option><option value="severity">Severity</option><option value="location">File and line</option></select>
               <input type="text" id="findings-search-input" aria-label="Filter findings" class="input-field" placeholder="Search by rule, title, or file...">
             </div>
@@ -280,6 +376,11 @@
                 </tbody>
               </table>
             </div>
+            <div class="monitor-actions findings-pagination">
+              <button type="button" class="btn btn-outline btn-sm" id="findings-previous" hidden>Previous page</button>
+              <button type="button" class="btn btn-outline btn-sm" id="findings-next" hidden>Next page</button>
+              <span id="findings-count-status" class="field-help" role="status"></span>
+            </div>
           </div>
 
           <div class="findings-summary hidden" id="findings-summary"></div>
@@ -290,7 +391,7 @@
         <!-- ================================================================= -->
         <section id="screen-attack-graph" class="app-screen hidden">
           <div class="page-header">
-            <div><h2 class="page-title">Attack Graph</h2><p class="page-desc" id="graph-scan-label">Correlated paths from a stored workflow scan.</p></div>
+              <div><h2 class="page-title">Attack Graph</h2><p class="page-desc">These hypothetical paths describe how findings could combine. They do not establish that an incident occurred.</p><p class="page-desc" id="graph-scan-label">Correlated paths from a stored workflow scan.</p></div>
           </div>
           <div class="segmented neo graph-view-switch" id="graph-view-controls" role="group" aria-label="Attack path view">
             <button class="filter-tab active" id="btn-graph-view" type="button" aria-pressed="true">Graph</button>
@@ -390,6 +491,15 @@
                     <span id="remediation-source" class="badge hidden"></span>
                   </div>
                   <details id="remediation-raw"><summary>View unified patch</summary><pre class="diff-code-body" id="remediation-raw-patch"></pre></details>
+                  {% if validated_remediation_enabled %}
+                  <div class="remediation-actions">
+                    <button type="button" class="btn btn-outline btn-sm hidden" id="btn-validate-fix">Validate at scanned commit</button>
+                    <button type="button" class="btn btn-outline btn-sm hidden" id="btn-approve-fix">Approve local PR plan</button>
+                    <a class="btn btn-outline btn-sm hidden" id="remediation-report">Download validation report</a>
+                  </div>
+                  <p id="remediation-validation-status" class="page-status" role="status"></p>
+                  <pre id="remediation-validated-patch" class="diff-code-body hidden" aria-label="Validated before and after patch"></pre>
+                  {% endif %}
                 </div>
                 <div class="explanation-grid" id="remediation-explanation"></div>
               </div>
@@ -474,13 +584,17 @@
             </article>
             <article class="solid settings-panel">
               <div class="panel-heading"><h3>GitHub integration</h3><i data-lucide="github" data-size="20"></i></div>
+              {% if hosted_mode %}
+              <p>Hosted scans use public GitHub repository access.</p>
+              {% else %}
               <p>Set <code>GITHUB_TOKEN</code> in the server environment to configure GitHub access.</p>
               <p id="github-connection-status" class="page-status" role="status">Checking configuration…</p>
               <button id="btn-save-github-token" type="button" class="btn btn-outline">Test Connection</button>
+              {% endif %}
             </article>
             <article class="solid settings-panel">
               <div class="panel-heading"><h3>Explanation provider</h3><i data-lucide="sparkles" data-size="20"></i></div>
-              <p>Template explanations are available by default. For optional assisted explanations, set <code>ANTHROPIC_API_KEY</code> and request them from the CLI.</p>
+              <p>{% if hosted_mode %}Hosted scans use deterministic template explanations.{% else %}Template explanations are available by default. For optional assisted explanations, set <code>ANTHROPIC_API_KEY</code> and request them from the CLI.{% endif %}</p>
             </article>
           </div>
         </section>

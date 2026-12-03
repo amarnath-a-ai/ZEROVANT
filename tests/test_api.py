@@ -45,14 +45,14 @@ def test_root_index_endpoint(client):
 
 
 def test_get_rules_catalog_and_filtering(client):
-    """Verify /api/rules returns all 30 rules and supports ?category= and ?tier= filters."""
+    """Verify /api/rules returns all 32 rules and supports ?category= and ?tier= filters."""
     # All rules
     response = client.get("/api/rules")
     assert response.status_code == 200
     data = response.get_json()
     assert "rules" in data
     assert data["total"] == len(default_registry.list_rules())
-    assert data["total"] == 30
+    assert data["total"] == 32
 
     rule_ids = {r["id"] for r in data["rules"]}
     assert "R001" in rule_ids
@@ -62,7 +62,7 @@ def test_get_rules_catalog_and_filtering(client):
     res_ext = client.get("/api/rules?tier=extension")
     assert res_ext.status_code == 200
     data_ext = res_ext.get_json()
-    assert data_ext["total"] == 5
+    assert data_ext["total"] == 7
     assert all(r["tier"] == "extension" for r in data_ext["rules"])
     assert "persist-credentials" in {r["id"] for r in data_ext["rules"]}
 

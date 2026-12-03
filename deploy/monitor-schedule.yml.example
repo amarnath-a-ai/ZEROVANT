@@ -1,0 +1,24 @@
+name: ZEROVANT public monitor scheduler
+
+on:
+  schedule:
+    - cron: '15,45 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tick:
+    if: ${{ github.event.repository.visibility == 'public' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
+        with:
+          persist-credentials: false
+      - name: Check one due monitor
+        env:
+          ZEROVANT_TICK_URL: ${{ vars.ZEROVANT_TICK_URL }}
+          ZEROVANT_MONITOR_TICK_SECRET: ${{ secrets.ZEROVANT_MONITOR_TICK_SECRET }}
+        run: python3 deploy/run_monitor_tick.py

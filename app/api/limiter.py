@@ -4,6 +4,8 @@ import threading
 import time
 from collections import defaultdict
 
+from flask import current_app, g, jsonify
+
 
 class InMemoryRateLimiter:
     """Thread-safe sliding-window rate limiter per client IP."""
@@ -62,3 +64,13 @@ class InMemoryRateLimiter:
 
 # Global in-memory rate limiter instance
 limiter = InMemoryRateLimiter()
+
+
+def reserve_hosted_scan_slot():
+    """Keep only one scan execution in the hosted web process."""
+    if not current_app.extensions["hosted_scan_slots"].acquire(blocking=False):
+        return jsonify({"error": {"code": "SCAN_BUSY", "message": "A scan is already processing."}}), 429, {
+            "Retry-After": "5",
+        }
+    g.owns_hosted_scan_slot = True
+    return None

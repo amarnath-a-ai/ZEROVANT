@@ -10,7 +10,7 @@ import difflib
 import re
 from pathlib import Path
 
-from app.rules.base import Finding
+from app.rules.base import Finding, redact_secret_value
 
 PLACEHOLDER_SHA = "<FULL_40_CHAR_COMMIT_SHA>"
 PLACEHOLDER_DIGEST = "<IMAGE_DIGEST>"
@@ -90,19 +90,16 @@ def apply_mechanical_fix(
                 )
                 modified = True
             elif "::set-env" in line:
-                # Replace ::set-env with modern $GITHUB_ENV syntax
-                indent = re.match(r"^(\s*)", line).group(1)
-                m = re.search(r"::set-env\s+name=([^:]+)::(.*?)[\"']", line)
-                if m:
-                    var, val = m.group(1), m.group(2)
-                    new_lines.append(f'{indent}run: echo "{var}={val}" >> "$GITHUB_ENV"\n')
-                else:
-                    new_lines.append(f'{indent}run: echo "MODE=fast" >> "$GITHUB_ENV"\n')
+                match = re.fullmatch(
+                    r'(\s*(?:- )?run: )echo "::set-env name=([A-Z_][A-Z0-9_]*)::([a-zA-Z0-9_-]+)"\s*', line,
+                )
+                if not match:
+                    return None
+                prefix, var, value = match.groups()
+                new_lines.append(f'{prefix}echo "{var}={value}" >> "$GITHUB_ENV"\n')
                 modified = True
             elif "::add-path" in line:
-                indent = re.match(r"^(\s*)", line).group(1)
-                new_lines.append(f'{indent}run: echo "/custom/path" >> "$GITHUB_PATH"\n')
-                modified = True
+                return None
             else:
                 new_lines.append(line)
         if modified:
@@ -200,18 +197,8 @@ def apply_mechanical_fix(
 
     # 10. curl-pipe-shell (R23)
     elif rule_id == "curl-pipe-shell":
-        for i in range(max(0, target_idx - 2), min(len(lines), target_idx + 4)):
-            if re.search(r"curl\s+.*?\|\s*(bash|sh)", lines[i]):
-                indent = re.match(r"^(\s*)", lines[i]).group(1)
-                safe_cmd = (
-                    f"{indent}run: |\n"
-                    f"{indent}  curl -sSL -o install.sh https://example.com/install.sh\n"
-                    f"{indent}  # Verify SHA256 checksum before execution\n"
-                    f"{indent}  # echo \"<EXPECTED_SHA256> install.sh\" | sha256sum -c -\n"
-                    f"{indent}  bash install.sh\n"
-                )
-                lines[i] = safe_cmd
-                return "".join(lines)
+        # A trusted source and expected digest must be supplied by the maintainer.
+        return None
 
     # 11. unpinned-reusable-workflow (R21)
     elif rule_id == "unpinned-reusable-workflow":
@@ -236,10 +223,9 @@ def apply_mechanical_fix(
         for i in range(max(0, target_idx - 2), min(len(lines), target_idx + 4)):
             if ">> $GITHUB_ENV" in lines[i] or '>> "$GITHUB_ENV"' in lines[i]:
                 indent = re.match(r"^(\s*)", lines[i]).group(1)
-                # Pass through sanitized environment variable
-                lines[i] = (
-                    f"{indent}run: echo \"CLEAN_VAL=sanitized\" >> \"$GITHUB_ENV\"\n"
-                )
+                inline_run = re.match(r"\s*((?:- )?run: )", lines[i])
+                prefix = inline_run[1] if inline_run else ""
+                lines[i] = f'{indent}{prefix}echo "CLEAN_VAL=sanitized" >> "$GITHUB_ENV"\n'
                 return "".join(lines)
 
     # 14. known-vulnerable-action (R30)
@@ -319,7 +305,10 @@ def generate_fix_diff(finding: Finding, raw_workflow: str = "") -> str:
     raw = get_raw_workflow(finding, raw_workflow)
     file_label = finding.file or "workflow.yml"
 
-    if raw:
+    if raw and redact_secret_value(raw) != raw:
+        return _generate_fallback_diff(finding, file_label)
+
+    if raw and len(raw) <= 64 * 1024:
         fixed = apply_mechanical_fix(finding, raw)
         if fixed and fixed != raw:
             diff_lines = list(
@@ -331,7 +320,9 @@ def generate_fix_diff(finding: Finding, raw_workflow: str = "") -> str:
                 )
             )
             if diff_lines:
-                return "".join(diff_lines)
+                patch = "".join(diff_lines)
+                if len(patch.encode("utf-8")) <= 8192 and redact_secret_value(patch) == patch:
+                    return patch
 
     # Fallback: Descriptive remediation snippet diff
     return _generate_fallback_diff(finding, file_label)

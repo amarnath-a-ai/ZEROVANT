@@ -109,6 +109,20 @@ def score_finding(finding: Finding, triggers: dict[str, Any]) -> float:
     return min(10.0, weight * multiplier)
 
 
+def exceeds_policy(
+    findings: list[Finding], repo_score: float, *,
+    max_risk: float | None = None, min_severity: Severity | None = None,
+) -> bool:
+    """A risk ceiling is exclusive, while a severity floor is inclusive."""
+    if max_risk is not None and repo_score > max_risk:
+        return True
+    if min_severity is None:
+        return False
+    order = list(Severity)
+    floor = order.index(min_severity)
+    return any(order.index(finding.severity) <= floor for finding in findings)
+
+
 def score_chain(chain: Chain, finding_scores: dict[str, float]) -> float:
     """Compute a deterministic risk score for an attack chain.
 
@@ -221,6 +235,19 @@ def compute_scores(
         A :class:`ScoringResult` with per-finding scores, per-chain scores,
         repo score, severity distribution, and a transparent breakdown list.
     """
+    # Exact repeated identifiers must not add duplicate score contributions.
+    # Conflicting identities are invalid input, not a reason to silently lose evidence.
+    def unique(items):
+        result = {}
+        for item in items:
+            if item.id in result and result[item.id] != item:
+                raise ValueError("Conflicting analysis identifiers.")
+            result[item.id] = item
+        return list(result.values())
+
+    findings = unique(findings)
+    chains = unique(chains)
+
     # Build a file_path → triggers mapping for fast lookup
     triggers_by_file: dict[str, dict[str, Any]] = {
         wf.file_path: wf.triggers for wf in workflows

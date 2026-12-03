@@ -1,14 +1,17 @@
 """Flask API route handlers."""
 
 import hashlib
+import re
+from contextlib import closing
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
 from app.api.limiter import limiter
 from app.api.schemas import ValidationError, validate_scan_request
 from app.correlation.chains import CHAIN_DEFINITIONS
 from app.ingest.github_client import (
     GitHubAuthError,
+    GitHubClient,
     GitHubClientError,
     GitHubResourceNotFoundError,
     GitHubSSRFError,
@@ -26,9 +29,9 @@ from app.integrations.github import (
     verify_github_token,
     verify_webhook_signature,
 )
-from app.pipeline import run_scan
+from app.pipeline import IncompleteWorkflowScan, run_scan
 from app.rules import default_registry
-from app.storage.errors import StorageError
+from app.storage.errors import StorageCapacityError, StorageError
 from app.storage.repository import ScanRepository
 
 api_bp = Blueprint("api", __name__)
@@ -36,6 +39,10 @@ api_bp = Blueprint("api", __name__)
 
 def get_repository() -> ScanRepository:
     """Retrieve or initialize the ScanRepository instance tied to current_app."""
+    if current_app.config["ZEROVANT_MODE"] == "hosted":
+        if "scan_repository" not in g:
+            g.scan_repository = current_app.extensions["hosted_accounts"].repository_for(g.account_id)
+        return g.scan_repository
     if "repository" not in current_app.extensions:
         db_path = current_app.config.get("DATABASE_PATH")
         current_app.extensions["repository"] = ScanRepository(db_path)
@@ -149,6 +156,38 @@ def get_stats():
 @api_bp.route("/scan", methods=["POST"])
 def trigger_scan():
     """Trigger a static audit scan (synchronous execution)."""
+    return _submit_scan()
+
+
+@api_bp.get("/workspace-summary")
+def workspace_summary():
+    if current_app.config["ZEROVANT_MODE"] != "hosted":
+        return "", 404
+    extensions = current_app.extensions
+    account = g.account_id
+    monitors = None
+    if not current_app.config.get("RENDER_ACCOUNTS_PREVIEW"):
+        monitors = extensions["hosted_monitors"].list(account)
+    connections = extensions.get("github_app_store")
+    remediation = extensions.get("remediation_store")
+    return jsonify({
+        "connected": len(connections.repositories(account)) if connections else None,
+        "monitoring": monitors,
+        "pending": remediation.pending(account) if remediation else None,
+    })
+
+
+@api_bp.post("/guest/scan")
+def guest_scan():
+    """Return a one-time result without making it available through history APIs."""
+    if current_app.config["ZEROVANT_MODE"] != "hosted":
+        return jsonify({"error": {"code": "NOT_FOUND", "message": "Guest scanning requires hosted mode."}}), 404
+    request.max_content_length = 160 * 1024
+    with closing(ScanRepository(":memory:", hosted_workspace=True)) as repository:
+        return _submit_scan(guest_repository=repository)
+
+
+def _submit_scan(*, guest_repository=None):
     if not request.is_json:
         return jsonify({
             "error": {
@@ -166,49 +205,59 @@ def trigger_scan():
             }
         }), 400
 
+    yaml_only = current_app.config.get("RENDER_YAML_PREVIEW") or current_app.config.get("RENDER_ACCOUNTS_PREVIEW")
+    if yaml_only and (not isinstance(data, dict) or set(data) != {"yaml"}):
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Submit pasted workflow YAML only."}}), 400
+
+    if current_app.config["ZEROVANT_MODE"] == "hosted" and isinstance(data, dict):
+        if data.keys() - {"repo_url", "yaml", "ref", "local_path"}:
+            return jsonify({"error": {"code": "BAD_REQUEST", "message": "Unexpected scan field."}}), 400
+
     try:
         validated = validate_scan_request(
             data,
-            allow_local_path=current_app.config.get("ALLOW_LOCAL_PATH", False),
-            max_yaml_size=current_app.config.get("MAX_YAML_SIZE", 1_048_576),
+            allow_local_path=guest_repository is None and current_app.config.get("ALLOW_LOCAL_PATH", False),
+            max_yaml_size=128 * 1024 if guest_repository else current_app.config["MAX_YAML_SIZE"],
             local_scan_root=current_app.config.get("LOCAL_SCAN_ROOT"),
         )
     except ValidationError as ve:
         return jsonify({"error": {"code": ve.code, "message": ve.message}}), ve.status_code
 
-    # Check for unparseable YAML early to return 422
-    if validated["source_type"] == "pasted_yaml":
-        from app.parser import load_workflows
-
-        parsed_results = load_workflows(validated["source"], file_path="pasted.yml")
-        if not parsed_results or all(not r.is_valid for r in parsed_results):
-            err_msg = (
-                ", ".join(str(e) for e in parsed_results[0].errors)
-                if (parsed_results and parsed_results[0].errors)
-                else "Failed to parse YAML content."
-            )
-            return jsonify({
-                "error": {
-                    "code": "UNPROCESSABLE_ENTITY",
-                    "message": f"Malformed YAML: {err_msg}",
-                }
-            }), 422
-
-    repo_mgr = get_repository()
+    github_client = (
+        GitHubClient.hosted_public(current_app.config["HOSTED_GITHUB_EGRESS"])
+        if current_app.config["ZEROVANT_MODE"] == "hosted" and validated["source_type"] == "github_repo"
+        else None
+    )
     try:
+        ref = validated.get("ref")
+        pinned = {}
+        if guest_repository is not None and github_client is not None:
+            if ref is not None and (not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9._/-]{1,255}", ref)):
+                return jsonify({"error": {"code": "INVALID_REF", "message": "Use a valid GitHub branch or commit reference."}}), 400
+            commit = github_client.fetch_commit(validated["repo_url"], ref)
+            ref = commit
+            pinned = {"commit_sha": commit, "require_complete_source": True}
         scan_id = run_scan(
             source=validated["source"],
             source_type=validated["source_type"],
             repo_url=validated.get("repo_url"),
-            ref=validated.get("ref"),
-            repository=repo_mgr,
+            ref=ref,
+            repository=guest_repository or get_repository(),
+            github_client=github_client,
+            **pinned,
         )
+        if guest_repository is not None:
+            response = jsonify({"status": "completed", "scan": guest_repository.get_scan(scan_id)})
+            response.cache_control.no_store = True
+            return response, 200
         return jsonify({
             "scan_id": scan_id,
             "status": "completed",
             "message": "Scan completed successfully.",
         }), 201
 
+    except IncompleteWorkflowScan as exc:
+        return jsonify({"error": {"code": "UNPROCESSABLE_ENTITY", "message": str(exc)}}), 422
     except GitHubResourceNotFoundError:
         return jsonify({
             "error": {
@@ -223,7 +272,13 @@ def trigger_scan():
                 "message": "GitHub request failed.",
             }
         }), 502
+    except StorageCapacityError:
+        return jsonify({
+            "error": {"code": "STORAGE_CAPACITY", "message": "The storage limit was reached. Contact the operator."},
+        }), 507
     except StorageError:
+        if current_app.extensions.get("hosted_readiness"):
+            raise
         current_app.logger.error("Storage error during scan.")
         return jsonify({
             "error": {
@@ -239,6 +294,9 @@ def trigger_scan():
                 "message": "An unexpected error occurred during scan execution.",
             }
         }), 500
+    finally:
+        if github_client is not None:
+            github_client.session.close()
 
 
 @api_bp.route("/scans/<scan_id>", methods=["GET"])
@@ -264,6 +322,43 @@ def get_scan(scan_id: str):
     return jsonify(scan), 200
 
 
+@api_bp.get("/scans/<scan_id>/export/<kind>")
+def export_scan(scan_id, kind):
+    """Download an authorized stored scan. Markdown is served as an attachment."""
+    types = {"json": "application/json", "sarif": "application/sarif+json", "markdown": "text/markdown"}
+    if kind not in types or not 1 <= len(scan_id) <= 128:
+        return "", 404
+    scan = get_repository().get_scan(scan_id)
+    if scan is None:
+        return "", 404
+
+    if kind == "sarif":
+        from app.action_scan import sarif_report
+
+        findings = [{"rule_id": item["rule_id"], "severity": item["severity"],
+                     "file": item["file_path"], "line": item["line_number"]} for item in scan["findings"]]
+        response = jsonify(sarif_report({"findings": findings}))
+    elif kind == "markdown":
+        lines = ["# ZEROVANT scan summary", "",
+                 f"- Repository risk: **{scan['repo_score']:.2f}/100** (lower is safer)",
+                 f"- Findings: {len(scan['findings'])} · Chains: {len(scan['chains'])}"]
+        if re.fullmatch(r"[0-9a-f]{40}", scan["commit_sha"] or ""):
+            lines.append(f"- Commit: `{scan['commit_sha']}`")
+        lines += ["", "## Findings by rule", ""]
+        for rule in default_registry.list_rules():
+            count = sum(item["rule_id"] == rule.id for item in scan["findings"])
+            if count:
+                lines.append(f"- {rule.id}: {count}")
+        response = current_app.response_class("\n".join(lines) + "\n")
+    else:
+        response = jsonify(scan)
+    response.mimetype = types[kind]
+    suffix = "md" if kind == "markdown" else kind
+    response.headers["Content-Disposition"] = f'attachment; filename="zerovant-scan.{suffix}"'
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @api_bp.route("/repos", methods=["GET"])
 def list_repos():
     """List registered repositories with summary statistics and scan counts."""
@@ -282,6 +377,11 @@ def list_repos():
 
     repo_mgr = get_repository()
     repos = repo_mgr.list_repos(limit=limit, offset=offset)
+    if store := current_app.extensions.get("github_app_store"):
+        connected = {f"github-app:{row['id']}": row for row in store.repositories(g.account_id)}
+        for repo in repos:
+            if grant := connected.get(repo["name"]):
+                repo["connection"] = "private" if grant["private"] else "public"
     return jsonify({"repos": repos, "total": len(repos)}), 200
 
 
@@ -469,6 +569,8 @@ def github_webhook_receiver():
         if result == "full":
             return jsonify({"error": {"code": "WEBHOOK_CAPACITY", "message": "Webhook storage is full."}}), 503
         return jsonify(process_webhook_event(event_type, payload, repo, slug=slug))
+    except IncompleteWorkflowScan as exc:
+        return jsonify({"error": {"code": "UNPROCESSABLE_ENTITY", "message": str(exc)}}), 422
     except ValueError:
         return jsonify({"error": {"code": "BAD_REQUEST", "message": "Invalid webhook metadata."}}), 400
     except GitHubClientError:

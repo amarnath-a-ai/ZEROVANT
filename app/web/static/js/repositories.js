@@ -7,6 +7,18 @@ import { escapeHTML } from './api.js';
 import { displayScore } from './presentation.js';
 
 let allRepos = [];
+const search = document.getElementById('repository-search');
+const connection = document.getElementById('repository-connection');
+
+function filterRepos() {
+  const query = search.value.trim().toLowerCase();
+  const mode = connection?.value || '';
+  renderReposTable(allRepos.filter((repo) => (!mode || (repo.connection || 'other') === mode)
+    && [repo.name, repo.url].some((value) => value?.toLowerCase().includes(query))));
+}
+
+search.addEventListener('input', filterRepos);
+connection?.addEventListener('change', filterRepos);
 
 async function loadRepositories() {
   const tbody = document.getElementById('repositories-tbody');
@@ -25,7 +37,7 @@ async function loadRepositories() {
   }
 
   allRepos = res.data.repos || [];
-  renderReposTable(allRepos);
+  filterRepos();
 }
 
 function githubRepositoryURL(value) {
@@ -49,7 +61,7 @@ function renderReposTable(repos) {
     tbody.innerHTML = `
       <tr>
         <td colspan="6" class="inventory-empty">
-          No sources have been scanned yet.
+          ${allRepos.length ? 'No sources match these filters.' : 'No repositories or scans are available yet.'}
         </td>
       </tr>
     `;
@@ -60,7 +72,7 @@ function renderReposTable(repos) {
     const scoreVal = displayScore(r.latest_score);
     const scansCount = r.scan_count ?? '—';
     const repositoryURL = githubRepositoryURL(r.url);
-    const createdAt = r.created_at ? r.created_at.split(/[T ]/)[0] : '—';
+    const latest = r.latest_scan_at || 'No scan yet';
 
     const risk = r.latest_risk_level;
     const validLevels = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
@@ -70,6 +82,7 @@ function renderReposTable(repos) {
       <tr>
         <td class="font-semibold text-primary">
           <span class="mono text-accent">${escapeHTML(r.name || 'Unnamed')}</span>
+          ${r.connection ? '<p class="field-help">Read-only App · connected ' + escapeHTML(r.connection) + '</p>' : ''}
         </td>
         <td>
           ${repositoryURL ? `<a href="${escapeHTML(repositoryURL)}" target="_blank" rel="noopener">${escapeHTML(r.url)}</a>` : escapeHTML(r.url || 'Local or pasted source')}
@@ -80,10 +93,11 @@ function renderReposTable(repos) {
             <span class="badge-dot"></span> ${scoreVal === '—' ? scoreVal : scoreVal + ' / 100 · ' + escapeHTML(risk || '')}
           </span>
         </td>
-        <td class="repo-timestamp">${escapeHTML(createdAt)}</td>
+        <td class="repo-timestamp">${escapeHTML(latest)}${r.latest_commit ? '<p class="mono field-help">' + escapeHTML(r.latest_commit) + '</p>' : ''}</td>
         <td>
           <a class="btn btn-outline btn-sm" href="#comparison?repo_id=${encodeURIComponent(r.id)}">History</a>
-          ${repositoryURL ? `<button class="btn btn-outline btn-sm btn-audit-repo" data-url="${escapeHTML(repositoryURL)}">Audit Now &rarr;</button>` : ''}
+          ${r.connection ? '<a class="btn btn-outline btn-sm" href="/github-app">Manage access</a> <a class="btn btn-outline btn-sm" href="#monitoring">Monitoring</a>'
+            : repositoryURL ? `<button class="btn btn-outline btn-sm btn-audit-repo" data-url="${escapeHTML(repositoryURL)}">Audit Now &rarr;</button>` : ''}
         </td>
       </tr>
     `;

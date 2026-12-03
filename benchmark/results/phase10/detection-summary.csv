@@ -1,0 +1,10 @@
+Tool,Dataset_Slice,Total_Workflows,TP,FP,FN,Precision,Recall,F1_Score,Shared_Rule_Labels,Shared_Rule_Recall
+ZEROVANT,synthetic,80,86,31,0,0.735,1.0,0.8473,62,1.0
+Zizmor,synthetic,80,N/A,N/A,N/A,N/A,N/A,N/A,62,N/A
+Poutine,synthetic,80,N/A,N/A,N/A,N/A,N/A,N/A,62,N/A
+ZEROVANT,real_world,10,174,1,0,0.9943,1.0,0.9971,142,1.0
+Zizmor,real_world,10,N/A,N/A,N/A,N/A,N/A,N/A,142,N/A
+Poutine,real_world,10,N/A,N/A,N/A,N/A,N/A,N/A,142,N/A
+ZEROVANT,overall,90,260,32,0,0.8904,1.0,0.942,204,1.0
+Zizmor,overall,90,N/A,N/A,N/A,N/A,N/A,N/A,204,N/A
+Poutine,overall,90,N/A,N/A,N/A,N/A,N/A,N/A,204,N/A

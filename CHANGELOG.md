@@ -1,11 +1,93 @@
 # Changelog
 
+## Next patch
+
+- Wait for the guest scanner's JSON handlers before enabling submission. This fix is outside the immutable 1.1.0 tag.
+
+## 1.1.0 prerelease candidate
+
+- Add commit-pinned guest source links and ephemeral reports.
+- Install a standalone CLI with Markdown reports and shared CI policy thresholds.
+- Add a minimal-permission extension with public and local scanner handoff.
+
+## Unreleased — Integrated Phase A (2026-12-03)
+
+- Expand R005 and scoped output redaction; add contextual TLS and world-writable chmod checks (32 total).
+- Correct OIDC overrides, checkout/download contexts, chain IDs, duplicate scoring and fail-closed rule errors. Preserve legacy interfaces and add internal result schema.
+- Add author-labelled gap benchmarks, privacy/parity regressions and measured performance evidence. See docs/reports/phase_a_security_engine.md for limitations, 780 unique passing tests and review gate. No deployment.
+
+## Revised Phase A · Investigation checkpoint
+
+- Expand existing cross-interface parity checks to the synthetic corpus and hosted guest route, including malformed-input rejection.
+- Record the revised A–F priorities and bounded live/local latency observations; preserve current production and authentication gates.
+
+
+## Roadmap Phase 11 · Public YAML-only preview
+
+- Serve the existing landing page and in-memory YAML scanner on Render Free with risk scores, findings, attack-path diagrams and suggested fixes.
+- Limit the public route set and apply exact host and origin checks and shared request budgets. Workspace, authentication, repository ingestion and monitoring routes stay disabled.
+
+## Roadmap Phase 10 · Security assessment
+
+- Reject incomplete workflow listings and ambiguous YAML. Bound expanded scalar processing, local input and saved results.
+- Redact recognized secrets at scan storage and read boundaries. Suppress secret-bearing suggestions and preserve unique finding IDs within a scan.
+- Require the configured hosted browser origin and update launcher, CI and image bootstrap dependencies. Add measured accuracy, performance and recovery evidence.
+
+## Roadmap Phase 9 · Unified platform
+
+- Unified the existing ZEROVANT landing, guest scan, provider sign-in, onboarding, and workspace on one canonical origin. Added a loopback-only Windows launcher and retained standalone mode.
+- Integrated workspace activity and pending remediation, repository filters, historical finding status, commit details, workflow changes, and authorized scan and validation downloads.
+- Preserved the original glass design, chart and graph libraries, read-only GitHub permissions, OAuth verification and PostgreSQL tenant authorization.
+
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Validated remediation
+
+- Added pinned-snapshot validation for missing job timeouts and checkout credential persistence.
+- Added tenant-scoped preview evidence and local owner approval. Draft PR creation and recovery are exercised with controlled fixtures. The GitHub App remains read-only.
+
+### Reusable GitHub Action
+
+- Added a Linux composite Action that reads exact-commit workflow blobs, shares the CLI and API analysis engine and applies optional risk and severity gates.
+- Added JSON, Markdown and SARIF output plus the GitHub job summary. The release example uses a full commit pin and read-only access. Publishing and hosted report intake remain deferred.
+- Verified the new protected GitHub App key, live installation scope, token expiry metadata and exact-commit scanning. GitHub denied access to an excluded private repository.
+
+### Continuous workflow monitoring
+
+- Added PostgreSQL monitoring for connected GitHub App repositories, exact-commit push jobs, scheduled default-branch reconciliation and changed-workflow detection.
+- Added leased retries, quota deferral, commit-scoped storage and tenant-isolated monitoring history, with dashboard controls and posture summaries.
+- Verified the implementation locally. The App remains private and read-only with live webhook delivery disabled.
+
+### GitHub App repository access
+
+- Added separate GitHub App authorization, selected repository grants, read-only manual scans at a full commit SHA, and signed removal handling backed by PostgreSQL tenant policies.
+- Added a hosted connections page, workspace revocation, and conditional configuration. Existing local and guest scanning remain available.
+
+### Hosted authentication
+
+- Added server-side Supabase social PKCE for GitHub and Google with local JWT signature verification, browser-bound callbacks, and revocable PostgreSQL sessions.
+- Added first-sign-in workspaces, explicit provider linking, profile and workspace selection, account deletion, and a guest scan page with temporary results.
+
+### Hosted platform foundation
+
+- Integrated PostgreSQL with hosted sign-in, private dashboards, scan history, quotas, and scheduled monitoring. Kept standalone and hosted SQLite paths. Hosted PostgreSQL validates the runtime role, TLS configuration and schema at startup.
+- Added a provider-neutral identity mapping, workspace audit events and an anonymous scan endpoint with request-only results.
+- Documented the zero-cost cloud design and deployment gates. Invalid Gunicorn proxy settings report the setting name without exposing its value.
+- Reject empty, malformed and partially malformed workflow sources before writing scan history. API and signed legacy webhook callers receive HTTP 422.
+- Added the optional PostgreSQL tenant schema, forced row-level policies and atomic SQLite scan import.
+- Verified that the existing scanner can write, retrieve and compare scans through a restricted PostgreSQL repository without changing the normal Flask or CLI entry points.
+- Added local Gunicorn and Compose staging, SQLite readiness and recovery commands, and hosted account, storage and scan limits. Public hosting remains deferred.
+- Completed the roadmap baseline audit and verified file-backed SQLite scan and history reads after a Flask restart.
+- Added opt-in signed public push scheduling and a signed, replay-protected monitor worker callback with an inactive public-runner example.
+- Applied the approved MIT license to original ZEROVANT code and recorded its SPDX package expression and third-party notices.
+- Added workspace-scoped public repository monitoring with a bounded worker, crash recovery, commit-pinned scans and direct links to remediation comparisons.
+- Added opt-in HTTPS hosted mode with operator-provisioned accounts, revocable sessions and separate SQLite workspaces. Hosted access uses public GitHub scans or pasted YAML.
+- Retained the local CLI and dashboard while preventing hosted accounts from accessing local paths, the legacy shared webhook, or the server's GitHub PAT.
 
 ### UI follow-up
 

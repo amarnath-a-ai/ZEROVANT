@@ -14,6 +14,7 @@ GITHUB_IDENTIFIER_PATTERN = re.compile(r"^[a-zA-Z0-9_.-]+$")
 DEFAULT_MAX_FILE_SIZE = 1 * 1024 * 1024  # 1 MB
 DEFAULT_MAX_DIR_SIZE = 2 * 1024 * 1024   # 2 MB
 MAX_WORKFLOW_FILES = 50
+HOSTED_GITHUB_PROXIES = {"direct": None, "pythonanywhere": "http://proxy.server:3128"}
 
 
 class GitHubSession(requests.Session):
@@ -236,7 +237,7 @@ class GitHubClient:
         max_file_size: int = DEFAULT_MAX_FILE_SIZE,
         session: requests.Session | None = None,
     ):
-        self._token = token or os.environ.get("GITHUB_TOKEN", "")
+        self._token = os.environ.get("GITHUB_TOKEN", "") if token is None else token
         self.base_url = base_url.rstrip("/")
         if self.base_url != "https://api.github.com":
             raise GitHubSSRFError("Forbidden GitHub API host.")
@@ -258,14 +259,67 @@ class GitHubClient:
         has_token = bool(self._token)
         return f"<GitHubClient base_url='{self.base_url}' authenticated={has_token}>"
 
+    @classmethod
+    def hosted_public(cls, egress: str) -> "GitHubClient":
+        """Use public credentials and only an explicitly approved hosting proxy."""
+        proxy = HOSTED_GITHUB_PROXIES[egress]
+        client = cls(token="")
+        if proxy:
+            client.session.proxies["https"] = proxy
+        return client
+
+    def _private_workflow(self, api_url: str, name: str, ref: str, limit: int, deadline: float) -> bytes:
+        """Read authenticated content on the fixed REST host, never a supplied download URL."""
+        from urllib.parse import quote
+
+        response = self._make_request(f"{api_url}/{quote(name, safe='')}", {"ref": ref}, deadline)
+        self._check_response_status(response)
+        try:
+            obj = response.json()
+            if (obj.get("type") != "file" or obj.get("path") != f".github/workflows/{name}"
+                    or obj.get("encoding") != "base64"):
+                raise ValueError
+            body = base64.b64decode("".join(obj["content"].splitlines()), validate=True)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise GitHubClientError("Invalid GitHub workflow content.") from None
+        if len(body) > limit:
+            raise GitHubPayloadTooLargeError("GitHub workflow exceeded size limit.")
+        return body
+
+    def fetch_default_branch_commit(self, repo_input: str) -> str:
+        """Resolve the newest default-branch commit for an immutable monitoring scan."""
+        return self.fetch_commit(repo_input)
+
+    def fetch_commit(self, repo_input: str, ref: str | None = None) -> str:
+        """Resolve a GitHub ref through the fixed REST host."""
+        owner, repo, _ = parse_and_validate_github_url(repo_input)
+        params = {"per_page": 1}
+        if ref:
+            params["sha"] = ref
+        response = self._make_request(
+            f"{self.base_url}/repos/{owner}/{repo}/commits",
+            params=params, deadline=time.monotonic() + self.timeout,
+        )
+        if response.status_code == 404:
+            raise GitHubResourceNotFoundError("GitHub repository not found.")
+        self._check_response_status(response)
+        try:
+            sha = response.json()[0]["sha"]
+            if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha):
+                return sha
+        except (IndexError, KeyError, TypeError, ValueError):
+            pass
+        raise GitHubClientError("Invalid GitHub commit listing response.")
+
     def fetch_workflows(
-        self, repo_input: str, ref: str | None = None
+        self, repo_input: str, ref: str | None = None, *, require_pinned: bool = False
     ) -> list[tuple[str, str]]:
         """Fetch all workflow YAML files from .github/workflows directory of a repository.
 
         Args:
             repo_input: Full GitHub URL or 'owner/repo' slug.
             ref: Optional git branch or tag reference (overrides ref in URL).
+            require_pinned: Refuse incomplete listings and downloads outside the exact commit.
 
         Returns:
             List of (file_path, raw_yaml_content) tuples.
@@ -278,8 +332,13 @@ class GitHubClient:
             GitHubNetworkError: If connection times out or fails.
             GitHubPayloadTooLargeError: If response exceeds maximum byte limits.
         """
+        return self._fetch_workflows(repo_input, ref, require_pinned=require_pinned, private_api=False)
+
+    def _fetch_workflows(self, repo_input, ref, *, require_pinned, private_api):
         owner, repo, url_ref = parse_and_validate_github_url(repo_input)
         target_ref = ref or url_ref
+        if require_pinned and not re.fullmatch(r"[0-9a-f]{40}", target_ref or ""):
+            raise GitHubClientError("Monitoring requires a full GitHub commit SHA.")
 
         api_url = f"{self.base_url}/repos/{owner}/{repo}/contents/.github/workflows"
         params = {"ref": target_ref} if target_ref else {}
@@ -300,16 +359,21 @@ class GitHubClient:
             raise GitHubClientError("Invalid GitHub workflow listing response.") from None
 
         if not isinstance(items, list):
+            if require_pinned:
+                raise GitHubClientError("Invalid pinned GitHub workflow listing.")
             raise GitHubResourceNotFoundError(
                 f"Path '.github/workflows' in '{owner}/{repo}' is not a directory."
             )
+        if len(items) >= 1000:
+            raise GitHubPayloadTooLargeError("GitHub workflow listing may be incomplete.")
 
         workflows: list[tuple[str, str]] = []
+        workflow_paths = set()
         remaining = DEFAULT_MAX_DIR_SIZE
 
         for item in items:
             if not isinstance(item, dict):
-                continue
+                raise GitHubClientError("Invalid GitHub workflow listing item.")
             name = item.get("name", "")
             if not isinstance(name, str) or "/" in name or "\\" in name or not name.endswith((".yml", ".yaml")):
                 continue
@@ -317,12 +381,27 @@ class GitHubClient:
                 raise GitHubPayloadTooLargeError("GitHub workflow listing exceeds scan limits.")
 
             file_path = f".github/workflows/{name}"
+            if file_path in workflow_paths or item.get("type", None if require_pinned else "file") != "file":
+                raise GitHubClientError("Workflow listing must contain unique regular files.")
+            workflow_paths.add(file_path)
+
+            if private_api:
+                if item.get("path") != file_path:
+                    raise GitHubClientError("Invalid GitHub workflow listing path.")
+                body = self._private_workflow(api_url, name, target_ref, min(remaining, self.max_file_size), deadline)
+                try:
+                    source = body.decode("utf-8")
+                except UnicodeDecodeError:
+                    raise GitHubClientError("GitHub workflow was not valid UTF-8.") from None
+                remaining -= len(body)
+                workflows.append((file_path, source))
+                continue
 
             # If content is present directly in the API response (base64 encoded)
             if item.get("encoding") == "base64" and item.get("content"):
                 try:
-                    body = base64.b64decode(item["content"])
-                except (TypeError, ValueError):
+                    body = base64.b64decode("".join(item["content"].split()), validate=True)
+                except (AttributeError, TypeError, ValueError):
                     raise GitHubClientError("Invalid GitHub workflow content.") from None
                 if len(body) > min(remaining, self.max_file_size):
                     raise GitHubPayloadTooLargeError("GitHub workflow exceeded size limit.")
@@ -332,17 +411,32 @@ class GitHubClient:
 
             # Fall back to download_url
             download_url = item.get("download_url")
-            if download_url:
-                body = self._download_file_content(download_url, min(remaining, self.max_file_size), deadline)
-                remaining -= len(body)
-                workflows.append((file_path, body.decode("utf-8", errors="replace")))
+            if not download_url:
+                raise GitHubClientError("GitHub did not provide all listed workflow content.")
+            if require_pinned:
+                validate_download_url(download_url)
+                download = urlparse(download_url)
+                prefix = f"/{owner.lower()}/{repo.lower()}"
+                path = unquote(download.path)
+                if (
+                    path[:len(prefix)].lower() != prefix
+                    or path[len(prefix):] != f"/{target_ref}/{file_path}"
+                    or download.query
+                ):
+                    raise GitHubClientError("GitHub workflow download did not match the monitored commit.")
+            body = self._download_file_content(download_url, min(remaining, self.max_file_size), deadline)
+            remaining -= len(body)
+            workflows.append((file_path, body.decode("utf-8", errors="replace")))
 
         return workflows
 
     def _make_request(self, url: str, params: dict[str, Any], deadline: float) -> requests.Response:
         """Execute HTTP GET request with timeout and error handling."""
         try:
-            resp = self.session.get(url, params=params, timeout=self.timeout, stream=True, allow_redirects=False)
+            timeout = min(self.timeout, deadline - time.monotonic())
+            if timeout <= 0:
+                raise GitHubNetworkError("GitHub scan request timed out.")
+            resp = self.session.get(url, params=params, timeout=timeout, stream=True, allow_redirects=False)
             try:
                 if 300 <= resp.status_code < 400:
                     raise GitHubSSRFError("Redirect detected from GitHub API.")
@@ -393,3 +487,32 @@ class GitHubClient:
             raise GitHubClientError(
                 f"GitHub API returned error status {resp.status_code}."
             )
+
+
+    def fetch_monitor_snapshot(self, repo_input: str, ref: str) -> list[tuple[str, str]]:
+        """Distinguish disappearance of the workflow directory from loss of the target."""
+        if not re.fullmatch(r"[0-9a-f]{40}", ref):
+            raise GitHubClientError("Monitoring requires a full GitHub commit SHA.")
+        try:
+            return self.fetch_workflows(repo_input, ref, require_pinned=True)
+        except GitHubResourceNotFoundError:
+            # A 404 for the directory can also mean an inaccessible repository or ref.
+            owner, repo, _ = parse_and_validate_github_url(repo_input)
+            commit = self._make_request(
+                f"{self.base_url}/repos/{owner}/{repo}/commits/{ref}",
+                params={}, deadline=time.monotonic() + self.timeout,
+            )
+            self._check_response_status(commit)
+            try:
+                if commit.json()["sha"] == ref:
+                    return []
+            except (ValueError, TypeError, KeyError):
+                pass
+            raise GitHubClientError("Could not verify exact workflow snapshot.") from None
+
+
+class GitHubInstallationClient(GitHubClient):
+    """Pinned workflow reads with an installation credential scoped to one repository."""
+
+    def fetch_workflows(self, repo_input, ref=None, *, require_pinned=True):
+        return self._fetch_workflows(repo_input, ref, require_pinned=True, private_api=True)

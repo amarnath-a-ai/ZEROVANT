@@ -102,7 +102,7 @@ def test_local_loader_symlink_escape_protection(tmp_path):
         mock_file.name = "escaped.yml"
         mock_file.suffix = ".yml"
 
-        with patch.object(Path, "glob", return_value=[mock_file]):
+        with patch.object(Path, "iterdir", return_value=iter([mock_file])):
             with pytest.raises(ValueError, match="Symlink traversal security violation"):
                 loader.load_from_directory(base_dir)
 

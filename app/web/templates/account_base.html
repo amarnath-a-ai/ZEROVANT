@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · ZEROVANT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/hosted.css') }}">
+  <script type="module" src="/static/js/theme.js"></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body class="account-page">
+  <main class="account-panel {% block panel %}{% endblock %}">
+    <nav class="account-navigation" aria-label="Platform">
+      <a href="{{ url_for('home') }}"><strong>ZEROVANT</strong></a>
+      {% if not config.RENDER_YAML_PREVIEW %}<a href="{{ url_for('hosted.guide') }}">Documentation</a>{% endif %}
+      <button type="button" class="btn btn-icon theme-toggle-btn neo" aria-label="Toggle theme"><span class="theme-icon-container"></span></button>
+    </nav>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

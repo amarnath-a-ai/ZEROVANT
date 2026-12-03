@@ -1,5 +1,7 @@
 """Tests for Database and Repository Layer (Phase 6a)."""
 
+from pathlib import Path
+
 import pytest
 
 from app.correlation.chains import Chain, ChainType
@@ -654,7 +656,7 @@ def test_fingerprint_stability_all_30_rules():
     from app.rules import default_registry
 
     rules = default_registry.list_rules()
-    assert len(rules) == 30
+    assert len(rules) == 32
 
     for rule in rules:
         f_early = Finding(
@@ -733,7 +735,7 @@ def test_dashboard_stats_empty_database(repo_storage):
     assert stats["recent_scans"] == []
 
 
-def test_run_scan_pipeline_pasted_and_local(repo_storage):
+def test_run_scan_pipeline_pasted_and_local(repo_storage, tmp_path):
     """Verify run_scan pipeline end-to-end execution for pasted YAML and local directories."""
     from app.pipeline import run_scan
 
@@ -762,8 +764,12 @@ jobs:
     assert scan_pasted["repo_score"] > 50.0
 
     # 2. Local directory scan
+    workflow_dir = tmp_path / "workflows"
+    workflow_dir.mkdir()
+    fixture = Path(__file__).parent / "fixtures" / "vulnerable" / "chain_pwn_request.yml"
+    (workflow_dir / fixture.name).write_bytes(fixture.read_bytes())
     scan_id_local = run_scan(
-        source="tests/fixtures/vulnerable",
+        source=workflow_dir,
         source_type="local_directory",
         repository=repo_storage,
     )

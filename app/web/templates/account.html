@@ -1,0 +1,32 @@
+{% extends "account_base.html" %}
+{% block title %}Your account{% endblock %}
+{% block content %}
+  <h1>{{ workspaces[0].display_name }}</h1>
+  <p><a href="{{ url_for('index', _anchor='overview') }}">Back to dashboard</a></p>
+  <form action="{{ url_for('identity.workspace') }}" method="post">
+    <label class="input-label" for="workspace">Workspace</label>
+    <select class="input-field" id="workspace" name="workspace">
+      {% for item in workspaces %}
+      <option value="{{ item.workspace_id }}"{% if item.selected %} selected{% endif %}>{{ item.workspace_name }} ({{ item.role }})</option>
+      {% endfor %}
+    </select>
+    {% if workspaces|length > 1 %}<button type="submit" class="btn btn-outline">Switch workspace</button>{% endif %}
+  </form>
+  <h2>Link a sign-in method</h2>
+  <p>Sign in again before linking another identity. An identity already used by another ZEROVANT account stays there.</p>
+  {% for provider, label in providers.items() %}
+  <form action="{{ url_for('identity.start', provider_name=provider) }}" method="post">
+    <input type="hidden" name="intent" value="link">
+    <button type="submit" class="btn btn-outline">Link {{ label }}</button>
+  </form>
+  {% endfor %}
+  <form action="{{ url_for('hosted.logout') }}" method="post">
+    <button type="submit" class="btn btn-outline">Sign out</button>
+  </form>
+  <h2>Delete account</h2>
+  <p>This removes your personal workspace, its scan history, and your ZEROVANT sign-ins. Sign in again before deleting.</p>
+  <form action="{{ url_for('identity.delete_account') }}" method="post">
+    <label><input type="checkbox" name="confirm" value="delete" required> Delete my personal data</label>
+    <button type="submit" class="btn btn-outline">Delete account</button>
+  </form>
+{% endblock %}

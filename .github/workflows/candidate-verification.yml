@@ -1,0 +1,60 @@
+name: ZEROVANT hosted verification
+on:
+  push:
+    branches: [codex/zerovant-release-v1.1.0]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.run_attempt == 1 && github.repository == 'amarnath-a-ai/ZEROVANT'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Verify clean fixture
+        id: clean
+        uses: amarnath-a-ai/ZEROVANT@ddc9a84ceac33a48d4c4c8bd116a2ac36c17c7f3
+        with:
+          target: demo/fixed/.github/workflows/check.yml
+          max-risk: '0'
+          fail-on-threshold: 'true'
+      - name: Verify enforced threshold
+        id: gate
+        continue-on-error: true
+        uses: amarnath-a-ai/ZEROVANT@ddc9a84ceac33a48d4c4c8bd116a2ac36c17c7f3
+        with:
+          target: tests/fixtures/hosted-verification.yml
+          max-risk: '0'
+          fail-on-severity: LOW
+          fail-on-threshold: 'true'
+      - name: Validate report formats and provenance
+        env:
+          CLEAN_STATUS: ${{ steps.clean.outputs.status }}
+          GATE_STATUS: ${{ steps.gate.outputs.status }}
+          GATE_OUTCOME: ${{ steps.gate.outcome }}
+          JSON_REPORT: ${{ steps.gate.outputs.json-report }}
+          MARKDOWN_REPORT: ${{ steps.gate.outputs.markdown-report }}
+          SARIF_REPORT: ${{ steps.gate.outputs.sarif-report }}
+        shell: bash
+        run: |
+          python -I - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          env = os.environ
+          report = json.loads(Path(env["JSON_REPORT"]).read_text())
+          markdown = Path(env["MARKDOWN_REPORT"]).read_text()
+          sarif = json.loads(Path(env["SARIF_REPORT"]).read_text())
+          assert env["CLEAN_STATUS"] == "passed"
+          assert (env["GATE_STATUS"], env["GATE_OUTCOME"]) == ("threshold_exceeded", "failure")
+          assert report["workflows"] == 1
+          assert report["provenance"]["commit_sha"] == env["GITHUB_SHA"]
+          assert report["provenance"]["repository"] == env["GITHUB_REPOSITORY"]
+          assert report["policy"]["enforce"] is True
+          assert report["scoring"]["repo_score"] > 0
+          assert any(x["rule_id"] == "missing-timeout" for x in report["findings"])
+          assert env["GITHUB_SHA"] in markdown and "ZEROVANT workflow audit" in markdown
+          assert sarif["version"] == "2.1.0" and sarif["runs"][0]["results"]
+          assert sarif["runs"][0]["versionControlProvenance"][0]["revisionId"] == env["GITHUB_SHA"]
+          print("Hosted verification passed: exact SHA, clean and enforced gates, JSON, Markdown, SARIF.")
+          PY

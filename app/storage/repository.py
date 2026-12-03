@@ -8,8 +8,10 @@ from pathlib import Path
 from typing import Any
 
 from app.config import Config
+from app.rules.base import redact_report, redact_secret_value
 from app.storage.db import get_db_connection, init_db, transaction
-from app.storage.errors import RecordNotFoundError
+from app.storage.errors import DatabaseIntegrityError, RecordNotFoundError
+from app.storage.workflow_history import changed_workflows
 
 
 def synthetic_repo_identity(source_type: str, target: str) -> tuple[str, str | None]:
@@ -31,29 +33,39 @@ def synthetic_repo_identity(source_type: str, target: str) -> tuple[str, str | N
 class ScanRepository:
     """Manages transactional persistence for scans, findings, chains, and explanations."""
 
+    _scan_order_column = "rowid"
+
     def __init__(
         self,
         db_path: str | Path | None = None,
         conn: sqlite3.Connection | None = None,
+        *,
+        hosted_workspace: bool = False,
     ):
         self._conn = conn
+        self._hosted_workspace = hosted_workspace
         self.db_path = (
             str(db_path) if db_path is not None else (Config.DATABASE_PATH if conn is None else ":memory:")
         )
         if self._conn is None:
             if self.db_path == ":memory:":
-                self._conn = get_db_connection(":memory:")
+                self._conn = get_db_connection(":memory:", hosted_workspace=hosted_workspace)
                 schema_file = Path(__file__).resolve().parent / "schema.sql"
                 self._conn.executescript(schema_file.read_text(encoding="utf-8"))
                 self._conn.commit()
             else:
-                init_db(self.db_path)
+                init_db(self.db_path, hosted_workspace=hosted_workspace)
 
     def _connect(self) -> sqlite3.Connection:
         """Obtain a database connection."""
         if self._conn is not None:
             return self._conn
-        return get_db_connection(self.db_path)
+        return get_db_connection(self.db_path, hosted_workspace=self._hosted_workspace)
+
+    def close(self) -> None:
+        """Release the held connection used by an in-memory repository."""
+        if self._conn is not None:
+            self._conn.close()
 
     def _close_if_ephemeral(self, conn: sqlite3.Connection) -> None:
         """Close connection if it was opened ephemerally."""
@@ -92,11 +104,16 @@ class ScanRepository:
                     return str(row["id"])
 
                 repo_id = f"repo-{uuid.uuid4().hex[:12]}"
-                conn.execute(
-                    "INSERT INTO repos (id, name, url) VALUES (?, ?, ?);",
+                inserted = conn.execute(
+                    "INSERT INTO repos (id, name, url) VALUES (?, ?, ?) ON CONFLICT DO NOTHING;",
                     (repo_id, name, url),
                 )
-                return repo_id
+                if inserted.rowcount:
+                    return repo_id
+                row = conn.execute("SELECT id FROM repos WHERE name = ?;", (name,)).fetchone()
+                if row is None:
+                    raise DatabaseIntegrityError("A repository identifier could not be allocated.")
+                return str(row["id"])
         finally:
             self._close_if_ephemeral(conn)
 
@@ -123,16 +140,19 @@ class ScanRepository:
         conn = self._connect()
         try:
             rows = conn.execute(
-                """
+                f"""
                 SELECT r.id, r.name, r.url, r.created_at,
                        COUNT(s.id) AS scan_count,
                        MAX(s.scanned_at) AS latest_scan_at,
-                       (SELECT repo_score FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, rowid DESC LIMIT 1) AS latest_score,
-                       (SELECT risk_level FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, rowid DESC LIMIT 1) AS latest_risk_level
+                       (SELECT id FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_scan_id,
+                       (SELECT commit_sha FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_commit,
+                       (SELECT finding_count FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_findings,
+                       (SELECT repo_score FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_score,
+                       (SELECT risk_level FROM scans WHERE repo_id = r.id ORDER BY scanned_at DESC, {self._scan_order_column} DESC LIMIT 1) AS latest_risk_level
                 FROM repos r
                 LEFT JOIN scans s ON r.id = s.repo_id
-                GROUP BY r.id
-                ORDER BY (latest_scan_at IS NULL), latest_scan_at DESC, r.created_at DESC
+                GROUP BY r.id, r.name, r.url, r.created_at
+                ORDER BY (MAX(s.scanned_at) IS NULL), latest_scan_at DESC, r.created_at DESC
                 LIMIT ? OFFSET ?;
                 """,
                 (limit, offset),
@@ -306,7 +326,7 @@ class ScanRepository:
                                 exp_obj.get("source") if isinstance(exp_obj, dict) else "template"
                             ),
                         }
-                        exp_json = json.dumps(exp_dict)
+                        exp_json = json.dumps(redact_report(exp_dict))
 
                     conn.execute(
                         """
@@ -325,7 +345,7 @@ class ScanRepository:
                             job_id,
                             step_id,
                             line_number,
-                            evidence,
+                            redact_secret_value(evidence),
                             tags_json,
                             base_score,
                             fingerprint,
@@ -362,7 +382,7 @@ class ScanRepository:
                             id, scan_id, finding_id, what, why, how, fix_diff, source
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
                         """,
-                        (exp_id, scan_id, target_finding_db_id, what, why, how, fix_diff, source),
+                        (exp_id, scan_id, target_finding_db_id, *redact_report([what, why, how, fix_diff]), source),
                     )
 
                 # 4. Insert chains
@@ -414,10 +434,10 @@ class ScanRepository:
                             chain_type,
                             json.dumps(finding_ids),
                             job_id,
-                            json.dumps(nodes),
-                            json.dumps(edges),
-                            graph_json,
-                            narrative,
+                            json.dumps(redact_report(nodes)),
+                            json.dumps(redact_report(edges)),
+                            redact_secret_value(graph_json),
+                            redact_secret_value(narrative),
                             chain_score,
                         ),
                     )
@@ -448,10 +468,11 @@ class ScanRepository:
                     conn.execute(
                         """
                         INSERT INTO workflows (
-                            id, scan_id, file_path, name, triggers_json, line_count
-                        ) VALUES (?, ?, ?, ?, ?, ?);
+                            id, scan_id, file_path, name, triggers_json, line_count, content_digest
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?);
                         """,
-                        (wf_id, scan_id, file_path, wf_name, json.dumps(triggers), line_count),
+                        (wf_id, scan_id, file_path, wf_name, json.dumps(triggers), line_count,
+                         hashlib.sha256(raw.encode("utf-8")).hexdigest() if raw else None),
                     )
 
                 return scan_id
@@ -538,7 +559,7 @@ class ScanRepository:
                 else {}
             )
 
-            return {
+            return redact_report({
                 "id": scan_row["id"],
                 "repo_id": scan_row["repo_id"],
                 "repo_name": scan_row["repo_name"],
@@ -555,7 +576,7 @@ class ScanRepository:
                 "findings": findings,
                 "chains": chains,
                 "explanations": explanations_by_finding,
-            }
+            })
         finally:
             self._close_if_ephemeral(conn)
 
@@ -570,23 +591,23 @@ class ScanRepository:
         try:
             if repo_id:
                 rows = conn.execute(
-                    """
+                    f"""
                     SELECT s.*, r.name as repo_name, r.url as repo_url
                     FROM scans s
                     JOIN repos r ON s.repo_id = r.id
                     WHERE s.repo_id = ?
-                    ORDER BY s.scanned_at DESC, s.rowid DESC
+                    ORDER BY s.scanned_at DESC, s.{self._scan_order_column} DESC
                     LIMIT ? OFFSET ?;
                     """,
                     (repo_id, limit, offset),
                 ).fetchall()
             else:
                 rows = conn.execute(
-                    """
+                    f"""
                     SELECT s.*, r.name as repo_name, r.url as repo_url
                     FROM scans s
                     JOIN repos r ON s.repo_id = r.id
-                    ORDER BY s.scanned_at DESC, s.rowid DESC
+                    ORDER BY s.scanned_at DESC, s.{self._scan_order_column} DESC
                     LIMIT ? OFFSET ?;
                     """,
                     (limit, offset),
@@ -608,12 +629,12 @@ class ScanRepository:
         conn = self._connect()
         try:
             rows = conn.execute(
-                """
+                f"""
                 SELECT id, repo_id, commit_sha, ref, scanned_at, repo_score, risk_level,
                        finding_count, chain_count, source_type, severity_dist_json
                 FROM scans
                 WHERE repo_id = ?
-                ORDER BY scanned_at ASC, rowid ASC
+                ORDER BY scanned_at ASC, {self._scan_order_column} ASC
                 LIMIT ?;
                 """,
                 (repo_id, limit),
@@ -719,6 +740,29 @@ class ScanRepository:
         previous_score = float(scan_a["repo_score"])
         current_score = float(scan_b["repo_score"])
         score_delta = round(current_score - previous_score, 2)
+        conn = self._connect()
+        try:
+            inventories = {}
+            for scan_id in (scan_a_id, scan_b_id):
+                inventories[scan_id] = conn.execute(
+                    "SELECT file_path, content_digest FROM workflows WHERE scan_id = ?", (scan_id,),
+                ).fetchall()
+            earlier = conn.execute(
+                f"""
+                SELECT DISTINCT f.fingerprint FROM findings f JOIN (
+                    SELECT id FROM scans WHERE repo_id = ? AND {self._scan_order_column} <
+                        (SELECT {self._scan_order_column} FROM scans WHERE id = ?)
+                        AND (SELECT {self._scan_order_column} FROM scans WHERE id = ?) <
+                            (SELECT {self._scan_order_column} FROM scans WHERE id = ?)
+                    ORDER BY {self._scan_order_column} DESC LIMIT 32
+                ) old ON old.id = f.scan_id
+                """, (scan_a["repo_id"], scan_a_id, scan_a_id, scan_b_id),
+            ).fetchall()
+        finally:
+            self._close_if_ephemeral(conn)
+        earlier_fingerprints = {row["fingerprint"] for row in earlier}
+        recurring = [item for item in new_findings if item["fingerprint"] in earlier_fingerprints
+                     and item["fingerprint"] not in a_findings_by_fp]
 
         return {
             "previous_scan": {
@@ -746,6 +790,8 @@ class ScanRepository:
             "new_count": len(new_findings),
             "fixed_count": len(fixed_findings),
             "persisting_count": len(persisting_findings),
+            "recurring_findings": recurring,
+            "workflow_changes": changed_workflows(inventories[scan_a_id], inventories[scan_b_id]),
             # Direct aliases
             "new": new_findings,
             "fixed": fixed_findings,
@@ -766,9 +812,9 @@ class ScanRepository:
         """
         conn = self._connect()
         try:
-            total_repos = conn.execute("SELECT COUNT(*) FROM repos;").fetchone()[0]
-            total_scans = conn.execute("SELECT COUNT(*) FROM scans;").fetchone()[0]
-            total_findings = conn.execute("SELECT COUNT(*) FROM findings;").fetchone()[0]
+            total_repos = conn.execute("SELECT COUNT(*) AS total FROM repos;").fetchone()["total"]
+            total_scans = conn.execute("SELECT COUNT(*) AS total FROM scans;").fetchone()["total"]
+            total_findings = conn.execute("SELECT COUNT(*) AS total FROM findings;").fetchone()["total"]
 
             # Severity distribution across all findings
             sev_rows = conn.execute(
@@ -806,18 +852,18 @@ class ScanRepository:
                 tier_counts[tier] = tier_counts.get(tier, 0) + cnt
 
             # Average score
-            avg_row = conn.execute("SELECT AVG(repo_score) FROM scans;").fetchone()[0]
+            avg_row = conn.execute("SELECT AVG(repo_score) AS average_score FROM scans;").fetchone()["average_score"]
             avg_score = round(float(avg_row), 2) if avg_row is not None else 0.0
 
             # Recent activity
             recent_rows = conn.execute(
-                """
+                f"""
                 SELECT s.id, s.repo_id, r.name as repo_name, s.scanned_at,
                        s.repo_score, s.risk_level, s.finding_count, s.chain_count,
                        s.source_type
                 FROM scans s
                 JOIN repos r ON s.repo_id = r.id
-                ORDER BY s.scanned_at DESC, s.rowid DESC
+                ORDER BY s.scanned_at DESC, s.{self._scan_order_column} DESC
                 LIMIT 5;
                 """
             ).fetchall()

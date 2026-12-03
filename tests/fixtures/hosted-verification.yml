@@ -1,0 +1,10 @@
+name: Hosted verification fixture
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harmless sample
+        run: echo 'Fixture data only'

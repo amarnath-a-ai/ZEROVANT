@@ -112,9 +112,9 @@ def test_match_findings_exact_and_tolerance():
 
 
 def test_mapping_completeness_and_integrity():
-    """Verify that all 30 ZEROVANT detection rules are mapped with valid schema."""
+    """Verify that all 32 ZEROVANT detection rules are mapped with valid schema."""
     mappings = get_all_mappings()
-    assert len(mappings) == 30
+    assert len(mappings) == 32
 
     rule_ids = {m.rule_id for m in mappings}
     # Verify core rules R001 - R010

@@ -1,0 +1,7 @@
+{% extends "account_base.html" %}
+{% block title %}Continue sign-in{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/authorize.js"></script>{% endblock %}
+{% block content %}
+  <h1>Continue sign-in</h1>
+  <p><a class="btn btn-primary" id="authorization-destination" href="{{ destination }}" rel="noreferrer">Continue to provider</a></p>
+{% endblock %}
