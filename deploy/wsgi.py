@@ -11,9 +11,10 @@ if os.environ.get("ZEROVANT_MODE") not in {"local", "hosted"}:
 render_service = os.environ.get("RENDER") == "true"
 preview = os.environ.get("ZEROVANT_RENDER_PREVIEW", "")
 yaml_preview = preview == "yaml"
-repository_preview = preview == "repositories"
+repository_global = preview == "repositories-global"
+repository_preview = preview == "repositories" or repository_global
 accounts_preview = preview == "accounts"
-if preview and not (render_service and preview in {"yaml", "repositories", "accounts"}):
+if preview and not (render_service and (yaml_preview or repository_preview or accounts_preview)):
     raise RuntimeError("The preview requires an explicitly configured Render service.")
 if render_service:
     hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
@@ -50,6 +51,7 @@ app = create_app("production", {
     "RENDER_EDGE_PROBES": render_service and not preview,
     "RENDER_YAML_PREVIEW": yaml_preview,
     "RENDER_REPOSITORY_PREVIEW": repository_preview,
+    "RENDER_REPOSITORY_GLOBAL": repository_global,
     "RENDER_REPOSITORY_PEERS": os.environ.get("ZEROVANT_RENDER_REPOSITORY_PEERS", ""),
     "RENDER_ACCOUNTS_PREVIEW": accounts_preview,
 })

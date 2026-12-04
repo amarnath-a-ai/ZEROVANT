@@ -84,7 +84,8 @@ def reserve_guest_github_request():
     if remaining > 0:
         raise GuestGitHubCapacityError("Guest GitHub egress is cooling down.", retry_after=ceil(remaining))
     budget = current_app.extensions["hosted_guest_github_limiter"]
-    allowed, retry_after = budget.is_allowed("global", limit=40, window_seconds=3600)
+    limit = 28 if current_app.config.get("RENDER_REPOSITORY_GLOBAL") else 40
+    allowed, retry_after = budget.is_allowed("global", limit=limit, window_seconds=3600)
     if not allowed:
         raise GuestGitHubCapacityError("Guest GitHub egress budget exhausted.", retry_after=retry_after)
 

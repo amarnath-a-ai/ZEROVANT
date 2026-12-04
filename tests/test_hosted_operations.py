@@ -412,6 +412,58 @@ def test_render_repository_preview_fails_closed_without_pinned_ingress():
         })
 
 
+def test_render_global_repository_preview_separates_repository_and_yaml_capacity(monkeypatch):
+    from types import SimpleNamespace
+
+    origin = "https://zerovant-test.onrender.com"
+    transport = "http://zerovant-test.onrender.com"
+    config = {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": origin, "RENDER_FREE_PILOT": True,
+        "RENDER_REPOSITORY_PREVIEW": True, "RENDER_REPOSITORY_GLOBAL": True,
+    }
+    with pytest.raises(RuntimeError, match="leave ingress peers unset"):
+        create_app("testing", {**config, "RENDER_REPOSITORY_PEERS": "10.0.0.8"})
+    app = create_app("testing", config)
+    client = app.test_client()
+    calls = []
+
+    def absent(self, url, **kwargs):
+        assert "Authorization" not in self.headers
+        calls.append(url)
+        return SimpleNamespace(status_code=404, close=lambda: None)
+
+    monkeypatch.setattr("requests.Session.get", absent)
+    path = "/api/guest/scan"
+    payload = {"repo_url": "https://github.com/example/public"}
+    assert client.post(path, base_url=transport, json=payload).status_code == 403
+    assert not calls
+    for address in ("1.1.1.1", "9.9.9.9"):
+        response = client.post(path, base_url=transport, json=payload,
+                               headers={"Origin": origin, "CF-Connecting-IP": address})
+        assert response.status_code == 502
+    denied = client.post(path, base_url=transport, json=payload, headers={"Origin": origin},
+                         environ_overrides={"REMOTE_ADDR": "10.0.0.9"})
+    assert denied.status_code == 429 and denied.headers["Retry-After"]
+    assert len(calls) == 2 and "render_repository_clients" not in app.extensions
+    assert client.get("/login", base_url=transport).status_code == 404
+    assert client.post(path, base_url=transport, headers={"Origin": origin}, json={"yaml": WORKFLOW}).status_code == 200
+
+
+def test_global_repository_preview_stops_at_28_outbound_calls():
+    from app.api.limiter import GuestGitHubCapacityError, reserve_guest_github_request
+
+    app = create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": "https://zerovant-test.onrender.com",
+        "RENDER_FREE_PILOT": True, "RENDER_REPOSITORY_PREVIEW": True, "RENDER_REPOSITORY_GLOBAL": True,
+    })
+    with app.app_context():
+        for _ in range(28):
+            reserve_guest_github_request()
+        with pytest.raises(GuestGitHubCapacityError) as exhausted:
+            reserve_guest_github_request()
+        assert 0 < exhausted.value.retry_after <= 3600
+
+
 def test_render_repository_preview_checks_peer_then_limits_client(render_repository_preview, monkeypatch):
     app = render_repository_preview
     client = app.test_client()

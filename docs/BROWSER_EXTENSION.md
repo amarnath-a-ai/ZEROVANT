@@ -17,7 +17,7 @@ The popup only requests `activeTab`. It uses that permission to read the current
 
 ```powershell
 python extension/build_zip.py --output dist
-Get-FileHash dist/zerovant-extension-1.1.1.zip -Algorithm SHA256
+Get-FileHash dist/zerovant-extension-1.2.0.zip -Algorithm SHA256
 node --test tests/extension.test.mjs
 ```
 

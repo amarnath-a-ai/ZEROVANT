@@ -9,6 +9,9 @@
   {% else %}
   <p>{% if not config.RENDER_ACCOUNTS_PREVIEW %}Scan a public GitHub repository or paste a{% else %}Paste a{% endif %} GitHub Actions workflow. Results are available on this page until you leave or run another scan.</p>
   <p>Use public or synthetic workflows and remove secrets before submitting.</p>
+  {% if config.RENDER_REPOSITORY_GLOBAL %}
+  <p>Public repository scans share a small hourly limit. If it is reached, paste a workflow instead.</p>
+  {% endif %}
   {% if not config.RENDER_STATELESS_PREVIEW %}
   <p><a href="{{ url_for('hosted.login') }}">Sign in to save scan history</a></p>
   {% endif %}

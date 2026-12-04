@@ -220,10 +220,17 @@ def register_hosted(app: Flask) -> None:
         if app.config.get("RENDER_REPOSITORY_PREVIEW"):
             if app.config.get("RENDER_YAML_PREVIEW") or app.config.get("RENDER_ACCOUNTS_PREVIEW"):
                 raise RuntimeError("Render previews must select just one scope.")
+            peers = app.config.get("RENDER_REPOSITORY_PEERS", "")
+            if app.config.get("RENDER_REPOSITORY_GLOBAL"):
+                if peers:
+                    raise RuntimeError("Global repository preview must leave ingress peers unset.")
+            else:
+                app.extensions.update(
+                    render_repository_peers=_repository_peers(peers),
+                    render_repository_key=token_bytes(32),
+                    render_repository_clients=InMemoryRateLimiter(max_clients=1024),
+                )
             app.extensions.update(
-                render_repository_peers=_repository_peers(app.config.get("RENDER_REPOSITORY_PEERS", "")),
-                render_repository_key=token_bytes(32),
-                render_repository_clients=InMemoryRateLimiter(max_clients=1024),
                 pilot_repository_limiter=InMemoryRateLimiter(max_clients=1),
                 hosted_guest_github_limiter=InMemoryRateLimiter(max_clients=1),
             )
@@ -437,9 +444,11 @@ def _protect_hosted(app: Flask, origin: str):
                 return limited
             payload = request.get_json(silent=True) if app.config.get("RENDER_REPOSITORY_PREVIEW") else None
             if isinstance(payload, dict) and "repo_url" in payload:
-                if denied := _admit_render_repository(app):
-                    return denied
-                if limited := pilot_limit("repository", 12, 3600):
+                shared_only = app.config.get("RENDER_REPOSITORY_GLOBAL")
+                if not shared_only:
+                    if denied := _admit_render_repository(app):
+                        return denied
+                if limited := pilot_limit("repository", 2 if shared_only else 12, 3600):
                     return limited
             elif limited := pilot_limit("guest", 2, 60):
                 return limited
