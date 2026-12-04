@@ -134,3 +134,8 @@ Stop after a single-phase work order. For an explicitly authorised multi-phase w
 ## Git development policy
 
 Use meaningful tested commits with descriptive messages and accurate GitHub noreply attribution. Keep credentials and personal information out of history. Prepare verified milestones on development branches and use reviewed pull requests for significant changes. Keep main stable. Obtain explicit approval for remote publication unless already authorized for the exact branch. Do not manipulate timestamps or create artificial commits. Maintain INR 0 expenditure.
+
+- Name new development branches by purpose using `feature/`, `fix/`, `release/`, `security/`, `deploy/` or `docs/` followed by a short description. Keep existing PR branches and local work intact.
+- Obtain explicit approval before changing repository settings, renaming remote branches, or deleting them. Propose deletion only for an obsolete branch whose exact tip is reachable from the default branch and has no active PR or release dependency. Recheck the tip and open PRs immediately before deletion.
+- Protect `main` against force pushes and deletion. Use pull requests with the relevant passing GitHub Actions checks. Keep required reviewer counts at zero while the project has a solo maintainer.
+- Keep the repository description, website, topics and README aligned with verified release capabilities. Link immutable releases and document the current hosted scope. Add marketplace links only after the applicable functionality and official listing are verified.

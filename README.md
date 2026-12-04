@@ -2,6 +2,10 @@
 
 ZEROVANT statically audits GitHub Actions workflows from a GitHub repository, a local file or directory, or pasted YAML. It reports 32 deterministic rules, correlates 10 chain types, scores risk on a 0–100 scale, and stores scan history in SQLite or hosted PostgreSQL. The dashboard shows evidence, remediation, graphs, and scan comparisons. Workflow code is never executed by the scanner.
 
+[Public YAML scanner](https://zerovant-restricted-pilot.onrender.com/) · [v1.1.0 prerelease](https://github.com/amarnath-a-ai/ZEROVANT/releases/tag/v1.1.0) · [Python wheel](https://github.com/amarnath-a-ai/ZEROVANT/releases/download/v1.1.0/zerovant-1.1.0-py3-none-any.whl) · [Browser extension ZIP](https://github.com/amarnath-a-ai/ZEROVANT/releases/download/v1.1.0/zerovant-extension-1.1.0.zip) · [SHA-256 checksums](https://github.com/amarnath-a-ai/ZEROVANT/releases/download/v1.1.0/SHA256SUMS.txt)
+
+The public preview accepts pasted YAML without an account and keeps no scan history. Hosted repository scanning, sign-in and monitoring are currently unavailable. The standalone CLI can scan local files and supported public repositories.
+
 ## Install and verify from a fresh clone
 
 Use Git and CPython 3.11. Run the commands from a terminal. Use PowerShell on Windows.
@@ -11,10 +15,11 @@ git clone https://github.com/amarnath-a-ai/ZEROVANT.git
 cd ZEROVANT
 python -m venv .venv
 $env:PATH = "$(Get-Location)\.venv\Scripts;$env:PATH"
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
 python -m pytest --cov=app --cov=benchmark --cov=cli --cov-report=term
 python -m ruff check
-powershell -NoProfile -ExecutionPolicy Bypass -File .\demo\run_demo.ps1
+.\demo\run_demo.ps1
 ```
 
 On Linux or macOS, use the following sequence.
@@ -24,7 +29,8 @@ git clone https://github.com/amarnath-a-ai/ZEROVANT.git
 cd ZEROVANT
 python3.11 -m venv .venv
 . .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
 python -m pytest --cov=app --cov=benchmark --cov=cli --cov-report=term
 python -m ruff check
 sh demo/run_demo.sh
@@ -34,11 +40,11 @@ The demo builds a disposable local layout using the project's existing synthetic
 
 ## Install the standalone CLI
 
-From a checkout containing Phase C, use Python 3.11:
+Download the release wheel linked above and verify its SHA-256 against the published checksum file. Install it with Python 3.11 in a virtual environment, or use the same commands with `pip install .` from a source checkout.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\python.exe -m pip install .\zerovant-1.1.0-py3-none-any.whl
 .\.venv\Scripts\zerovant.exe --help
 .\.venv\Scripts\zerovant.exe --version
 ```
@@ -46,7 +52,7 @@ python -m venv .venv
 On Linux or macOS, use `.venv/bin/python` and `.venv/bin/zerovant`. Clean installation was verified on Windows. With the virtual environment active:
 
 ```text
-zerovant scan .github/workflows/ci.yml --format markdown --explain
+zerovant scan .github/workflows/zerovant-audit.yml --format markdown --explain
 zerovant scan .github/workflows --format json --chains --max-risk 65
 zerovant scan --repo amarnath-a-ai/ZEROVANT --format sarif --fail-on-severity high
 zerovant rules
@@ -82,7 +88,7 @@ Guest scans stay out of saved history. The page shows a rounded risk score, and 
 
 ## Browser extension
 
-The Manifest V3 extension identifies public GitHub targets and opens the public or local guest scanner at the selected revision when repository scans are available. Follow the [Chrome and Edge installation guide](docs/BROWSER_EXTENSION.md) to install the unpacked extension or build its ZIP.
+The Manifest V3 extension identifies public GitHub targets and can prefill the repository and revision in a compatible scanner. Use the repository-enabled local guest scanner for that handoff while the public site is YAML-only. Follow the [Chrome and Edge installation guide](docs/BROWSER_EXTENSION.md) to load the extracted release ZIP as an unpacked extension.
 
 ## Documentation
 
@@ -94,7 +100,7 @@ The Manifest V3 extension identifies public GitHub targets and opens the public 
 - [Authentication architecture](docs/AUTHENTICATION_ARCHITECTURE.md), [Supabase setup](docs/OAUTH_SETUP.md), and [identity security](docs/IDENTITY_SECURITY.md)
 - [GitHub App architecture](docs/GITHUB_APP_ARCHITECTURE.md), [registration](docs/GITHUB_APP_SETUP.md), and [security boundaries](docs/GITHUB_APP_SECURITY.md)
 - [Reusable GitHub Action](docs/GITHUB_ACTION_INTEGRATION.md) and [distributed scanning trust boundaries](docs/DISTRIBUTED_SCANNING.md)
-- [All 30 rules](docs/rules.md) and [all 10 chains](docs/attack_chains.md)
+- [Rule documentation](docs/rules.md) and [all 10 chains](docs/attack_chains.md)
 - [Scoring](docs/scoring.md) and [API](docs/api.md)
 - [Testing](docs/testing.md) and [security review](docs/security_review.md)
 - [Benchmark](benchmark/results/benchmark_report.md), [public workflow study and advisory enrichment](docs/study.md), and [limitations](docs/limitations.md)
