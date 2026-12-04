@@ -1,6 +1,7 @@
 """Read-only GitHub REST API client for fetching workflow definitions."""
 
 import base64
+import json
 import os
 import re
 import time
@@ -59,6 +60,7 @@ class GitHubRateLimitError(GitHubClientError):
     def __init__(
         self, message: str, reset_timestamp: int | None = None, remaining: int | None = None,
         retry_after: int | None = None, status_code: int | None = None, *, source: str | None = None,
+        limit_kind: str | None = None, limit: int | None = None, used: int | None = None,
     ):
         super().__init__(message)
         self.reset_timestamp = reset_timestamp
@@ -66,6 +68,9 @@ class GitHubRateLimitError(GitHubClientError):
         self.retry_after = retry_after
         self.status_code = status_code
         self.source = source
+        self.limit_kind = limit_kind
+        self.limit = limit
+        self.used = used
 
 
 class GitHubAuthError(GitHubClientError):
@@ -96,6 +101,23 @@ def read_bounded_response(
             raise GitHubPayloadTooLargeError("GitHub response exceeded size limit.")
         body.extend(chunk)
     return bytes(body)
+
+
+def _numeric_header(response: requests.Response, name: str) -> int | None:
+    value = response.headers.get(name, "")
+    return int(value) if len(value) <= 12 and value.isascii() and value.isdecimal() else None
+
+
+def _reports_secondary_limit(response: requests.Response, deadline: float) -> bool:
+    """Read only a small JSON error to recognize GitHub's documented secondary-limit message."""
+    if "application/json" not in response.headers.get("Content-Type", "").lower():
+        return False
+    try:
+        body = json.loads(read_bounded_response(response, 4096, deadline))
+    except (ValueError, RecursionError, requests.RequestException, GitHubClientError):
+        return False
+    message = body.get("message") if isinstance(body, dict) else None
+    return isinstance(message, str) and "secondary rate limit" in message.lower()
 
 
 def parse_and_validate_github_url(repo_input: str) -> tuple[str, str, str | None]:
@@ -488,6 +510,8 @@ class GitHubClient:
                     raise GitHubSSRFError("Redirect detected from GitHub API.")
                 if resp.status_code == 200:
                     resp._content = read_bounded_response(resp, deadline=deadline)
+                elif self._reserve_request is not None and resp.status_code in (403, 429):
+                    self._check_response_status(resp, diagnostic_deadline=deadline)
                 return resp
             finally:
                 resp.close()
@@ -519,24 +543,26 @@ class GitHubClient:
         except requests.RequestException:
             raise GitHubNetworkError("GitHub workflow download failed.") from None
 
-    def _check_response_status(self, resp: requests.Response, *, source: str = "rest") -> None:
+    def _check_response_status(
+        self, resp: requests.Response, *, source: str = "rest", diagnostic_deadline: float | None = None,
+    ) -> None:
         """Check HTTP status codes and raise specific structured exceptions."""
         if resp.status_code == 401:
             raise GitHubAuthError("GitHub authentication failed (HTTP 401). Verify GITHUB_TOKEN.")
 
         if resp.status_code in (403, 429):
-            remaining_header = resp.headers.get("X-RateLimit-Remaining", "")
-            remaining = (
-                int(remaining_header) if remaining_header.isascii() and remaining_header.isdecimal() else None
-            )
-            reset_ts = resp.headers.get("X-RateLimit-Reset")
-            reset_int = int(reset_ts) if reset_ts and reset_ts.isascii() and reset_ts.isdecimal() else None
-            retry = resp.headers.get("Retry-After", "")
-            retry_after = int(retry) if retry.isascii() and retry.isdecimal() else None
-            msg = f"GitHub API rate limit exceeded (HTTP {resp.status_code}). Reset timestamp: {reset_int}"
+            remaining = _numeric_header(resp, "X-RateLimit-Remaining")
+            reset = _numeric_header(resp, "X-RateLimit-Reset")
+            kind = None
+            if diagnostic_deadline is not None and _reports_secondary_limit(resp, diagnostic_deadline):
+                kind = "secondary"
+            elif source == "rest" and remaining == 0:
+                kind = "primary"
+            msg = f"GitHub API rate limit exceeded (HTTP {resp.status_code}). Reset timestamp: {reset}"
             raise GitHubRateLimitError(
-                msg, reset_timestamp=reset_int, remaining=remaining, retry_after=retry_after,
-                status_code=resp.status_code, source=source,
+                msg, reset_timestamp=reset, remaining=remaining, retry_after=_numeric_header(resp, "Retry-After"),
+                status_code=resp.status_code, source=source, limit_kind=kind,
+                limit=_numeric_header(resp, "X-RateLimit-Limit"), used=_numeric_header(resp, "X-RateLimit-Used"),
             )
 
         if resp.status_code >= 400:

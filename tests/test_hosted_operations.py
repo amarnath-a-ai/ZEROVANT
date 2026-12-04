@@ -560,8 +560,21 @@ def test_render_repository_preview_denies_inaccessible_repo_and_origin(render_re
     assert b"example/hidden" not in response.data and len(calls) == 1
 
 
+@pytest.mark.parametrize(
+    ("status", "headers", "body", "code", "classification"),
+    [
+        (429, {"Retry-After": "90"}, b"", "GITHUB_RATE_LIMIT", "unclassified"),
+        (403, {"X-RateLimit-Remaining": "0", "X-RateLimit-Limit": "60", "X-RateLimit-Used": "60"},
+         b"", "GITHUB_PRIMARY_RATE_LIMIT", "primary"),
+        (403, {"Content-Type": "application/json; charset=utf-8", "X-RateLimit-Remaining": "12"},
+         b'{"message":"You have exceeded a secondary rate limit. redact-this-detail"}',
+         "GITHUB_SECONDARY_RATE_LIMIT", "secondary"),
+        (429, {"Content-Type": "application/json", "X-RateLimit-Limit": "redact-this-detail"},
+         b"x" * 8192, "GITHUB_RATE_LIMIT", "unclassified"),
+    ],
+)
 def test_render_repository_preview_applies_upstream_backoff_across_clients(
-    render_repository_preview, monkeypatch, caplog,
+    render_repository_preview, monkeypatch, caplog, status, headers, body, code, classification,
 ):
     from types import SimpleNamespace
 
@@ -573,17 +586,24 @@ def test_render_repository_preview_applies_upstream_backoff_across_clients(
 
     def rate_limited(self, url, **kwargs):
         calls.append(url)
-        return SimpleNamespace(status_code=429, headers={"Retry-After": "90"}, close=lambda: None)
+        return SimpleNamespace(
+            status_code=status, headers=headers, iter_content=lambda **kwargs: iter([body]), close=lambda: None,
+        )
 
     monkeypatch.setattr("requests.Session.get", rate_limited)
     path = "/api/guest/scan"
-    for ip, code in (("1.1.1.1", "GITHUB_RATE_LIMIT"), ("9.9.9.9", "GITHUB_UPSTREAM_COOLDOWN")):
+    for ip, expected in (("1.1.1.1", code), ("9.9.9.9", "GITHUB_UPSTREAM_COOLDOWN")):
         response = client.post(path, base_url=host, headers={"Origin": origin, "CF-Connecting-IP": ip},
                                json={"repo_url": "https://github.com/example/public"},
                                environ_overrides={"REMOTE_ADDR": "10.0.0.8"})
-        assert response.status_code == 503 and response.json["error"]["code"] == code
-        assert 0 < int(response.headers["Retry-After"]) <= 90
+        assert response.status_code == 503 and response.json["error"]["code"] == expected
+        assert 0 < int(response.headers["Retry-After"]) <= int(headers.get("Retry-After", "60"))
+        assert response.headers["Cache-Control"] == "no-store"
+        assert b"redact-this-detail" not in response.data
     assert len(calls) == 1
-    assert "source=rest status=429 remaining=None reset=None upstream_retry_after=90" in caplog.text
+    assert f"source=rest classification={classification} status={status}" in caplog.text
+    if classification == "primary":
+        assert "limit=60 used=60 remaining=0" in caplog.text
     assert "example/public" not in caplog.text
+    assert "redact-this-detail" not in caplog.text
     assert client.post(path, base_url=host, headers={"Origin": origin}, json={"yaml": WORKFLOW}).status_code == 200

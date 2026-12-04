@@ -313,14 +313,18 @@ def _submit_scan(*, guest_repository=None):
             code = "GITHUB_UPSTREAM_COOLDOWN"
             message = "GitHub's rate-limit cooldown is still in effect."
         else:
-            code = "GITHUB_RATE_LIMIT"
+            code = {
+                "primary": "GITHUB_PRIMARY_RATE_LIMIT",
+                "secondary": "GITHUB_SECONDARY_RATE_LIMIT",
+            }.get(error.limit_kind, "GITHUB_RATE_LIMIT")
             message = "GitHub is temporarily limiting public repository scans."
-            if error.status_code == 429 or error.retry_after is not None or primary_reset is not None:
+            if error.limit_kind or error.status_code == 429 or error.retry_after is not None or primary_reset is not None:
                 defer_guest_github_requests(delay)
             current_app.logger.warning(
-                "Guest GitHub response limited; source=%s status=%s remaining=%s reset=%s "
-                "upstream_retry_after=%s retry_after=%d",
-                error.source, error.status_code, error.remaining, error.reset_timestamp, error.retry_after, delay,
+                "Guest GitHub response limited; source=%s classification=%s status=%s "
+                "limit=%s used=%s remaining=%s reset=%s upstream_retry_after=%s retry_after=%d",
+                error.source, error.limit_kind or "unclassified", error.status_code,
+                error.limit, error.used, error.remaining, error.reset_timestamp, error.retry_after, delay,
             )
         response = jsonify({"error": {"code": code, "message": f"{message} You can still scan pasted YAML."}})
         response.headers["Retry-After"] = str(delay)
