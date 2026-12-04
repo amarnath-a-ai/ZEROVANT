@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 
 import requests
+from requests.auth import HTTPBasicAuth
 
 # Strict identifier regex for GitHub owner and repository names
 GITHUB_IDENTIFIER_PATTERN = re.compile(r"^[a-zA-Z0-9_.-]+$")
@@ -19,6 +20,7 @@ MAX_WORKFLOW_FILES = 50
 GUEST_WORKFLOW_FILES = 12
 GUEST_WORKFLOW_BYTES = 128 * 1024
 GUEST_REPOSITORY_BYTES = 512 * 1024
+PUBLIC_OAUTH_REST_LIMIT = 5000
 HOSTED_GITHUB_PROXIES = {"direct": None, "pythonanywhere": "http://proxy.server:3128"}
 
 
@@ -286,6 +288,8 @@ class GitHubClient:
         self.max_workflow_files = max_workflow_files
         self.max_directory_size = max_directory_size
         self._reserve_request = reserve_request
+        self._public_oauth: HTTPBasicAuth | None = None
+        self._verified_public_repository: str | None = None
         self.session = session or GitHubSession()
         self.session.trust_env = False
 
@@ -303,8 +307,13 @@ class GitHubClient:
         return f"<GitHubClient base_url='{self.base_url}' authenticated={has_token}>"
 
     @classmethod
-    def hosted_public(cls, egress: str, *, guest_budget: Callable[[], None] | None = None) -> "GitHubClient":
-        """Use public credentials and only an explicitly approved hosting proxy."""
+    def hosted_public(
+        cls, egress: str, *, guest_budget: Callable[[], None] | None = None,
+        public_oauth: HTTPBasicAuth | None = None,
+    ) -> "GitHubClient":
+        """Select either anonymous transport or direct app-only REST for a bounded guest."""
+        if public_oauth is not None and (guest_budget is None or egress != "direct"):
+            raise ValueError("Public GitHub OAuth requires direct, budgeted guest transport.")
         proxy = HOSTED_GITHUB_PROXIES[egress]
         client = cls(token="") if guest_budget is None else cls(
             token="", max_file_size=GUEST_WORKFLOW_BYTES, max_workflow_files=GUEST_WORKFLOW_FILES,
@@ -312,7 +321,29 @@ class GitHubClient:
         )
         if proxy:
             client.session.proxies["https"] = proxy
+        client._public_oauth = public_oauth
         return client
+
+    def verify_public_repository(self, repo_input: str) -> None:
+        """Verify GitHub's public visibility and the requested identity before reading content."""
+        if self._public_oauth is None:
+            return
+        self._verified_public_repository = None
+        owner, repo, _ = parse_and_validate_github_url(repo_input)
+        slug = f"{owner}/{repo}"
+        url = f"{self.base_url}/repos/{slug}"
+        response = self._make_request(url, {}, time.monotonic() + self.timeout, public_metadata=True)
+        if response.status_code == 404:
+            raise GitHubResourceNotFoundError("Public GitHub repository not found.")
+        self._check_response_status(response)
+        try:
+            entry = response.json()
+        except ValueError:
+            entry = None
+        if (not isinstance(entry, dict) or entry.get("private") is not False or entry.get("visibility") != "public"
+                or not isinstance(entry.get("full_name"), str) or entry["full_name"].lower() != slug.lower()):
+            raise GitHubResourceNotFoundError("Public GitHub repository not found.")
+        self._verified_public_repository = url
 
     def _private_workflow(self, api_url: str, name: str, ref: str, limit: int, deadline: float) -> bytes:
         """Read authenticated content on the fixed REST host, never a supplied download URL."""
@@ -447,8 +478,10 @@ class GitHubClient:
             file_path = f".github/workflows/{name}"
             if file_path in workflow_paths or item.get("type", None if require_pinned else "file") != "file":
                 raise GitHubClientError("Workflow listing must contain unique regular files.")
-            if selected is not None and (item.get("path") != file_path or item.get("submodule_git_url")):
-                raise GitHubClientError("Invalid selected workflow in GitHub listing.")
+            if (selected is not None or self._public_oauth is not None) and (
+                item.get("path") != file_path or item.get("submodule_git_url")
+            ):
+                raise GitHubClientError("Invalid workflow path or type in GitHub listing.")
             workflow_paths.add(file_path)
 
             if private_api:
@@ -496,19 +529,38 @@ class GitHubClient:
 
         return workflows
 
-    def _make_request(self, url: str, params: dict[str, Any], deadline: float) -> requests.Response:
-        """Execute HTTP GET request with timeout and error handling."""
+    def _make_request(
+        self, url: str, params: dict[str, Any], deadline: float, *, public_metadata: bool = False,
+    ) -> requests.Response:
+        """Execute a bounded GET and attach app authentication only to approved public REST paths."""
+        auth = {}
+        if self._public_oauth is not None:
+            repository = self._verified_public_repository
+            metadata_allowed = public_metadata and re.fullmatch(
+                r"https://api\.github\.com/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", url,
+            )
+            content_allowed = repository is not None and url in {
+                repository + "/commits", repository + "/contents/.github/workflows",
+            }
+            if not (metadata_allowed or content_allowed):
+                raise GitHubSSRFError("Public OAuth request outside the approved REST paths.")
+            auth["auth"] = self._public_oauth
         try:
             timeout = min(self.timeout, deadline - time.monotonic())
             if timeout <= 0:
                 raise GitHubNetworkError("GitHub scan request timed out.")
             if self._reserve_request is not None:
                 self._reserve_request()
-            resp = self.session.get(url, params=params, timeout=timeout, stream=True, allow_redirects=False)
+            resp = self.session.get(url, params=params, timeout=timeout, stream=True, allow_redirects=False, **auth)
             try:
                 if 300 <= resp.status_code < 400:
                     raise GitHubSSRFError("Redirect detected from GitHub API.")
                 if resp.status_code == 200:
+                    if self._public_oauth is not None and (
+                        _numeric_header(resp, "X-RateLimit-Limit") != PUBLIC_OAUTH_REST_LIMIT
+                        or resp.headers.get("X-RateLimit-Resource") != "core"
+                    ):
+                        raise GitHubAuthError("GitHub did not confirm the public OAuth quota.")
                     resp._content = read_bounded_response(resp, deadline=deadline)
                 elif self._reserve_request is not None and resp.status_code in (403, 429):
                     self._check_response_status(resp, diagnostic_deadline=deadline)

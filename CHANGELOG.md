@@ -2,6 +2,8 @@
 
 ## 1.2.0 (unreleased)
 
+- Prepare optional app-only authentication for bounded public GitHub REST scans. Live quota verification remains pending.
+
 - Add an ephemeral guest security overview, severity and workflow filters, and verified GitHub Release download links in Developer Tools.
 - Support one explicitly selected workflow at a pinned commit in repository-enabled guest environments and carry the optional selection through the extension handoff.
 - Prepare a stateless public repository pilot with a shared scan limit, bounded GitHub traffic and upstream cooldown. The hosted trial rolled back after GitHub rate limiting. Local diagnostics distinguish the application budget from upstream throttling and cooldown.

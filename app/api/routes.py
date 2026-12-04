@@ -242,10 +242,12 @@ def _submit_scan(*, guest_repository=None):
     except ValidationError as ve:
         return jsonify({"error": {"code": ve.code, "message": ve.message}}), ve.status_code
 
+    public_oauth = current_app.extensions.get("hosted_public_github_oauth") if guest_repository is not None else None
     github_client = (
         GitHubClient.hosted_public(
             current_app.config["HOSTED_GITHUB_EGRESS"],
             guest_budget=reserve_guest_github_request if guest_repository is not None else None,
+            public_oauth=public_oauth,
         )
         if current_app.config["ZEROVANT_MODE"] == "hosted" and validated["source_type"] == "github_repo"
         else None
@@ -256,6 +258,8 @@ def _submit_scan(*, guest_repository=None):
         if guest_repository is not None and github_client is not None:
             if ref is not None and (not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9._/-]{1,255}", ref)):
                 return jsonify({"error": {"code": "INVALID_REF", "message": "Use a valid GitHub branch or commit reference."}}), 400
+            if public_oauth is not None:
+                github_client.verify_public_repository(validated["repo_url"])
             commit = github_client.fetch_commit(validated["repo_url"], ref)
             if ref and re.fullmatch(r"[A-Fa-f0-9]{40}", ref) and commit != ref.lower():
                 raise GitHubClientError("GitHub did not resolve the requested commit.")
@@ -330,7 +334,15 @@ def _submit_scan(*, guest_repository=None):
         response.headers["Retry-After"] = str(delay)
         response.cache_control.no_store = True
         return response, 503
-    except GitHubClientError:
+    except GitHubClientError as error:
+        if public_oauth is not None and isinstance(error, GitHubAuthError):
+            current_app.logger.warning("GitHub public OAuth authentication or quota verification failed.")
+            response = jsonify({"error": {
+                "code": "GITHUB_PUBLIC_AUTH_UNAVAILABLE",
+                "message": "Public GitHub scans are temporarily unavailable. You can still scan pasted YAML.",
+            }})
+            response.cache_control.no_store = True
+            return response, 503
         return jsonify({
             "error": {
                 "code": "UPSTREAM_ERROR",

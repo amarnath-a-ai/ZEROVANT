@@ -24,6 +24,7 @@ from flask import (
     url_for,
 )
 from flask.cli import with_appcontext
+from requests.auth import HTTPBasicAuth
 
 from app.api.automation import automation_bp
 from app.api.limiter import InMemoryRateLimiter, reserve_hosted_scan_slot
@@ -198,12 +199,28 @@ def _parse_origin(origin: str) -> str:
     raise RuntimeError("Hosted mode requires ZEROVANT_PUBLIC_ORIGIN as a canonical HTTPS origin.")
 
 
+def _configure_public_github_oauth(app: Flask) -> None:
+    mode = os.environ.get("ZEROVANT_PUBLIC_GITHUB_AUTH", "anonymous")
+    client_id = os.environ.get("ZEROVANT_PUBLIC_GITHUB_CLIENT_ID", "")
+    secret = os.environ.get("ZEROVANT_PUBLIC_GITHUB_CLIENT_SECRET", "")
+    if mode == "anonymous" and not (client_id or secret):
+        return
+    if (mode != "oauth-app" or not app.config.get("RENDER_FREE_PILOT")
+            or not app.config.get("RENDER_REPOSITORY_PREVIEW") or not app.config.get("RENDER_REPOSITORY_GLOBAL")
+            or app.config["HOSTED_GITHUB_EGRESS"] != "direct"):
+        raise RuntimeError("Public GitHub OAuth requires the direct global repository preview.")
+    if not all(re.fullmatch(r"[A-Za-z0-9_-]{10,128}", value) for value in (client_id, secret)):
+        raise RuntimeError("Public GitHub OAuth requires a valid client ID and secret.")
+    app.extensions["hosted_public_github_oauth"] = HTTPBasicAuth(client_id, secret)
+
+
 def register_hosted(app: Flask) -> None:
     """Fail closed when hosted mode cannot safely serve isolated workspaces."""
     origin = app.config["PUBLIC_ORIGIN"]
     hostname = _parse_origin(origin)
     if app.config["HOSTED_GITHUB_EGRESS"] not in HOSTED_GITHUB_PROXIES:
         raise RuntimeError("ZEROVANT_GITHUB_EGRESS must be direct or pythonanywhere.")
+    _configure_public_github_oauth(app)
     app.config.update(DEBUG=False, TRUSTED_HOSTS=[hostname], ALLOW_LOCAL_PATH=False, RATELIMIT_ENABLED=True)
     storage = app.config["HOSTED_STORAGE"]
     database_url = app.config.pop("HOSTED_DATABASE_URL")
