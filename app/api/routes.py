@@ -196,7 +196,34 @@ def guest_scan():
         return _submit_scan(guest_repository=repository)
 
 
-def _submit_scan(*, guest_repository=None):
+@api_bp.post("/guest/extension/scan")
+def extension_scan():
+    """Run a bounded, stateless public scan for the extension."""
+    if (not current_app.config.get("RENDER_EXTENSION_SCAN")
+            or "hosted_public_github_oauth" not in current_app.extensions):
+        return jsonify({"error": {"code": "NOT_FOUND", "message": "Public extension scanning is unavailable."}}), 404
+    request.max_content_length = 2048
+    with closing(ScanRepository(":memory:", hosted_workspace=True)) as repository:
+        return _submit_scan(guest_repository=repository, extension=True)
+
+
+def _extension_result(scan):
+    findings = [{
+        "title": item["title"][:150],
+        "severity": item["severity"],
+        "file_path": item["file_path"][:145],
+        "line_number": item["line_number"],
+        "remediation": ((item.get("explanation") or {}).get("how") or "")[:280],
+    } for item in scan["findings"][:40]]
+    return {
+        key: scan.get(key) for key in (
+            "repo_url", "commit_sha", "workflow_scope", "workflow_count", "repo_score",
+            "risk_level", "finding_count", "severity_distribution",
+        )
+    } | {"findings": findings}
+
+
+def _submit_scan(*, guest_repository=None, extension=False):
     if not request.is_json:
         return jsonify({
             "error": {
@@ -213,6 +240,9 @@ def _submit_scan(*, guest_repository=None):
                 "message": "Malformed JSON payload.",
             }
         }), 400
+
+    if extension and (not isinstance(data, dict) or "repo_url" not in data or data.keys() - {"repo_url", "workflow"}):
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Submit a public repository URL."}}), 400
 
     yaml_only = current_app.config.get("RENDER_YAML_PREVIEW") or current_app.config.get("RENDER_ACCOUNTS_PREVIEW")
     if yaml_only and (not isinstance(data, dict) or set(data) != {"yaml"}):
@@ -283,7 +313,7 @@ def _submit_scan(*, guest_repository=None):
             scan["workflow_count"] = guest_repository.count_scan_workflows(scan_id)
             if workflow:
                 scan["workflow_scope"] = workflow
-            response = jsonify({"status": "completed", "scan": scan})
+            response = jsonify({"status": "completed", "scan": _extension_result(scan) if extension else scan})
             response.cache_control.no_store = True
             return response, 200
         return jsonify({

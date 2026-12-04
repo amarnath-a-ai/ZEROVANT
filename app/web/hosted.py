@@ -48,6 +48,7 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PUBLIC_ENDPOINTS = {"static", "health", "ready", "api.health_check"}
 SIGNED_ENDPOINTS = {"automation_api.github_push", "automation_api.worker_tick", "github_app.webhook"}
 GUEST_SCAN_ENDPOINT = "api.guest_scan"
+EXTENSION_SCAN_ENDPOINT = "api.extension_scan"
 SCAN_ENDPOINTS = {GUEST_SCAN_ENDPOINT, "api.trigger_scan", "github_app.scan"}
 PILOT_WINDOW_SECONDS = 24 * 60 * 60
 PREVIEW_PAGES = {"home", "identity.guest", "health", "ready"}
@@ -221,6 +222,8 @@ def register_hosted(app: Flask) -> None:
     if app.config["HOSTED_GITHUB_EGRESS"] not in HOSTED_GITHUB_PROXIES:
         raise RuntimeError("ZEROVANT_GITHUB_EGRESS must be direct or pythonanywhere.")
     _configure_public_github_oauth(app)
+    if app.config.get("RENDER_EXTENSION_SCAN") and "hosted_public_github_oauth" not in app.extensions:
+        raise RuntimeError("Extension scanning requires the dedicated public GitHub OAuth configuration.")
     app.config.update(DEBUG=False, TRUSTED_HOSTS=[hostname], ALLOW_LOCAL_PATH=False, RATELIMIT_ENABLED=True)
     storage = app.config["HOSTED_STORAGE"]
     database_url = app.config.pop("HOSTED_DATABASE_URL")
@@ -453,14 +456,23 @@ def _protect_hosted(app: Flask, origin: str):
                 or (endpoint == "static" and request.view_args.get("filename") in PREVIEW_ASSETS)
             ):
                 return None if endpoint == "health" else pilot_limit("request", 60, 60)
-            if endpoint != GUEST_SCAN_ENDPOINT or request.method != "POST":
+            extension_scan = endpoint == EXTENSION_SCAN_ENDPOINT and app.config.get("RENDER_EXTENSION_SCAN")
+            if (endpoint != GUEST_SCAN_ENDPOINT and not extension_scan) or request.method != "POST":
                 return _error(404, "NOT_FOUND", "Resource Not Found")
-            if request.headers.get("Origin") != origin:
+            if extension_scan:
+                # This route has no session authority and treats every caller as an untrusted public guest.
+                if any(name in request.headers for name in ("Cookie", "Authorization")):
+                    return _error(400, "AMBIENT_CREDENTIALS", "Submit this public scan without credentials.")
+                request.max_content_length = 2048
+            elif request.headers.get("Origin") != origin:
                 return _error(403, "ORIGIN_NOT_ALLOWED", "Send this request from the configured HTTPS origin.")
             if limited := pilot_limit("request", 60, 60):
                 return limited
-            payload = request.get_json(silent=True) if app.config.get("RENDER_REPOSITORY_PREVIEW") else None
-            if isinstance(payload, dict) and "repo_url" in payload:
+            payload = (
+                request.get_json(silent=True) if app.config.get("RENDER_REPOSITORY_PREVIEW") and not extension_scan
+                else None
+            )
+            if extension_scan or (isinstance(payload, dict) and "repo_url" in payload):
                 shared_only = app.config.get("RENDER_REPOSITORY_GLOBAL")
                 if not shared_only:
                     if denied := _admit_render_repository(app):

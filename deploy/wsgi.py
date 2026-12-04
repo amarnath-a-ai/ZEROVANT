@@ -14,6 +14,9 @@ yaml_preview = preview == "yaml"
 repository_global = preview == "repositories-global"
 repository_preview = preview == "repositories" or repository_global
 accounts_preview = preview == "accounts"
+extension_scan = os.environ.get("ZEROVANT_RENDER_EXTENSION_SCAN", "0")
+if extension_scan not in {"0", "1"} or (extension_scan == "1" and not (render_service and repository_global)):
+    raise RuntimeError("Extension scanning requires the global Render repository preview.")
 if preview and not (render_service and (yaml_preview or repository_preview or accounts_preview)):
     raise RuntimeError("The preview requires an explicitly configured Render service.")
 if render_service:
@@ -52,6 +55,7 @@ app = create_app("production", {
     "RENDER_YAML_PREVIEW": yaml_preview,
     "RENDER_REPOSITORY_PREVIEW": repository_preview,
     "RENDER_REPOSITORY_GLOBAL": repository_global,
+    "RENDER_EXTENSION_SCAN": extension_scan == "1",
     "RENDER_REPOSITORY_PEERS": os.environ.get("ZEROVANT_RENDER_REPOSITORY_PEERS", ""),
     "RENDER_ACCOUNTS_PREVIEW": accounts_preview,
 })

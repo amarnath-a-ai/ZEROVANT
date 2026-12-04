@@ -191,3 +191,75 @@ def test_public_oauth_denies_unpinned_or_irregular_workflows(monkeypatch, oauth_
     result = post(create(), {"repo_url": TARGET["repo_url"]})
     assert result.status_code == 502
     assert hosts == ["api.github.com"] * 3
+
+
+def test_popup_endpoint_shares_budget_and_keeps_web_origin_protection(monkeypatch, oauth_env):
+    filename = ".github/workflows/ci.yml"
+    raw = f"https://raw.githubusercontent.com/example/public/{SHA}/{filename}"
+    workflow = WORKFLOW.replace("    timeout-minutes: 5\n", "")
+    calls = []
+
+    def send(session, request, **kwargs):
+        path = urlsplit(request.url).path
+        calls.append(path)
+        if request.url == raw:
+            assert "Authorization" not in request.headers
+            return response(data=workflow.encode(), headers={})
+        assert request.headers["Authorization"].startswith("Basic ")
+        if path == "/repos/example/public":
+            return response(data=PUBLIC)
+        if path.endswith("/commits"):
+            return response(data=[{"sha": SHA}])
+        return response(data=[{"name": "ci.yml", "type": "file", "path": filename, "download_url": raw}])
+
+    monkeypatch.setattr(requests.Session, "send", send)
+    app = create(RENDER_EXTENSION_SCAN=True)
+    client = app.test_client(use_cookies=False)
+    popup = "/api/guest/extension/scan"
+    extension = {"Origin": "chrome-extension://abcdefghijklmnopabcdefghijklmnop"}
+    assert client.post("/api/guest/scan", base_url=TRANSPORT, headers=extension, json=TARGET).status_code == 403
+    assert client.post(popup, base_url=TRANSPORT, headers={**extension, "Authorization": "Bearer synthetic"},
+                       json=TARGET).status_code == 400
+    assert client.post(popup, base_url=TRANSPORT, headers={**extension, "Cookie": "synthetic=yes"},
+                       json=TARGET).status_code == 400
+    assert calls == []
+
+    result = client.post(popup, base_url=TRANSPORT, headers=extension, json=TARGET)
+    assert result.status_code == 200
+    scan = result.json["scan"]
+    assert scan["commit_sha"] == SHA and scan["workflow_scope"] == "ci.yml"
+    assert scan["findings"] and set(scan["findings"][0]) == {
+        "title", "severity", "file_path", "line_number", "remediation",
+    }
+    assert set(scan) == {
+        "repo_url", "commit_sha", "workflow_scope", "workflow_count", "repo_score", "risk_level",
+        "finding_count", "severity_distribution", "findings",
+    }
+    assert result.headers["Cache-Control"] == "no-store" and "Set-Cookie" not in result.headers
+    assert "Access-Control-Allow-Origin" not in result.headers
+    assert post(app).status_code == 200
+    denied = client.post(popup, base_url=TRANSPORT, headers=extension, json=TARGET)
+    assert denied.status_code == 429 and denied.headers["Retry-After"]
+    assert len(calls) == 8
+    assert post(app, {"yaml": WORKFLOW}).status_code == 200
+
+
+@pytest.mark.parametrize(("payload", "status"), [({"yaml": WORKFLOW}, 400), ({"repo_url": "x" * 2500}, 413)])
+def test_popup_endpoint_rejects_other_inputs(monkeypatch, oauth_env, payload, status):
+    def send(*args, **kwargs):
+        pytest.fail("Rejected input must not consume GitHub egress")
+
+    monkeypatch.setattr(requests.Session, "send", send)
+    app = create(RENDER_EXTENSION_SCAN=True)
+    result = app.test_client().post("/api/guest/extension/scan", base_url=TRANSPORT, json=payload)
+    assert result.status_code == status
+
+
+def test_popup_endpoint_requires_explicit_mode(monkeypatch, oauth_env):
+    result = create().test_client().post("/api/guest/extension/scan", base_url=TRANSPORT, json=TARGET)
+    assert result.status_code == 404
+    monkeypatch.delenv("ZEROVANT_PUBLIC_GITHUB_AUTH")
+    monkeypatch.delenv("ZEROVANT_PUBLIC_GITHUB_CLIENT_ID")
+    monkeypatch.delenv("ZEROVANT_PUBLIC_GITHUB_CLIENT_SECRET")
+    with pytest.raises(RuntimeError, match="requires the dedicated public GitHub OAuth"):
+        create(RENDER_EXTENSION_SCAN=True)

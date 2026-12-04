@@ -44,3 +44,22 @@ export function scannerHandoff(target, { local = false } = {}) {
   destination.hash = params.toString();
   return destination.href;
 }
+
+export function findingSource(repository, sha, finding) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/.test(repository)
+      || repository.includes('..') || !/^[a-f0-9]{40}$/.test(sha)) return null;
+  const match = /^\.github\/workflows\/([A-Za-z0-9_-][A-Za-z0-9_.-]{0,119}\.ya?ml)$/.exec(finding.file_path);
+  if (!match || match[1].includes('..') || !Number.isSafeInteger(finding.line_number)
+      || finding.line_number < 1) return null;
+  return 'https://github.com/' + repository + '/blob/' + sha + '/.github/workflows/'
+    + encodeURIComponent(match[1]) + '#L' + finding.line_number;
+}
+
+export function scanError(status, retryAfter) {
+  const retry = /^\d{1,8}$/.test(retryAfter ?? '') ? ' Retry in ' + retryAfter + ' seconds.' : '';
+  if (status === 429) return 'The shared scan quota is full.' + retry;
+  if (status === 503 && retry) return 'GitHub or the scanner is at capacity.' + retry;
+  if (status === 404 || status === 503) return 'Hosted repository scanning is unavailable. Use the local scanner or CLI.';
+  if (status === 502) return 'GitHub could not provide this public repository or workflow.';
+  return 'The scanner could not accept this target.';
+}

@@ -1,17 +1,16 @@
 # ZEROVANT for Chrome and Microsoft Edge
 
-The Manifest V3 popup identifies a repository, Actions tab, or workflow YAML page on github.com. It displays the repository and, where the URL identifies one, a commit or ref and selected workflow. Select **Open public scanner** or **Open local repository scan** to pass the repository and ref to the selected guest page. Public repository functionality requires a reviewed website deployment. Confirm **Scan repository** in the scanner. The confirmation keeps navigation and scanning separate, so a crafted link cannot submit a scan.
-
-The existing Python engine supplies risk, finding severity, suggested remediation, hypothetical attack paths and JSON export. Findings link to exact source lines at the scanned commit. The popup passes no page content. The rollout build also prefills the selected workflow filename when opened from a supported workflow page. Review the filename before confirming. Clear it to scan every workflow at that revision. The published v1.1.0 ZIP hands off the revision and scans the repository. To scan one local YAML file offline, use the CLI.
+The local 1.2.0 release candidate scans public GitHub Actions workflows inside its Manifest V3 popup. The published 1.1.0 ZIP continues to open the guest scanner. The live website remains YAML-only. The new popup needs a separately approved repository-enabled backend deployment.
 
 ## Install and run
 
-1. From a Phase D checkout, start the [local guest scanner](LOCAL_PLATFORM.md) at `https://localhost:5086/guest`. The public preview is YAML-only and does not provide the extension's repository scan workflow.
-2. Unzip the extension archive or use the checkout's `extension/` directory. In [Chrome](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-an-unpacked-extension), open `chrome://extensions`. In [Edge](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading), open `edge://extensions`.
-3. Turn on **Developer mode**, choose **Load unpacked**, and select the directory containing `manifest.json`.
-4. Open a public GitHub workflow or repository and select **ZEROVANT** in the extensions toolbar. If the local tab cannot connect, start the scanner or follow the [standalone CLI guide](../README.md#install-the-standalone-cli).
+1. Unzip the appropriate extension archive or use the checkout's `extension/` directory. In [Chrome](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-an-unpacked-extension), open `chrome://extensions`. In [Edge](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading), open `edge://extensions`. Use Developer mode and Load unpacked to select the directory containing `manifest.json`.
+2. Open a public GitHub repository, Actions tab or workflow YAML file and select ZEROVANT in the browser toolbar. The popup reads the current URL and shows the detected repository, explicit ref and workflow where available.
+3. Choose **Scan current workflow** (when a filename is present) or **Scan repository**. On first use, grant optional access to the single ZEROVANT HTTPS host if you want the popup to call it. Opening the popup alone sends no scan.
+4. Review the risk score, severity distribution and expandable findings, including pinned source lines and brief remediation. The view shows up to 40 findings. **Open full report scanner** prefills a fresh dashboard scan at the reviewed commit. It uses the same public allowance. Closing the popup clears its result.
+5. Until the approved backend is hosted, use **Open local repository scan** or the [offline CLI](../README.md#install-the-standalone-cli). The web fallback retains its explicit confirmation.
 
-The popup only requests `activeTab`. It uses that permission to read the current tab URL when invoked. It requests no standing host access, reads no cookies or page contents, stores no browsing history, and schedules no scans. Repository visibility is checked by the scanner's existing anonymous GitHub access. The handoff goes only to loopback HTTPS or the fixed ZEROVANT HTTPS origin. The normalized repository/ref travels in the URL fragment, which is excluded from the initial HTTP request. The guest form requires confirmation and retains the existing origin, rate limits and authorization. Guest reports remain ephemeral.
+The popup reads no cookies, GitHub credentials, history or page contents and runs no background scans. It uses `activeTab` and optional access to a single HTTPS host. Its POST submits a normalized repository/ref and optional workflow filename without browser credentials. The opt-in public endpoint rejects ambient cookies and Authorization headers and carries no session authority. Web guest origin checks are unchanged. The shared repository request limits and scan concurrency apply across both interfaces, and neither surface persists guest reports.
 
 ## Package and verify
 

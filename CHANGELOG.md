@@ -2,7 +2,8 @@
 
 ## 1.2.0 (unreleased)
 
-- Prepare optional app-only authentication for bounded public GitHub REST scans. Live quota verification remains pending.
+- Prepare app-only authentication for bounded public GitHub REST scans, with the dedicated quota confirmed locally.
+- Add opt-in, in-popup extension scans and compact findings for the combined public scanner candidate.
 
 - Add an ephemeral guest security overview, severity and workflow filters, and verified GitHub Release download links in Developer Tools.
 - Support one explicitly selected workflow at a pinned commit in repository-enabled guest environments and carry the optional selection through the extension handoff.
