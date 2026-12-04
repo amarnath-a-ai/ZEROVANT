@@ -4,7 +4,7 @@
 
 - Add an ephemeral guest security overview, severity and workflow filters, and verified GitHub Release download links in Developer Tools.
 - Support one explicitly selected workflow at a pinned commit in repository-enabled guest environments and carry the optional selection through the extension handoff.
-- Prepare a stateless public repository pilot with a shared scan limit, bounded GitHub traffic and upstream cooldown. Deployment is pending approval.
+- Prepare a stateless public repository pilot with a shared scan limit, bounded GitHub traffic and upstream cooldown. The hosted trial rolled back after GitHub rate limiting. Local diagnostics distinguish the application budget from upstream throttling and cooldown.
 - Include the guest-form initialization fix merged after 1.1.0 and add branded Manifest V3 icons. The published v1.1.0 assets retain their original source.
 
 ## Next patch

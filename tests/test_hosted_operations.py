@@ -526,7 +526,7 @@ def test_render_repository_preview_shares_egress_budget_without_blocking_yaml(re
         headers = {"Origin": origin, "CF-Connecting-IP": ip}
         response = client.post(path, base_url=host, headers=headers, json={"repo_url": "https://github.com/example/public"},
                                environ_overrides={"REMOTE_ADDR": "10.0.0.8"})
-        assert response.status_code == 503 and response.json["error"]["code"] == "GITHUB_RATE_LIMIT"
+        assert response.status_code == 503 and response.json["error"]["code"] == "GITHUB_BUDGET_EXHAUSTED"
         assert response.headers["Retry-After"]
     assert client.post(path, base_url=host, headers={"Origin": origin}, json={"yaml": WORKFLOW}).status_code == 200
 
@@ -560,7 +560,9 @@ def test_render_repository_preview_denies_inaccessible_repo_and_origin(render_re
     assert b"example/hidden" not in response.data and len(calls) == 1
 
 
-def test_render_repository_preview_applies_upstream_backoff_across_clients(render_repository_preview, monkeypatch):
+def test_render_repository_preview_applies_upstream_backoff_across_clients(
+    render_repository_preview, monkeypatch, caplog,
+):
     from types import SimpleNamespace
 
     app = render_repository_preview
@@ -575,11 +577,13 @@ def test_render_repository_preview_applies_upstream_backoff_across_clients(rende
 
     monkeypatch.setattr("requests.Session.get", rate_limited)
     path = "/api/guest/scan"
-    for ip in ("1.1.1.1", "9.9.9.9"):
+    for ip, code in (("1.1.1.1", "GITHUB_RATE_LIMIT"), ("9.9.9.9", "GITHUB_UPSTREAM_COOLDOWN")):
         response = client.post(path, base_url=host, headers={"Origin": origin, "CF-Connecting-IP": ip},
                                json={"repo_url": "https://github.com/example/public"},
                                environ_overrides={"REMOTE_ADDR": "10.0.0.8"})
-        assert response.status_code == 503
+        assert response.status_code == 503 and response.json["error"]["code"] == code
         assert 0 < int(response.headers["Retry-After"]) <= 90
     assert len(calls) == 1
+    assert "source=rest status=429 remaining=None reset=None upstream_retry_after=90" in caplog.text
+    assert "example/public" not in caplog.text
     assert client.post(path, base_url=host, headers={"Origin": origin}, json={"yaml": WORKFLOW}).status_code == 200

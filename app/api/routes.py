@@ -9,6 +9,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 
 from app.api.limiter import (
     GuestGitHubCapacityError,
+    GuestGitHubCooldownError,
     defer_guest_github_requests,
     limiter,
     reserve_guest_github_request,
@@ -304,14 +305,24 @@ def _submit_scan(*, guest_repository=None):
             delay = max(1, error.retry_after or 0, (primary_reset or 0) - int(time()))
         else:
             delay = 60
-        if not isinstance(error, GuestGitHubCapacityError) and (
-            error.status_code == 429 or error.retry_after is not None or primary_reset is not None
-        ):
-            defer_guest_github_requests(delay)
-        response = jsonify({"error": {
-            "code": "GITHUB_RATE_LIMIT",
-            "message": "Public GitHub scans are temporarily rate limited. You can still scan pasted YAML.",
-        }})
+        if isinstance(error, GuestGitHubCapacityError):
+            code = "GITHUB_BUDGET_EXHAUSTED"
+            message = "ZEROVANT's shared GitHub request budget is exhausted."
+            current_app.logger.warning("Guest GitHub budget exhausted; retry_after=%d", delay)
+        elif isinstance(error, GuestGitHubCooldownError):
+            code = "GITHUB_UPSTREAM_COOLDOWN"
+            message = "GitHub's rate-limit cooldown is still in effect."
+        else:
+            code = "GITHUB_RATE_LIMIT"
+            message = "GitHub is temporarily limiting public repository scans."
+            if error.status_code == 429 or error.retry_after is not None or primary_reset is not None:
+                defer_guest_github_requests(delay)
+            current_app.logger.warning(
+                "Guest GitHub response limited; source=%s status=%s remaining=%s reset=%s "
+                "upstream_retry_after=%s retry_after=%d",
+                error.source, error.status_code, error.remaining, error.reset_timestamp, error.retry_after, delay,
+            )
+        response = jsonify({"error": {"code": code, "message": f"{message} You can still scan pasted YAML."}})
         response.headers["Retry-After"] = str(delay)
         response.cache_control.no_store = True
         return response, 503

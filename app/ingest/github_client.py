@@ -57,14 +57,15 @@ class GitHubRateLimitError(GitHubClientError):
     """Raised when GitHub API rate limits are exceeded (HTTP 403/429)."""
 
     def __init__(
-        self, message: str, reset_timestamp: int | None = None, remaining: int = 0, retry_after: int | None = None,
-        status_code: int | None = None,
+        self, message: str, reset_timestamp: int | None = None, remaining: int | None = None,
+        retry_after: int | None = None, status_code: int | None = None, *, source: str | None = None,
     ):
         super().__init__(message)
         self.reset_timestamp = reset_timestamp
         self.remaining = remaining
         self.retry_after = retry_after
         self.status_code = status_code
+        self.source = source
 
 
 class GitHubAuthError(GitHubClientError):
@@ -510,7 +511,7 @@ class GitHubClient:
             ) as resp:
                 if (resp.is_redirect is True) or (300 <= resp.status_code < 400):
                     raise GitHubSSRFError("Redirect detected from GitHub workflow download.")
-                self._check_response_status(resp)
+                self._check_response_status(resp, source="raw")
 
                 return read_bounded_response(resp, limit, deadline)
         except requests.Timeout:
@@ -518,14 +519,16 @@ class GitHubClient:
         except requests.RequestException:
             raise GitHubNetworkError("GitHub workflow download failed.") from None
 
-    def _check_response_status(self, resp: requests.Response) -> None:
+    def _check_response_status(self, resp: requests.Response, *, source: str = "rest") -> None:
         """Check HTTP status codes and raise specific structured exceptions."""
         if resp.status_code == 401:
             raise GitHubAuthError("GitHub authentication failed (HTTP 401). Verify GITHUB_TOKEN.")
 
         if resp.status_code in (403, 429):
             remaining_header = resp.headers.get("X-RateLimit-Remaining", "")
-            remaining = int(remaining_header) if remaining_header.isascii() and remaining_header.isdecimal() else 0
+            remaining = (
+                int(remaining_header) if remaining_header.isascii() and remaining_header.isdecimal() else None
+            )
             reset_ts = resp.headers.get("X-RateLimit-Reset")
             reset_int = int(reset_ts) if reset_ts and reset_ts.isascii() and reset_ts.isdecimal() else None
             retry = resp.headers.get("Retry-After", "")
@@ -533,7 +536,7 @@ class GitHubClient:
             msg = f"GitHub API rate limit exceeded (HTTP {resp.status_code}). Reset timestamp: {reset_int}"
             raise GitHubRateLimitError(
                 msg, reset_timestamp=reset_int, remaining=remaining, retry_after=retry_after,
-                status_code=resp.status_code,
+                status_code=resp.status_code, source=source,
             )
 
         if resp.status_code >= 400:
