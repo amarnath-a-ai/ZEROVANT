@@ -8,6 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /srv/zerovant
 RUN apt-get update \
     && apt-get install -y --no-install-recommends --only-upgrade \
+        'libc6=2.41-12+deb13u6' 'libc-bin=2.41-12+deb13u6' \
         'libzstd1=1.5.7+dfsg-1+deb13u1' \
         'libssl3t64=3.5.10-1~deb13u1' 'openssl=3.5.10-1~deb13u1' 'openssl-provider-legacy=3.5.10-1~deb13u1' \
     && rm -rf /var/lib/apt/lists/* \

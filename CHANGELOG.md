@@ -2,6 +2,7 @@
 
 ## 1.2.0 (unreleased)
 
+- Pin the container's libc6 and libc-bin security update to 2.41-12+deb13u6; application code and release wheel/extension contents are unchanged.
 - Prepare app-only authentication for bounded public GitHub REST scans, with the dedicated quota confirmed locally.
 - Add opt-in, in-popup extension scans and compact findings for the combined public scanner candidate.
 
