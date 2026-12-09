@@ -1,6 +1,7 @@
 const status = document.querySelector('#guest-status');
 const results = document.querySelector('#guest-results');
 const buttons = Array.from(document.querySelectorAll('form button'));
+const severities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'];
 
 function element(tag, text) {
   const node = document.createElement(tag);
@@ -41,8 +42,32 @@ function reportButton(scan) {
 
 function render(scan) {
   const content = document.createDocumentFragment();
-  content.append(element('h2', `Risk score ${Math.round(scan.repo_score)}/100 · ${scan.risk_level}`));
-  content.append(element('p', `Lower is safer. ${scan.finding_count} findings.`));
+  const overview = document.createElement('section');
+  overview.className = 'guest-overview';
+  overview.append(element('h2', `Risk score ${Math.round(scan.repo_score)}/100 · ${scan.risk_level}`));
+  const gauge = document.createElement('meter');
+  gauge.max = 100;
+  gauge.value = scan.repo_score;
+  gauge.setAttribute('aria-label', 'Workflow risk score, lower is safer');
+  overview.append(gauge, element('p', `Lower is safer. ${scan.workflow_count} workflow files scanned, ${scan.finding_count} findings, ${scan.chain_count} hypothetical attack paths.`));
+  if (scan.workflow_scope) overview.append(element('p', `Analysis limited to ${scan.workflow_scope}.`));
+  const severityList = document.createElement('ul');
+  severityList.className = 'guest-severities';
+  severityList.setAttribute('aria-label', 'Severity distribution');
+  for (const severity of severities) {
+    const count = scan.severity_distribution[severity] ?? 0;
+    const row = element('li', `${severity} ${count}`);
+    const share = document.createElement('meter');
+    share.max = Math.max(1, scan.finding_count);
+    share.value = count;
+    share.setAttribute('aria-hidden', 'true');
+    row.append(share);
+    severityList.append(row);
+  }
+  const methodology = element('a', 'Risk scoring methodology');
+  methodology.href = 'https://github.com/amarnath-a-ai/ZEROVANT/blob/1accf01a4de819240917908c9258fea383cc4601/docs/scoring.md';
+  overview.append(severityList, methodology);
+  content.append(overview);
   const base = commitBase(scan);
   if (base) {
     const commit = element('a', `Scanned commit ${base.sha.slice(0, 12)}`);
@@ -52,9 +77,13 @@ function render(scan) {
     content.append(provenance);
   }
   content.append(reportButton(scan));
-  for (const finding of scan.findings) {
+  if (!scan.findings.length) {
+    content.append(element('p', 'The scanner reported no findings for its supported checks.'));
+  }
+  const findingCards = scan.findings.map(finding => {
     const item = document.createElement('details');
     item.append(element('summary', `${finding.severity} · ${finding.title}`));
+    item.append(element('p', `Rule ${finding.rule_id}`));
     item.append(element('p', `${finding.file_path} · line ${finding.line_number}`));
     const link = findingLink(base, finding);
     if (link) item.append(link);
@@ -76,7 +105,28 @@ function render(scan) {
       });
       item.append(element('p', 'Review this suggestion before applying it.'), element('pre', explanation.fix_diff), copy);
     }
-    content.append(item);
+    return item;
+  });
+  if (findingCards.length) {
+    const filters = document.createElement('div');
+    filters.className = 'guest-filters';
+    const severityFilter = scanFilter(filters, 'Severity', severities);
+    const workflowFilter = scanFilter(filters, 'Workflow', [...new Set(scan.findings.map(finding => finding.file_path))]);
+    const matches = element('p', '');
+    matches.setAttribute('role', 'status');
+    function filterFindings() {
+      let visible = 0;
+      for (const [index, finding] of scan.findings.entries()) {
+        const applies = (!severityFilter.value || finding.severity === severityFilter.value)
+          && (!workflowFilter.value || finding.file_path === workflowFilter.value);
+        findingCards[index].hidden = !applies;
+        if (applies) visible += 1;
+      }
+      matches.textContent = visible ? `Showing ${visible} of ${findingCards.length} findings.` : 'No findings match these filters.';
+    }
+    filters.addEventListener('change', filterFindings);
+    filterFindings();
+    content.append(element('h2', 'Findings'), filters, matches, ...findingCards);
   }
   if (scan.chains.length) {
     content.append(element('h2', 'Hypothetical attack paths'));
@@ -102,6 +152,22 @@ function render(scan) {
   results.replaceChildren(content);
 }
 
+function scanFilter(parent, label, values) {
+  const group = document.createElement('div');
+  const field = element('label', label);
+  const select = document.createElement('select');
+  select.id = 'guest-filter-' + label.toLowerCase();
+  field.htmlFor = select.id;
+  select.className = 'input-field';
+  const all = element('option', 'All');
+  all.value = '';
+  select.append(all);
+  for (const value of values) select.append(element('option', value));
+  group.append(field, select);
+  parent.append(group);
+  return select;
+}
+
 for (const form of document.querySelectorAll('form')) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -110,16 +176,22 @@ for (const form of document.querySelectorAll('form')) {
     results.setAttribute('aria-busy', 'true');
     status.textContent = 'Scanning…';
     try {
+      const payload = Object.fromEntries(new FormData(form));
+      if (payload.workflow === '') delete payload.workflow;
       const response = await fetch(form.action, {
         method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        body: JSON.stringify(payload),
       });
       const body = await response.json();
       if (response.ok) {
         render(body.scan);
         status.textContent = 'Scan completed.';
       } else {
-        status.textContent = body.error?.message ?? 'The scan could not be completed.';
+        const retryAfter = response.headers.get('Retry-After');
+        const message = body.error?.message ?? 'The scan could not be completed.';
+        status.textContent = [429, 503].includes(response.status) && /^\d+$/.test(retryAfter ?? '')
+          ? `${message} Retry in ${retryAfter} seconds.`
+          : message;
       }
     } catch {
       status.textContent = 'The scan could not be completed.';
@@ -135,13 +207,18 @@ for (const button of buttons) button.disabled = false;
 
 // The URL fragment only prefills the form. The guest page still requires submission.
 const repositoryInput = document.querySelector('#repo-url');
-const handoff = new URLSearchParams(location.hash.slice(1)).get('repo');
+const handoffParams = new URLSearchParams(location.hash.slice(1));
+const handoff = handoffParams.get('repo');
 if (handoff
     && /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}(?:\/tree\/[A-Za-z0-9._/-]{1,255})?$/.test(handoff)
     && !handoff.includes('..')) {
   history.replaceState(history.state, '', location.pathname + location.search);
   if (repositoryInput) {
     repositoryInput.value = handoff;
+    const workflow = handoffParams.get('workflow');
+    if (/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,119}\.ya?ml$/.test(workflow ?? '') && !workflow.includes('..')) {
+      document.querySelector('#workflow-file').value = workflow;
+    }
     repositoryInput.focus();
     status.textContent = 'Review the public repository URL and select Scan repository.';
   } else {

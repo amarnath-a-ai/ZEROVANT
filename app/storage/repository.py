@@ -580,6 +580,16 @@ class ScanRepository:
         finally:
             self._close_if_ephemeral(conn)
 
+    def count_scan_workflows(self, scan_id: str) -> int:
+        """Count the workflow files actually stored for this scan."""
+        conn = self._connect()
+        try:
+            return conn.execute(
+                "SELECT COUNT(*) FROM workflows WHERE scan_id = ?", (scan_id,),
+            ).fetchone()[0]
+        finally:
+            self._close_if_ephemeral(conn)
+
     def list_scans(
         self,
         repo_id: str | None = None,

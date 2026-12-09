@@ -6,7 +6,10 @@ import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-RUNTIME_FILES = ("github.mjs", "manifest.json", "popup.css", "popup.html", "popup.mjs")
+RUNTIME_FILES = (
+    "github.mjs", "manifest.json", "popup.css", "popup.html", "popup.mjs",
+    "icons/16.png", "icons/32.png", "icons/48.png", "icons/128.png",
+)
 
 
 def build(destination: Path) -> Path:

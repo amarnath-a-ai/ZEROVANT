@@ -1,0 +1,35 @@
+{% set project = "https://github.com/amarnath-a-ai/ZEROVANT" %}
+{% set docs = project ~ "/blob/1accf01a4de819240917908c9258fea383cc4601/" %}
+{% set downloads = project ~ "/releases/download/v1.1.0/" %}
+<section class="section" id="developer-tools" tabindex="-1" aria-labelledby="developer-tools-title">
+  <h2 id="developer-tools-title">Developer Tools</h2>
+  <p class="sub">Audit workflows locally, in GitHub Actions, or from your browser. Downloads are hosted on GitHub Releases.</p>
+  <div class="bento">
+    <article class="card glass c7">
+      <h3>Python CLI</h3>
+      <p>Download the wheel and install it with Python 3.11 or newer. On Windows use <code>py -m pip install ./zerovant-1.1.0-py3-none-any.whl</code>. On macOS or Linux use <code>python3 -m pip install ./zerovant-1.1.0-py3-none-any.whl</code>. Then run <code>zerovant scan .github/workflows</code>.</p>
+      <p><a href="{{ downloads }}zerovant-1.1.0-py3-none-any.whl">Download Python wheel</a> · <a href="{{ docs }}README.md#install-the-standalone-cli">CLI installation guide</a></p>
+    </article>
+    <article class="card glass c5">
+      <h3>GitHub Action</h3>
+      <p>Run the auditor in a job with <code>contents: read</code>. Start with the pinned example and save it under <code>.github/workflows/</code>.</p>
+      <p><a href="{{ docs }}deploy/zerovant-action.yml.example">Example workflow</a> · <a href="{{ docs }}docs/GITHUB_ACTION_INTEGRATION.md">Action integration guide</a></p>
+    </article>
+    <article class="card glass c7">
+      <h3>Chrome and Microsoft Edge</h3>
+      <p>Extract the ZIP. Open <code>chrome://extensions</code> or <code>edge://extensions</code>, enable Developer mode, then choose Load unpacked and select the folder containing <code>manifest.json</code>.</p>
+      {% if config.RENDER_REPOSITORY_PREVIEW %}
+      <p>Open the guest scanner from a public repository, then confirm the repository and revision before scanning.</p>
+      {% else %}
+      <p>The hosted preview accepts pasted YAML. Use the local scanner or CLI for repository scans initiated from the extension.</p>
+      {% endif %}
+      <p><a href="{{ downloads }}zerovant-extension-1.1.0.zip">Download extension ZIP</a> · <a href="{{ docs }}docs/BROWSER_EXTENSION.md">Chrome and Edge installation guide</a></p>
+    </article>
+    <article class="card glass c5">
+      <h3>Source, checksums and limitations</h3>
+      <p>Compare downloaded file hashes against the release checksums before installing. Static analysis flags workflow weaknesses and possible attack paths. Review every suggested fix against your workflow's intended behavior.</p>
+      <p><a href="{{ project }}">GitHub source</a> · <a href="{{ project }}/releases/tag/v1.1.0">v1.1.0 prerelease</a> · <a href="{{ downloads }}SHA256SUMS.txt">SHA-256 checksums</a></p>
+      <p><a href="{{ docs }}SECURITY.md">Security policy</a> · <a href="{{ docs }}CONTRIBUTING.md">Contributing guide</a></p>
+    </article>
+  </div>
+</section>

@@ -15,7 +15,8 @@
   <main class="account-panel {% block panel %}{% endblock %}">
     <nav class="account-navigation" aria-label="Platform">
       <a href="{{ url_for('home') }}"><strong>ZEROVANT</strong></a>
-      {% if not config.RENDER_YAML_PREVIEW %}<a href="{{ url_for('hosted.guide') }}">Documentation</a>{% endif %}
+      <a href="{{ url_for('home', _anchor='developer-tools') }}">Developer Tools</a>
+      {% if not config.RENDER_STATELESS_PREVIEW %}<a href="{{ url_for('hosted.guide') }}">Documentation</a>{% endif %}
       <button type="button" class="btn btn-icon theme-toggle-btn neo" aria-label="Toggle theme"><span class="theme-icon-container"></span></button>
     </nav>
     {% block content %}{% endblock %}

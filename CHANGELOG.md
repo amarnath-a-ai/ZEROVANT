@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 (unreleased)
+
+- Pin the container's libc6 and libc-bin security update to 2.41-12+deb13u6; application code and release wheel/extension contents are unchanged.
+- Prepare app-only authentication for bounded public GitHub REST scans, with the dedicated quota confirmed locally.
+- Add opt-in, in-popup extension scans and compact findings for the combined public scanner candidate.
+
+- Add an ephemeral guest security overview, severity and workflow filters, and verified GitHub Release download links in Developer Tools.
+- Support one explicitly selected workflow at a pinned commit in repository-enabled guest environments and carry the optional selection through the extension handoff.
+- Prepare a stateless public repository pilot with a shared scan limit, bounded GitHub traffic and upstream cooldown. The hosted trial rolled back after GitHub rate limiting. Local diagnostics distinguish the application budget from upstream throttling and cooldown.
+- Include the guest-form initialization fix merged after 1.1.0 and add branded Manifest V3 icons. The published v1.1.0 assets retain their original source.
+
 ## Next patch
 
 - Wait for the guest scanner's JSON handlers before enabling submission. This fix is outside the immutable 1.1.0 tag.

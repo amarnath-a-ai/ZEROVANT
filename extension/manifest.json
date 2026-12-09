@@ -1,16 +1,27 @@
 {
   "manifest_version": 3,
   "name": "ZEROVANT",
-  "version": "1.1.0",
-  "description": "Open a GitHub Actions audit in the ZEROVANT scanner.",
+  "version": "1.2.0",
+  "description": "Scan public GitHub Actions workflows and review security findings in the popup.",
   "permissions": [
     "activeTab"
   ],
+  "optional_host_permissions": ["https://zerovant-restricted-pilot.onrender.com/*"],
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
   "action": {
     "default_title": "ZEROVANT",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src https://zerovant-restricted-pilot.onrender.com"
   }
 }
