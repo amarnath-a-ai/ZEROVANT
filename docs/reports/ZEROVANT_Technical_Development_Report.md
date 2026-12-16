@@ -12,6 +12,71 @@
 
 <!-- report-cover-end -->
 
+## Research addendum for candidate review
+
+The immutable experimental baseline is ZEROVANT v1.2.1 at
+`f9a310834bb9774baea0c20375befd312168544a`. The local research candidate adds
+bounded symbolic provenance to R004 for supported environment and output
+transfers, leaving all 32 rule identifiers, ten chain definitions and risk
+scoring intact. Two known advisory misses became development regressions.
+
+Frozen reference results were 260 matched, 29 unmatched and zero missed labels,
+with 89.97% precision, 100% recall and 94.72% F1. Two new externally labeled
+vulnerability/patch pairs produced two detections and two correct negative
+decisions under both versions after aligning diagnostic locations. Independent
+cross-step recall remains unmeasured. The initial location-mapping result and its
+correction are retained. Paired exact-source measurement found a corpus median
+of 159.453 ms for v1.2.1 and 163.021 ms for the candidate.
+
+The verification record includes 860 general Python tests, 30 disposable
+PostgreSQL tests and six extension tests. See `docs/research/RESULTS.md` for
+comparators, performance, raw evidence and reproducibility, `SEMANTICS.md` for
+semantic limits, `TRACEABILITY.md` for gap status and `PAPER.md` for the
+research manuscript. The six-paper IEEE bibliography and access limits are
+recorded in `BIBLIOGRAPHY.md` and `LITERATURE.md`. Research was local, with INR 0
+expenditure and no external account or production changes.
+
+The final refinement tested two additional, previously unused cross-step
+advisories on frozen commit `60d1b59976a451abcfb8e2257dcd64a968fa5330`.
+Advisory-specific scoring found zero detections, two misses and two patched
+controls without matched findings. A general artifact warning appeared on
+both revisions of one family. Command-file record integrity and cross-workflow
+artifact provenance remain unresolved. The two known gains remain development
+evidence.
+
+The new optional SBOM path check compares literal JSON paths between adjacent
+generation and attestation steps using documented action inputs. The nine
+regression cases cover mismatches, matching paths and excluded inputs.
+Discrepancies are configuration evidence and do not affect risk scores.
+See `docs/research/ORIGINALITY_REVIEW.md` for citation verification, attribution
+and separation of prior work, original findings and future proposals.
+The final refinement passed 869 main Python tests, 30 separate disposable
+PostgreSQL tests, six extension tests and Ruff.
+
+A subsequent focused cycle added optional evidence for raw command-file sibling
+record writes and named artifact producer-to-checkout relationships. Thirteen
+authored controls passed. Both original cross-step misses remained unresolved
+when reused as development cases. The archived unseen evaluation was retained.
+The 90-input performance comparison returned 289 scored findings in each mode.
+Median time rose from 163.807 ms to 165.569 ms with the optional checks.
+The consolidated suite passed 882 Python tests and Ruff, with the PostgreSQL
+module skipped for lack of a disposable database connection in that run.
+See `docs/research/BOUNDARY_REFINEMENT.md` for the mechanism, reproducibility
+and comparator scope. The optional checks were kept outside standard scanning.
+
+The final architectural assessment defers both end-to-end mechanisms.
+Command-file integrity requires a shell and file-provenance model with
+interpreter-specific semantics. Artifact provenance requires revision-aware
+producer and consumer modeling with explicit trust evidence. Additional
+detectors were outside this final review.
+
+Final verification passed 912 unique Python tests, comprising 882 main-suite
+and 30 disposable PostgreSQL tests. Six extension contract tests, an offline
+unpacked Chromium popup smoke test and Ruff passed. The earlier 899 combined
+tests preceded thirteen boundary controls. The intervening 882 count covered
+the main suite alone. See the consolidated report in
+`docs/research/COMPLETION_REPORT.md` for evidence boundaries and academic deliverables.
+
 ## Executive summary
 
 ZEROVANT reads GitHub Actions workflow files as data and reports security misconfigurations, how those misconfigurations interact, and ways to reduce the risk. Its original local scanner now also supports an opt-in hosted runtime with PostgreSQL workspaces, guest scanning, and adapters for GitHub and Google sign-in. The GitHub App integration separates access to a repository from the identity used to sign in.

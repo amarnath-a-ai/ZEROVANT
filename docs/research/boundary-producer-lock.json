@@ -1,0 +1,12 @@
+{
+  "before": {
+    "sha256": "9271429ea031f270bc8fc635d4906fe6eb9b3075c5229a211d804f84ea7159bf",
+    "path": ".github/workflows/rebuild-dist.yml",
+    "url": "https://raw.githubusercontent.com/actions/attest/60c80190bb1a4fb35e5724ede753db5656412b68/.github/workflows/rebuild-dist.yml"
+  },
+  "after": {
+    "sha256": "b65dd46cd264b06aac520d7f80ec2adb464b016aa4a2ad5c12ac4a24ddd4920b",
+    "path": ".github/workflows/rebuild-dist.yml",
+    "url": "https://raw.githubusercontent.com/actions/attest/df58aac46d81704f082eb59b10ad9eb894077126/.github/workflows/rebuild-dist.yml"
+  }
+}

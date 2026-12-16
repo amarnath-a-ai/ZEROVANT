@@ -34,6 +34,14 @@ The demo builds a disposable local layout using the project's existing synthetic
 
 ## Install the standalone CLI
 
+For the local research review build, install the supplied
+`zerovant-1.3.0rc1-py3-none-any.whl` with `python -m pip install ./zerovant-1.3.0rc1-py3-none-any.whl`.
+Use a Python 3.11 virtual environment. Verify the archive against the accompanying
+`SHA256SUMS.txt` before installing. The current public browser extension and
+Developer Tools downloads remain the verified
+[v1.2.1 prerelease](https://github.com/amarnath-a-ai/ZEROVANT/releases/tag/v1.2.1).
+See the [release scope and benchmark limits](docs/research/RELEASE_SCOPE.md).
+
 From a checkout containing Phase C, use Python 3.11:
 
 ```powershell

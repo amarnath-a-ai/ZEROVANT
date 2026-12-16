@@ -1,0 +1,53 @@
+[
+  {
+    "id": "release-check",
+    "variant": "before",
+    "workflows": 1,
+    "command_records": [],
+    "artifacts": [],
+    "zizmor_categories": [
+      "adhoc-packages",
+      "artipacked",
+      "unpinned-uses"
+    ],
+    "actionlint_categories": []
+  },
+  {
+    "id": "release-check",
+    "variant": "after",
+    "workflows": 1,
+    "command_records": [],
+    "artifacts": [],
+    "zizmor_categories": [
+      "adhoc-packages",
+      "artipacked",
+      "unpinned-uses"
+    ],
+    "actionlint_categories": []
+  },
+  {
+    "id": "commit-dist",
+    "variant": "before",
+    "workflows": 2,
+    "command_records": [],
+    "artifacts": [],
+    "zizmor_categories": [
+      "artipacked",
+      "dangerous-triggers",
+      "template-injection"
+    ],
+    "actionlint_categories": []
+  },
+  {
+    "id": "commit-dist",
+    "variant": "after",
+    "workflows": 2,
+    "command_records": [],
+    "artifacts": [],
+    "zizmor_categories": [
+      "artipacked",
+      "dangerous-triggers"
+    ],
+    "actionlint_categories": []
+  }
+]

@@ -494,6 +494,7 @@ class WorkflowLoader:
         needs: list[str] = []
         steps: list[Step] = []
         job_env: dict[str, Any] = {}
+        job_outputs: dict[str, Any] = {}
         uses: str = ""
         action_ref: ParsedUses | None = None
         secrets: Any = None
@@ -596,6 +597,10 @@ class WorkflowLoader:
                 if isinstance(defaults, dict) and isinstance(defaults.get("run"), dict):
                     job_shell = str(defaults["run"].get("shell", ""))
 
+            elif k == "outputs":
+                output_values, _ = _node_to_python(v_node)
+                if isinstance(output_values, dict):
+                    job_outputs = output_values
             elif k == "steps":
                 if isinstance(v_node, yaml.SequenceNode):
                     steps = self._build_steps(v_node)
@@ -630,6 +635,7 @@ class WorkflowLoader:
             services_line=services_line,
             default_shell=job_shell,
             end_line=job_node.end_mark.line,
+            outputs=job_outputs,
         )
 
     def _build_steps(self, steps_node: yaml.SequenceNode) -> list[Step]:
@@ -642,6 +648,7 @@ class WorkflowLoader:
                 continue
 
             name = ""
+            step_id = ""
             uses = ""
             uses_line: int | None = None
             run = ""
@@ -661,6 +668,8 @@ class WorkflowLoader:
                     n_val, _ = _node_to_python(v_node)
                     if n_val is not None:
                         name = str(n_val)
+                elif k == "id":
+                    step_id = str(v_node.value) if isinstance(v_node, yaml.ScalarNode) else ""
                 elif k == "uses":
                     u_val, _ = _node_to_python(v_node)
                     if u_val is not None:
@@ -696,6 +705,7 @@ class WorkflowLoader:
             steps.append(
                 Step(
                     name=name,
+                    id=step_id,
                     uses=uses,
                     run=run,
                     with_params=with_params,

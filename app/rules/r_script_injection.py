@@ -6,6 +6,7 @@ from app.config import UNTRUSTED_CONTEXT_PATTERNS
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
 from app.rules.context import effective_env
+from app.rules.dataflow import flow_interpolations
 
 # Additional regex matching any ${{ github.event.* }} context containing user-controllable input
 GENERIC_UNTRUSTED_INJECTION = re.compile(
@@ -65,16 +66,18 @@ class ScriptInjectionRule(BaseRule):
             return []
 
         findings: list[Finding] = []
+        flows = flow_interpolations(workflow, _untrusted_environment_binding)
 
         for job_id, job in workflow.jobs.items():
             if job.uses:
                 continue
 
-            for step in job.steps:
+            for index, step in enumerate(job.steps):
                 if not step.run:
                     continue
 
                 matched_expressions: list[str] = []
+                matched_expressions.extend(flows.get((job_id, index), []))
 
                 # Check specific untrusted context patterns
                 for pattern in UNTRUSTED_CONTEXT_PATTERNS:

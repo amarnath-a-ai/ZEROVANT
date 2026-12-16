@@ -1,0 +1,216 @@
+{
+  "baseline": {
+    "samples": [
+      {
+        "ms": 156.2457,
+        "findings": 289,
+        "peak_working_set_bytes": 45776896
+      },
+      {
+        "ms": 157.1768,
+        "findings": 289,
+        "peak_working_set_bytes": 45928448
+      },
+      {
+        "ms": 153.6086,
+        "findings": 289,
+        "peak_working_set_bytes": 45711360
+      },
+      {
+        "ms": 162.3683,
+        "findings": 289,
+        "peak_working_set_bytes": 45936640
+      },
+      {
+        "ms": 156.1723,
+        "findings": 289,
+        "peak_working_set_bytes": 45989888
+      },
+      {
+        "ms": 162.9976,
+        "findings": 289,
+        "peak_working_set_bytes": 45711360
+      },
+      {
+        "ms": 158.8862,
+        "findings": 289,
+        "peak_working_set_bytes": 45817856
+      },
+      {
+        "ms": 158.4215,
+        "findings": 289,
+        "peak_working_set_bytes": 45858816
+      },
+      {
+        "ms": 161.684,
+        "findings": 289,
+        "peak_working_set_bytes": 45838336
+      },
+      {
+        "ms": 155.5206,
+        "findings": 289,
+        "peak_working_set_bytes": 45330432
+      },
+      {
+        "ms": 165.68,
+        "findings": 289,
+        "peak_working_set_bytes": 45858816
+      },
+      {
+        "ms": 161.7399,
+        "findings": 289,
+        "peak_working_set_bytes": 45719552
+      },
+      {
+        "ms": 160.0911,
+        "findings": 289,
+        "peak_working_set_bytes": 45522944
+      },
+      {
+        "ms": 163.789,
+        "findings": 289,
+        "peak_working_set_bytes": 45928448
+      },
+      {
+        "ms": 157.7613,
+        "findings": 289,
+        "peak_working_set_bytes": 45662208
+      },
+      {
+        "ms": 158.8177,
+        "findings": 289,
+        "peak_working_set_bytes": 45711360
+      },
+      {
+        "ms": 154.6175,
+        "findings": 289,
+        "peak_working_set_bytes": 45690880
+      },
+      {
+        "ms": 160.0191,
+        "findings": 289,
+        "peak_working_set_bytes": 45789184
+      },
+      {
+        "ms": 160.5123,
+        "findings": 289,
+        "peak_working_set_bytes": 45682688
+      },
+      {
+        "ms": 160.4987,
+        "findings": 289,
+        "peak_working_set_bytes": 45711360
+      }
+    ],
+    "median_ms": 159.45265,
+    "p95_ms": 163.789,
+    "median_peak_working_set_bytes": 45748224.0
+  },
+  "research": {
+    "samples": [
+      {
+        "ms": 158.8682,
+        "findings": 289,
+        "peak_working_set_bytes": 45932544
+      },
+      {
+        "ms": 164.5109,
+        "findings": 289,
+        "peak_working_set_bytes": 45969408
+      },
+      {
+        "ms": 162.0476,
+        "findings": 289,
+        "peak_working_set_bytes": 45920256
+      },
+      {
+        "ms": 163.5046,
+        "findings": 289,
+        "peak_working_set_bytes": 45993984
+      },
+      {
+        "ms": 163.37,
+        "findings": 289,
+        "peak_working_set_bytes": 45604864
+      },
+      {
+        "ms": 162.4705,
+        "findings": 289,
+        "peak_working_set_bytes": 45965312
+      },
+      {
+        "ms": 160.2752,
+        "findings": 289,
+        "peak_working_set_bytes": 45928448
+      },
+      {
+        "ms": 168.7715,
+        "findings": 289,
+        "peak_working_set_bytes": 46043136
+      },
+      {
+        "ms": 159.7491,
+        "findings": 289,
+        "peak_working_set_bytes": 45969408
+      },
+      {
+        "ms": 162.6726,
+        "findings": 289,
+        "peak_working_set_bytes": 45936640
+      },
+      {
+        "ms": 161.3489,
+        "findings": 289,
+        "peak_working_set_bytes": 45891584
+      },
+      {
+        "ms": 164.2067,
+        "findings": 289,
+        "peak_working_set_bytes": 45596672
+      },
+      {
+        "ms": 165.0979,
+        "findings": 289,
+        "peak_working_set_bytes": 45973504
+      },
+      {
+        "ms": 167.4219,
+        "findings": 289,
+        "peak_working_set_bytes": 45981696
+      },
+      {
+        "ms": 160.9497,
+        "findings": 289,
+        "peak_working_set_bytes": 45973504
+      },
+      {
+        "ms": 161.0171,
+        "findings": 289,
+        "peak_working_set_bytes": 45961216
+      },
+      {
+        "ms": 164.9773,
+        "findings": 289,
+        "peak_working_set_bytes": 45936640
+      },
+      {
+        "ms": 164.8888,
+        "findings": 289,
+        "peak_working_set_bytes": 45957120
+      },
+      {
+        "ms": 160.2862,
+        "findings": 289,
+        "peak_working_set_bytes": 45600768
+      },
+      {
+        "ms": 164.8671,
+        "findings": 289,
+        "peak_working_set_bytes": 45928448
+      }
+    ],
+    "median_ms": 163.0213,
+    "p95_ms": 167.4219,
+    "median_peak_working_set_bytes": 45946880.0
+  }
+}
