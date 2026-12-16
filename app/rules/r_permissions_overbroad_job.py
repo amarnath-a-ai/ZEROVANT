@@ -49,7 +49,13 @@ class PermissionsOverbroadJobRule(BaseRule):
             if job.permissions == "write-all":
                 write_scopes = ["write-all"]
             elif isinstance(job.permissions, dict):
-                write_scopes = [k for k, v in job.permissions.items() if v == "write"]
+                # OIDC token minting is represented as ``id-token: write`` by
+                # GitHub, but it does not grant repository mutation rights.
+                # Its trust boundary is checked by oidc-write-untrusted.
+                write_scopes = [
+                    k for k, v in job.permissions.items()
+                    if k != "id-token" and v == "write"
+                ]
 
             if not write_scopes:
                 continue

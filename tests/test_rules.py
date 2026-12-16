@@ -771,7 +771,7 @@ jobs:
 
 
 def test_r17_workflow_run_untrusted_artifact_detection():
-    """Rule 17 (workflow-run-untrusted-artifact): Detects download-artifact in workflow_run."""
+    """Rule 17 detects an artifact downloaded and executed in workflow_run."""
     loader = WorkflowLoader()
     rule = WorkflowRunUntrustedArtifactRule()
 
@@ -788,6 +788,7 @@ jobs:
       - uses: actions/download-artifact@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
           name: untrusted-bin
+      - run: bash ./untrusted-bin/process.sh
 """
     res = loader.load_string(vuln_yaml, file_path="wf_run.yml")
     findings = rule.evaluate(res.workflow)
