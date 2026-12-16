@@ -12,6 +12,30 @@
 
 <!-- report-cover-end -->
 
+## Research addendum for candidate review
+
+The immutable experimental baseline is ZEROVANT v1.2.1 at
+`f9a310834bb9774baea0c20375befd312168544a`. The local research candidate adds
+bounded symbolic provenance to R004 for supported environment and output
+transfers, leaving all 32 rule identifiers, ten chain definitions and risk
+scoring intact. Two known advisory misses became development regressions.
+
+Frozen reference results were 260 matched, 29 unmatched and zero missed labels,
+with 89.97% precision, 100% recall and 94.72% F1. Two new externally labeled
+vulnerability/patch pairs produced two detections and two correct negative
+decisions under both versions after aligning diagnostic locations. Independent
+cross-step recall remains unmeasured. The initial location-mapping result and its
+correction are retained. Paired exact-source measurement found a corpus median
+of 159.453 ms for v1.2.1 and 163.021 ms for the candidate.
+
+The verification record includes 860 general Python tests, 30 disposable
+PostgreSQL tests and six extension tests. See `docs/research/RESULTS.md` for
+comparators, performance, raw evidence and reproducibility, `SEMANTICS.md` for
+semantic limits, `TRACEABILITY.md` for gap status and `PAPER.md` for the
+research manuscript. The six-paper IEEE bibliography and access limits are
+recorded in `BIBLIOGRAPHY.md` and `LITERATURE.md`. Research was local, with INR 0
+expenditure and no external account or production changes.
+
 ## Executive summary
 
 ZEROVANT reads GitHub Actions workflow files as data and reports security misconfigurations, how those misconfigurations interact, and ways to reduce the risk. Its original local scanner now also supports an opt-in hosted runtime with PostgreSQL workspaces, guest scanning, and adapters for GitHub and Google sign-in. The GitHub App integration separates access to a repository from the identity used to sign in.

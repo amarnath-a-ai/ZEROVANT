@@ -1,0 +1,128 @@
+{
+  "cases": [
+    {
+      "id": "tapo",
+      "split": "external",
+      "variant": "before",
+      "expected": true,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 2,
+        "R002": 2,
+        "R004": 1,
+        "R010": 2,
+        "missing-timeout": 2,
+        "secret-to-unpinned-action": 1
+      },
+      "zizmor": true,
+      "zizmor_rule_counts": {
+        "excessive-permissions": 3,
+        "template-injection": 2,
+        "unpinned-uses": 2
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {
+        "expression": 1
+      }
+    },
+    {
+      "id": "tapo",
+      "split": "external",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 3,
+        "R010": 2,
+        "missing-timeout": 2,
+        "secret-to-unpinned-action": 1
+      },
+      "zizmor": false,
+      "zizmor_rule_counts": {
+        "excessive-permissions": 1,
+        "unpinned-uses": 3
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "cross-platform",
+      "split": "external",
+      "variant": "before",
+      "expected": true,
+      "zerovant": true,
+      "zerovant_rule_counts": {
+        "R001": 3,
+        "R002": 1,
+        "R004": 1,
+        "R010": 2,
+        "secret-to-unpinned-action": 1
+      },
+      "zizmor": true,
+      "zizmor_rule_counts": {
+        "dangerous-triggers": 1,
+        "excessive-permissions": 1,
+        "superfluous-actions": 1,
+        "template-injection": 1,
+        "unpinned-uses": 3
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {
+        "action": 1
+      }
+    },
+    {
+      "id": "cross-platform",
+      "split": "external",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 3,
+        "R002": 1,
+        "R010": 2,
+        "secret-to-unpinned-action": 1
+      },
+      "zizmor": false,
+      "zizmor_rule_counts": {
+        "dangerous-triggers": 1,
+        "excessive-permissions": 1,
+        "superfluous-actions": 1,
+        "unpinned-uses": 3
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {
+        "action": 1
+      }
+    }
+  ],
+  "metrics": {
+    "zerovant": {
+      "tn": 2,
+      "tp": 1,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6667
+    },
+    "zizmor": {
+      "tn": 2,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "actionlint": {
+      "tn": 2,
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  }
+}

@@ -1,5 +1,10 @@
 # Changelog
 
+## Local research candidate
+
+- Add bounded cross-step provenance to R004.
+- Record reproducible holdout, baseline, comparative and performance evidence.
+
 ## 1.2.1 candidate
 
 - Detect untrusted event data interpolated back into script source through a known environment binding. Recognize pull request merge refs in checkout and use job and step guards to exclude unreachable checkout paths.

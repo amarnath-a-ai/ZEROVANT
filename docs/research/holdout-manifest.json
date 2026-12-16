@@ -1,0 +1,48 @@
+[
+  {
+    "id": "tapo",
+    "split": "external",
+    "path": ".github/workflows/issues.yml",
+    "source": "https://github.com/JurajNyiri/HomeAssistant-Tapo-Control/security/advisories/GHSA-xccg-43hx-c846",
+    "rule": "R004",
+    "before": {
+      "url": "https://raw.githubusercontent.com/JurajNyiri/HomeAssistant-Tapo-Control/e66f4a3579e4facf13d1d6421f7a1cf887b79d83/.github/workflows/issues.yml",
+      "sha256": "7ec14bc10ff137da1975ee78b66d0cf0077fd3701e885f1a146071f6e82564c4",
+      "lines": [
+        20,
+        23
+      ]
+    },
+    "after": {
+      "url": "https://raw.githubusercontent.com/JurajNyiri/HomeAssistant-Tapo-Control/2a3b80ff128ddf4f410c97dd47a94343792ce43c/.github/workflows/issues.yml",
+      "sha256": "e9d2ea3e4ca3ff461c526b78a5758409cf44e06c6d0827c3a532b428c0a19abc",
+      "lines": [
+        1,
+        48
+      ]
+    }
+  },
+  {
+    "id": "cross-platform",
+    "split": "external",
+    "path": ".github/workflows/release.yml",
+    "source": "https://github.com/cross-platform-actions/action/security/advisories/GHSA-928q-63gf-mc2x",
+    "rule": "R004",
+    "before": {
+      "url": "https://raw.githubusercontent.com/cross-platform-actions/action/bcdb759ae59f6d9ea1a34a6e56b91e850ab20883/.github/workflows/release.yml",
+      "sha256": "daa16f85940db3e2ef71c9be7a5508242e55616433b63598b067def639ebf03b",
+      "lines": [
+        1,
+        46
+      ]
+    },
+    "after": {
+      "url": "https://raw.githubusercontent.com/cross-platform-actions/action/ea726d530dccdfcb938df8b87a9bc1cdea564019/.github/workflows/release.yml",
+      "sha256": "6454a28484660d971411c48b35e6b0fcdd99e1dbfaefcb4003a10f59cb3f77d8",
+      "lines": [
+        1,
+        48
+      ]
+    }
+  }
+]

@@ -60,6 +60,7 @@ class Step:
     continue_on_error_line: int | None = None
     shell: str = ""
     end_line: int | None = None
+    id: str = ""
 
 
 @dataclass
@@ -95,6 +96,7 @@ class Job:
     services_line: int | None = None
     default_shell: str = ""
     end_line: int | None = None
+    outputs: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass

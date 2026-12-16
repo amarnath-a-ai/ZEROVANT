@@ -1,5 +1,50 @@
 # ZEROVANT public development checkpoints
 
+## Research candidate review checkpoint
+
+The six core IEEE journal references and evidence mappings are in
+`docs/research/BIBLIOGRAPHY.md`, `LITERATURE.md` and `TRACEABILITY.md`.
+Two new public advisory and patch pairs were scored as inert YAML. Both v1.2.1
+and research detected the two positives and cleared the two patched controls.
+The original and corrected line mapping outcomes are retained. The holdout does
+not assess novel cross-step recall. The known two recovered cross-step misses
+are development evidence only. Twenty alternating source comparisons measured
+159.453 ms versus 163.021 ms median. See `docs/research/RESULTS.md`, the saved JSON,
+the manuscript and the technical report addendum. The production candidate and
+published releases remain outside this local research change. INR 0 spent.
+
+## Research continuation — 16 December 2026
+
+Production candidate and live deployment untouched. Research remains on
+research/context-aware-security with preserved uncommitted work. IEEE journal
+selection and publisher access limits are recorded in docs/research/LITERATURE.md;
+seven-entry bibliography in BIBLIOGRAPHY.md. Six journal identities are supported
+by publisher records/DOI metadata; complete full-text methodology extraction is
+still pending and must not be claimed complete.
+
+Bounded nested expression traversal and an adversarial regression added to the
+existing cross-step R004 implementation. Consolidated suite: 860 passed, one
+database module skipped; separate disposable PostgreSQL 17 suite: 30 passed in
+37.99s; six Node extension tests passed; Ruff and diff checks passed. Database
+setup initially failed because the test role lacked the required group and its
+PostgreSQL 17 inheritance option; corrected only in the disposable instance,
+then used a fresh test database. No application security checks were weakened.
+The disposable container was stopped after verification. Unique Python tests:
+890; do not add overlapping targeted tests again.
+
+Frozen reference remains TP260/unmatched29/FN0, P89.97/R100/F1 94.72. Advisory
+development regression is now TP5/FP0/FN0 on the original evaluation split;
+known misses used for tuning mean this is not independent evidence. Offline
+zizmor/actionlint comparison and 20-repeat performance ablation are saved in
+docs/research; full provenance median overhead about 1.46% on frozen inputs.
+See RESULTS.md for caveats and exact results. No 95% precision claim.
+
+Next: freeze reviewed data-flow source before acquiring a new hash-locked holdout;
+finish author-acknowledged paper limitations and traceability; review conditional
+and symbolic-file semantics; measure exact baseline timing/RSS; consolidate
+technical report after those gates. Do not retune on final holdout. No research
+push, release or deployment authorized. INR 0 spent.
+
 | Track | Verified scope |
 | --- | --- |
 | A | Shared 32-rule backend, secret redaction, TLS and filesystem rules, contextual analysis and versioned results. |
