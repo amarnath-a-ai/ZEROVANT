@@ -45,6 +45,17 @@ provenance. The SBOM prototype establishes literal configuration discrepancies
 within its supported pattern. It leaves dynamic paths, artifact existence and
 signature validity unresolved. See the [originality and citation review](ORIGINALITY_REVIEW.md).
 
+## Follow-up investigation
+
+We added two optional static evidence checks to study sibling record replacement
+and artifact-to-checkout provenance. They retain the production rule inventory
+and scoring and operate only on parsed models. Thirteen authored cases exercise
+the supported patterns and boundaries. The two prior external stress cases
+became development data for this follow-up. Both advisory-specific mechanisms
+still elude the bounded checks. This result limits the contribution to evidence
+for a small set of observable patterns. It leaves independent validation and
+the two end-to-end mechanisms open. See [focused methods](BOUNDARY_REFINEMENT.md).
+
 ## Related work
 
 Pipeline trust boundaries and contextual reporting motivate the problem [1, 5].

@@ -1,5 +1,15 @@
 # ZEROVANT public development checkpoints
 
+## Focused boundary evidence refinement
+
+The follow-up to dfc8cdf adds two optional static evidence checks. Thirteen
+authored controls and 882 main-suite tests passed. PostgreSQL skipped in this
+run, and Ruff passed. Both recorded external misses remain open after their
+development rerun. The original unseen evidence was preserved. The 90-input
+paired experiment retained 289 scored findings in both modes, with 163.807 ms
+default and 165.569 ms opt-in median. See docs/research/BOUNDARY_REFINEMENT.md.
+No new holdout or release claim. Expenditure INR 0.
+
 ## Final research refinement
 
 Exact frozen analyzer 60d1b59976a451abcfb8e2257dcd64a968fa5330 missed both

@@ -53,6 +53,17 @@ and separation of prior work, original findings and future proposals.
 The final refinement passed 869 main Python tests, 30 separate disposable
 PostgreSQL tests, six extension tests and Ruff.
 
+A subsequent focused cycle added optional evidence for raw command-file sibling
+record writes and named artifact producer-to-checkout relationships. Thirteen
+authored controls passed. Both original cross-step misses remained unresolved
+when reused as development cases. The archived unseen evaluation was retained.
+The 90-input performance comparison returned 289 scored findings in each mode.
+Median time rose from 163.807 ms to 165.569 ms with the optional checks.
+The consolidated suite passed 882 Python tests and Ruff, with the PostgreSQL
+module skipped for lack of a disposable database connection in that run.
+See `docs/research/BOUNDARY_REFINEMENT.md` for the mechanism, reproducibility
+and comparator scope. The optional checks were kept outside standard scanning.
+
 ## Executive summary
 
 ZEROVANT reads GitHub Actions workflow files as data and reports security misconfigurations, how those misconfigurations interact, and ways to reduce the risk. Its original local scanner now also supports an opt-in hosted runtime with PostgreSQL workspaces, guest scanning, and adapters for GitHub and Google sign-in. The GitHub App integration separates access to a repository from the identity used to sign in.

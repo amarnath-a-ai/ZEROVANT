@@ -37,3 +37,12 @@ for existing coverage and did not measure a novel cross-step recall gain.
 The subsequent cross-step audit found **unresolved** output-record integrity and
 artifact-to-branch provenance. Both misses are recorded in RESULTS.md. No
 engine changes were made to fit either external pair.
+
+## Focused refinement
+
+| Gap | Evidence and implementation | Remaining limitation |
+|---|---|---|
+| Command-file record integrity | GitHub documents line-delimited command-file records. `command_record_evidence` links a recognized raw write to a previously observed sibling key and an evaluation sink. Six authored controls cover both channels and safe alternatives. | **Partially addressed.** The GHSL-2026-229 development repeat still misses the source and interpreter transitions. |
+| Cross-workflow artifact provenance | GitHub documents workflow-run identities and artifact linkage. `artifact_boundary_evidence` requires the named producer, matching single-file artifact, triggering run, explicit write permission and observed checkout input. Seven authored controls cover exact evidence and abstention. | **Partially addressed.** GHSL-2026-225 still misses the full path with both workflows supplied. |
+
+See [focused refinement methods and data](BOUNDARY_REFINEMENT.md).
