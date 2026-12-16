@@ -1,0 +1,34 @@
+[
+  {
+    "id": "release-check",
+    "path": ".github/workflows/release-check.yml",
+    "advisory": "https://securitylab.github.com/advisories/GHSL-2026-229_ipdxco_unified-github-workflows/",
+    "patched_ref": "v1.0.44",
+    "files": {
+      "before": {
+        "url": "https://raw.githubusercontent.com/ipdxco/unified-github-workflows/e08e90c46d931f457e5d8e292ffa988c0c0b5b70/.github/workflows/release-check.yml",
+        "sha256": "d56ce4c62b99aa942c1e2b301444aa7a44394937e0d4b70152dcf585f83ce95a"
+      },
+      "after": {
+        "url": "https://raw.githubusercontent.com/ipdxco/unified-github-workflows/9f5f9a1d74ef7b0b2b843545aa8a2c675fe52eb1/.github/workflows/release-check.yml",
+        "sha256": "5679a510164e9508dc82dd6b622e337abb8fa905670055dad4523ad4035a1786"
+      }
+    }
+  },
+  {
+    "id": "commit-dist",
+    "path": ".github/workflows/commit-dist.yml",
+    "advisory": "https://securitylab.github.com/advisories/GHSL-2026-225_actions_attest/",
+    "patched_ref": "df58aac",
+    "files": {
+      "before": {
+        "url": "https://raw.githubusercontent.com/actions/attest/60c80190bb1a4fb35e5724ede753db5656412b68/.github/workflows/commit-dist.yml",
+        "sha256": "42d07de2fd3e4a6f1e2bdb76e6313b4d82f02dcccbd9265fbb89f9473f13e053"
+      },
+      "after": {
+        "url": "https://raw.githubusercontent.com/actions/attest/df58aac46d81704f082eb59b10ad9eb894077126/.github/workflows/commit-dist.yml",
+        "sha256": "91fc55400089a3ca572e7cd07b005dc1f7f37e9edf45899bb404e25a483b38fe"
+      }
+    }
+  }
+]

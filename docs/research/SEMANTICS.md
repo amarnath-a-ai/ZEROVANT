@@ -19,3 +19,10 @@ No behavior changes were made after selecting the holdout. Misalignment in
 diagnostic line mapping was corrected using the published vulnerable range and its
 YAML block header, with both score versions retained. The scanner's held-out
 false-negative count therefore depends on the documented location convention.
+
+The second holdout tested distinct cross-step mechanisms. The frozen analyzer
+missed both: one requires modeling command-file record integrity and an
+interpreter's arguments, and the other requires tracking untrusted artifact
+metadata into a privileged branch operation. A general artifact warning occurs
+on both sides of the second pair. These limitations stay out of the supported
+provenance claim. See [the new holdout](RESULTS.md#unseen-cross-step-advisory-audit).

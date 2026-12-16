@@ -109,3 +109,53 @@ working set. Each mode returned 289 findings.
 Median runtime increased 2.24%. Windows peak working set includes Python startup
 and warmup. The feature ablation above isolates provenance within the research
 source. Neither measurement estimates hosted latency or resource capacity.
+
+## Unseen cross-step advisory audit
+
+The engine was frozen at commit `60d1b59976a451abcfb8e2257dcd64a968fa5330`
+before selecting two unused families. Maintainer fixes identify the patched
+revisions. Four workflow snapshots were pinned by commit and SHA-256 before
+scanning. No workflow code ran. The audited unit is the advisory mechanism,
+which requires linking the untrusted producer and affected consumer. A generic
+warning on the same workflow remains a separate observation.
+
+| Advisory | Frozen analyzer, vulnerable revision | Frozen analyzer, patched revision |
+|---|---|---|
+| [GHSL-2026-229](https://securitylab.github.com/advisories/GHSL-2026-229_ipdxco_unified-github-workflows/) | Missed output-record integrity and downstream interpreter use. No mapped cross-step finding. | No matched advisory mechanism |
+| [GHSL-2026-225](https://securitylab.github.com/advisories/GHSL-2026-225_actions_attest/) | Missed artifact metadata flowing to the privileged branch operation. Generic workflow artifact warning at line 34. | No matched advisory mechanism. Same generic warning at line 45 |
+
+Strict advisory-specific counts are TP 0, FN 2, FP 0 and TN 2. Observed recall
+is 0/2, precision is undefined and F1 is 0. The two families stress different
+semantics and yield no population estimate. The patched controls establish the
+absence of a matching alert, with no attribution of fix effectiveness to scanner
+silence. The frozen analyzer was held fixed after scoring. The subsequent SBOM
+check is separate from this analyzer and its metrics.
+
+Reproduce from the stated commit by using the evaluator from this branch as
+a script through `runpy.run_path` from the frozen checkout. First run
+`python -m benchmark.research_cross_step <folder> --acquire` and compare the
+generated manifest against `cross-step-manifest.json`. Then evaluate with
+`<folder> --output <result.json>`. The evaluator rechecks every hash and emits
+only rule IDs and line numbers. The saved output is `cross-step-results.json`.
+
+## SBOM configuration prototype
+
+The optional `app.sbom_paths.check_sbom_paths(workflow)` check compares explicit
+JSON output and input paths for adjacent, unconditional same-job steps using
+Anchore generation and GitHub attestation. It returns producer/consumer source
+lines only. It neither opens local artifact paths nor modifies scoring or reports
+from the default analyzer. Conditional steps, dynamic expressions, globs,
+ambiguous paths and non-adjacent steps fall outside the comparison. Different
+literal paths are a discrepancy to review, since an attestation can intentionally
+consume another file. Existing file contents and signatures are unverified.
+
+Use `pytest -q tests/test_sbom_paths.py` to reproduce the positive discrepancy and
+eight negative controls. The action contracts are in
+[Anchore's action metadata](https://github.com/anchore/sbom-action/blob/main/action.yml)
+and [GitHub's attestation documentation](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations).
+
+Final refinement regression on Python 3.11.9 passed 869 main-suite tests in
+118.23 seconds. The main run skipped the PostgreSQL module, which passed
+all 30 tests separately against disposable PostgreSQL 17 in 37.84 seconds.
+This is 899 unique Python tests. Six Node extension contract tests and Ruff
+passed. The nine SBOM cases are included in the main-suite count.

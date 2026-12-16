@@ -2,6 +2,9 @@
 
 ## Local research candidate
 
+- Add an optional SBOM path discrepancy check for documented adjacent action pairs.
+- Record two unseen cross-step advisory misses and the academic citation review.
+
 - Add bounded cross-step provenance to R004.
 - Record reproducible holdout, baseline, comparative and performance evidence.
 

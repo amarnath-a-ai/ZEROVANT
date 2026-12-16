@@ -1,4 +1,4 @@
-# IEEE-style bibliography
+# Formal IEEE journal bibliography
 
 Journal issue years are used below; DOI years may identify earlier online publication. Metadata verification does not imply full-text access.
 
@@ -14,4 +14,6 @@ Journal issue years are used below; DOI years may identify earlier online public
 
 [6] Zhen Li, Deqing Zou, Shouhuai Xu, Hai Jin, Yawei Zhu, Zhaoxuan Chen, "SySeVR: A Framework for Using Deep Learning to Detect Software Vulnerabilities," IEEE Transactions on Dependable and Secure Computing, vol. 19, no. 4, pp. 2244-2258, 2022, doi: 10.1109/tdsc.2021.3051525. [IEEE record](https://ieeexplore.ieee.org/document/9321538/).
 
-[7] Jin Yu Zhang, Yuting Zhang, "Quantitative DevSecOps Metrics for Cloud-Based Web Microservices," IEEE Access, vol. 12, pp. 160317-160342, 2024, doi: 10.1109/access.2024.3486314. [IEEE record](https://ieeexplore.ieee.org/document/10735195/).
+See [publisher recheck and originality review](ORIGINALITY_REVIEW.md). The
+supplementary metrics paper remains in the literature evidence register outside
+the six-reference formal bibliography.

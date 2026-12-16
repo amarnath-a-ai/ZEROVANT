@@ -1,0 +1,170 @@
+[
+  {
+    "id": "release-check",
+    "variant": "before",
+    "findings": [
+      {
+        "rule": "R002",
+        "line": 27
+      },
+      {
+        "rule": "missing-timeout",
+        "line": 27
+      },
+      {
+        "rule": "R001",
+        "line": 39
+      },
+      {
+        "rule": "R001",
+        "line": 61
+      },
+      {
+        "rule": "persist-credentials",
+        "line": 61
+      },
+      {
+        "rule": "R001",
+        "line": 63
+      },
+      {
+        "rule": "R010",
+        "line": 63
+      },
+      {
+        "rule": "R001",
+        "line": 64
+      },
+      {
+        "rule": "R001",
+        "line": 110
+      },
+      {
+        "rule": "R010",
+        "line": 240
+      },
+      {
+        "rule": "R010",
+        "line": 319
+      },
+      {
+        "rule": "R001",
+        "line": 346
+      },
+      {
+        "rule": "R002",
+        "line": 350
+      },
+      {
+        "rule": "missing-timeout",
+        "line": 350
+      },
+      {
+        "rule": "R001",
+        "line": 356
+      }
+    ]
+  },
+  {
+    "id": "release-check",
+    "variant": "after",
+    "findings": [
+      {
+        "rule": "R002",
+        "line": 27
+      },
+      {
+        "rule": "missing-timeout",
+        "line": 27
+      },
+      {
+        "rule": "R001",
+        "line": 39
+      },
+      {
+        "rule": "R001",
+        "line": 61
+      },
+      {
+        "rule": "persist-credentials",
+        "line": 61
+      },
+      {
+        "rule": "R001",
+        "line": 63
+      },
+      {
+        "rule": "R010",
+        "line": 63
+      },
+      {
+        "rule": "R001",
+        "line": 64
+      },
+      {
+        "rule": "R001",
+        "line": 127
+      },
+      {
+        "rule": "R010",
+        "line": 261
+      },
+      {
+        "rule": "R010",
+        "line": 340
+      },
+      {
+        "rule": "R001",
+        "line": 367
+      },
+      {
+        "rule": "R002",
+        "line": 371
+      },
+      {
+        "rule": "missing-timeout",
+        "line": 371
+      },
+      {
+        "rule": "R001",
+        "line": 377
+      }
+    ]
+  },
+  {
+    "id": "commit-dist",
+    "variant": "before",
+    "findings": [
+      {
+        "rule": "missing-timeout",
+        "line": 22
+      },
+      {
+        "rule": "workflow-run-untrusted-artifact",
+        "line": 34
+      },
+      {
+        "rule": "persist-credentials",
+        "line": 74
+      }
+    ]
+  },
+  {
+    "id": "commit-dist",
+    "variant": "after",
+    "findings": [
+      {
+        "rule": "missing-timeout",
+        "line": 27
+      },
+      {
+        "rule": "workflow-run-untrusted-artifact",
+        "line": 45
+      },
+      {
+        "rule": "persist-credentials",
+        "line": 72
+      }
+    ]
+  }
+]

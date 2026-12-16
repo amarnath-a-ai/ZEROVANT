@@ -10,9 +10,10 @@ propagation. The extension recovered two known development misses. An external
 holdout of two disclosed vulnerability/patch pairs measured two detections and two
 correct negative decisions for both versions after aligning diagnostic locations.
 On the frozen 90-workflow corpus, precision was 89.97%, recall 100% and F1 94.72%.
-The feature ablation measured 1.46% median overhead. The external sample is too
-small and covers direct interpolation, so independent cross-step recall remains
-unestablished.
+The feature ablation measured 1.46% median overhead. A subsequent evaluation of
+the frozen analyzer missed both unseen cross-step advisory mechanisms. We also
+implemented a separate advisory check for literal path discrepancies between
+adjacent SBOM generation and attestation steps, with nine regression cases.
 
 ## Method
 
@@ -29,15 +30,20 @@ Use a frozen general corpus, the original advisory families as development
 regressions, and separately selected public disclosures with maintainer patches.
 Hash each source before scoring. Map diagnostic locations and compare equivalent
 rule categories. Store original and corrected holdout scores, and compute
-performance using repeated paired runs. See [results](RESULTS.md) for raw
+performance using repeated paired runs. In the cross-step stress test, count
+only findings that match each advisory's mechanism. Generic artifact warnings
+are reported separately. See [results](RESULTS.md) for raw
 artifact references, exact metrics, and limits.
 
 Selection favors public cases with explicit patch history. Two pairs are
 insufficient to estimate population recall. Labels are external advisories with
 locally mapped locations. No independent second annotator was used. Static
 coverage depends on modeled shell and action semantics. The results support
-bounded analysis as an engineering contribution. They leave cross-workflow
-provenance, SBOM path consistency and independent cross-step validation open.
+bounded analysis as an engineering contribution. The unseen cross-step cases
+show specific misses in command-file record integrity and cross-workflow artifact
+provenance. The SBOM prototype establishes literal configuration discrepancies
+within its supported pattern. It leaves dynamic paths, artifact existence and
+signature validity unresolved. See the [originality and citation review](ORIGINALITY_REVIEW.md).
 
 ## Related work
 

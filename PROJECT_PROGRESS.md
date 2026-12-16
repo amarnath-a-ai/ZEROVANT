@@ -1,5 +1,17 @@
 # ZEROVANT public development checkpoints
 
+## Final research refinement
+
+Exact frozen analyzer 60d1b59976a451abcfb8e2257dcd64a968fa5330 missed both
+newly selected cross-step advisory mechanisms. The hash-locked external pairs,
+raw observations and interpretation are in docs/research. Neither previously
+tuned advisory entered this holdout. An optional non-scoring SBOM check adds
+literal path comparison for adjacent documented action pairs, with nine
+regression cases. The formal bibliography contains six IEEE journals and
+ORIGINALITY_REVIEW.md records publisher evidence and limits of manual review.
+Existing releases, approved artifacts and live deployment are preserved.
+Expenditure INR 0.
+
 ## Research candidate review checkpoint
 
 The six core IEEE journal references and evidence mappings are in

@@ -36,6 +36,23 @@ research manuscript. The six-paper IEEE bibliography and access limits are
 recorded in `BIBLIOGRAPHY.md` and `LITERATURE.md`. Research was local, with INR 0
 expenditure and no external account or production changes.
 
+The final refinement tested two additional, previously unused cross-step
+advisories on frozen commit `60d1b59976a451abcfb8e2257dcd64a968fa5330`.
+Advisory-specific scoring found zero detections, two misses and two patched
+controls without matched findings. A general artifact warning appeared on
+both revisions of one family. Command-file record integrity and cross-workflow
+artifact provenance remain unresolved. The two known gains remain development
+evidence.
+
+The new optional SBOM path check compares literal JSON paths between adjacent
+generation and attestation steps using documented action inputs. The nine
+regression cases cover mismatches, matching paths and excluded inputs.
+Discrepancies are configuration evidence and do not affect risk scores.
+See `docs/research/ORIGINALITY_REVIEW.md` for citation verification, attribution
+and separation of prior work, original findings and future proposals.
+The final refinement passed 869 main Python tests, 30 separate disposable
+PostgreSQL tests, six extension tests and Ruff.
+
 ## Executive summary
 
 ZEROVANT reads GitHub Actions workflow files as data and reports security misconfigurations, how those misconfigurations interact, and ways to reduce the risk. Its original local scanner now also supports an opt-in hosted runtime with PostgreSQL workspaces, guest scanning, and adapters for GitHub and Google sign-in. The GitHub App integration separates access to a repository from the identity used to sign in.

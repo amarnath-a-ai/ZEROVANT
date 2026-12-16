@@ -25,7 +25,7 @@ when used for implementation. Proposed holdouts cannot repair that contamination
 | Reference | Supported research opportunity | Implementation and evidence | Status and boundary |
 |---|---|---|---|
 | [1] Pan et al. | Model trust transitions within pipelines | `app/rules/dataflow.py`, R004, parser bindings, 23 focused tests, and two recovered development flows | **Partially addressed.** Symbolic shell subset, no full control-flow or cross-workflow artifact provenance |
-| [2] Kanemoto et al. | Compare generation and consumer paths and track stage changes | Existing generic scan comparison and PostgreSQL suites cover tenant-scoped finding history | **Unresolved** for SBOM stage/path analysis. Generic finding history only partially addresses longitudinal posture |
+| [2] Kanemoto et al. | Compare generation and consumer paths and track stage changes | `app/sbom_paths.py` compares explicit paths in adjacent steps. Nine regression cases cover the discrepancy and excluded inputs. | **Partially addressed.** Dynamic, non-adjacent, and inter-job paths and longitudinal stages remain open |
 | [3] Bautista Ramos and Yoo | Strengthen comparative empirical validation | Frozen corpus, offline advisory comparison and separate externally labeled holdout, with identical scoped decisions | **Partially addressed.** Two holdout families and no independent human adjudication |
 | [4] Mehedi et al. | Observe behavior missing from static views | Static parser and bounded analysis deliberately avoid package/workflow execution | **Outside scope.** Runtime package and malware detection unimplemented |
 | [5] Shahin et al. | Report context for secure CI/CD practices | R004 job/step/line and symbolic evidence, reporting and interface regression suites | **Partially addressed.** No organization-wide deployment assurance |
@@ -33,3 +33,7 @@ when used for implementation. Proposed holdouts cannot repair that contamination
 
 The holdout measured direct interpolation decisions. It supplied separate evidence
 for existing coverage and did not measure a novel cross-step recall gain.
+
+The subsequent cross-step audit found **unresolved** output-record integrity and
+artifact-to-branch provenance. Both misses are recorded in RESULTS.md. No
+engine changes were made to fit either external pair.
