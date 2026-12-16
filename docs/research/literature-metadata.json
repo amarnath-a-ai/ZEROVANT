@@ -1,0 +1,181 @@
+[
+  {
+    "doi": "10.1109/tdsc.2023.3253572",
+    "title": "Ambush From All Sides: Understanding Security Threats in Open-Source Software CI/CD Pipelines",
+    "authors": [
+      "Ziyue Pan",
+      "Wenbo Shen",
+      "Xingkai Wang",
+      "Yutian Yang",
+      "Rui Chang",
+      "Yao Liu",
+      "Chengwei Liu",
+      "Yang Liu",
+      "Kui Ren"
+    ],
+    "journal": "IEEE Transactions on Dependable and Secure Computing",
+    "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+    "type": "journal-article",
+    "volume": "21",
+    "issue": "1",
+    "pages": "403-418",
+    "published": {
+      "date-parts": [
+        [
+          2024,
+          1
+        ]
+      ]
+    },
+    "ieee_url": "https://ieeexplore.ieee.org/document/10061526/",
+    "verification": "Crossref DOI registration; Xplore access status documented separately"
+  },
+  {
+    "doi": "10.1109/access.2026.3698914",
+    "title": "An Empirical Study of SBOM Usage Through GitHub Actions",
+    "authors": [
+      "Yo Kanemoto",
+      "Reika Nishimura Arakawa",
+      "Mitsuaki Akiyama"
+    ],
+    "journal": "IEEE Access",
+    "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+    "type": "journal-article",
+    "volume": "14",
+    "issue": null,
+    "pages": "100780-100792",
+    "published": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    },
+    "ieee_url": "https://ieeexplore.ieee.org/document/11543245/",
+    "verification": "Crossref DOI registration; Xplore access status documented separately"
+  },
+  {
+    "doi": "10.1109/access.2025.3582892",
+    "title": "Cybersecurity in DevOps Environments: A Systematic Literature Review",
+    "authors": [
+      "Roberto Carlos Bautista Ramos",
+      "Sang Guun Yoo"
+    ],
+    "journal": "IEEE Access",
+    "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+    "type": "journal-article",
+    "volume": "13",
+    "issue": null,
+    "pages": "191959-191979",
+    "published": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "ieee_url": "https://ieeexplore.ieee.org/document/11050425/",
+    "verification": "Crossref DOI registration; Xplore access status documented separately"
+  },
+  {
+    "doi": "10.1109/tifs.2026.3654388",
+    "title": "DySec: A Machine Learning-Based Dynamic Analysis for Detecting Malicious Packages in PyPI Ecosystem",
+    "authors": [
+      "Sk Tanzir Mehedi",
+      "Chadni Islam",
+      "Gowri Ramachandran",
+      "Raja Jurdak"
+    ],
+    "journal": "IEEE Transactions on Information Forensics and Security",
+    "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+    "type": "journal-article",
+    "volume": "21",
+    "issue": null,
+    "pages": "1316-1331",
+    "published": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    },
+    "ieee_url": "https://ieeexplore.ieee.org/document/11352995/",
+    "verification": "Crossref DOI registration; Xplore access status documented separately"
+  },
+  {
+    "doi": "10.1109/access.2017.2685629",
+    "title": "Continuous Integration, Delivery and Deployment: A Systematic Review on Approaches, Tools, Challenges and Practices",
+    "authors": [
+      "Mojtaba Shahin",
+      "Muhammad Ali Babar",
+      "Liming Zhu"
+    ],
+    "journal": "IEEE Access",
+    "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+    "type": "journal-article",
+    "volume": "5",
+    "issue": null,
+    "pages": "3909-3943",
+    "published": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "ieee_url": "http://ieeexplore.ieee.org/document/7884954/",
+    "verification": "Crossref DOI registration; Xplore access status documented separately"
+  },
+  {
+    "doi": "10.1109/tdsc.2021.3051525",
+    "title": "SySeVR: A Framework for Using Deep Learning to Detect Software Vulnerabilities",
+    "authors": [
+      "Zhen Li",
+      "Deqing Zou",
+      "Shouhuai Xu",
+      "Hai Jin",
+      "Yawei Zhu",
+      "Zhaoxuan Chen"
+    ],
+    "journal": "IEEE Transactions on Dependable and Secure Computing",
+    "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+    "type": "journal-article",
+    "volume": "19",
+    "issue": "4",
+    "pages": "2244-2258",
+    "published": {
+      "date-parts": [
+        [
+          2022,
+          7,
+          1
+        ]
+      ]
+    },
+    "ieee_url": "https://ieeexplore.ieee.org/document/9321538/",
+    "verification": "Crossref DOI registration; Xplore access status documented separately"
+  },
+  {
+    "doi": "10.1109/access.2024.3486314",
+    "title": "Quantitative DevSecOps Metrics for Cloud-Based Web Microservices",
+    "authors": [
+      "Jin Yu Zhang",
+      "Yuting Zhang"
+    ],
+    "journal": "IEEE Access",
+    "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+    "type": "journal-article",
+    "volume": "12",
+    "issue": null,
+    "pages": "160317-160342",
+    "published": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "ieee_url": "https://ieeexplore.ieee.org/document/10735195/",
+    "verification": "Crossref DOI registration; Xplore access status documented separately"
+  }
+]

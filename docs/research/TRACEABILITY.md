@@ -1,0 +1,21 @@
+# Evidence and scope register
+
+This is a research plan and implementation register, not a claim of novelty or
+superiority. Literature review evidence is in LITERATURE.md. Baseline source is
+v1.2.1. Independent annotation and final holdout acquisition remain pending.
+
+| Opportunity and evidence | Existing implementation | Proposed bounded work | Status / validation |
+|---|---|---|---|
+| Pipeline trust transitions (Pan et al., IEEE TDSC; paper abstract); concrete cross-step misses in the local advisory report | `app/rules/r_script_injection.py` follows declared env but not command files/outputs | Symbolic provenance through step IDs, outputs, env files, job outputs and needs; documented public-data action summaries | Unresolved; first priority; advisory development pairs plus negative controls, separate holdout and ablation |
+| SBOM path inconsistency explicitly reported by Kanemoto et al., Sec. VI.A | Action pinning and artifact checks; no SBOM producer/consumer model | Literal paths and stages as separate posture evidence, no risk for missing optional controls | Unresolved; synthetic pairs and source-pinned SBOM cases needed |
+| SBOM temporal regressions (Kanemoto et al., Sec. VIII) | Scan comparison, persistent/recurring findings and PostgreSQL monitoring already implemented | Verify reuse and expose stage changes only if stage analysis is validated | Partially addressed; inspect comparison tests before extending |
+| Comparative validation weakness identified by Bautista Ramos and Yoo, conclusion | Frozen and advisory evaluators with recorded comparator versions | Freeze protocol, separate split units, rerun identical comparator scope, retain failures | Partially addressed; no independent reviewer or final holdout yet |
+| Syntax/semantic representations in SySeVR | Bounded parser and contextual rules; no ML required | Symbolic propagation is an engineering hypothesis, not replication of its deep-learning system | Partially addressed; full-text methods review pending; no copied code/dependency |
+| Dynamic package behavior in DySec | Static workflow analysis only | Document unsupported runtime behavior | Outside scope; never execute malicious packages |
+| Runner trust boundary | `r_self_hosted_runner.py`, conditions/effective permissions, runner-persistence chain | Inspect and test trigger/credential conjunction; no runtime runner audit | Partially addressed; no demonstrated code gap yet |
+| Activity-sensitive controls | Existing deploy classification and reusable-call exclusions | Preserve; investigate only reproducible misclassification | Partially addressed; do not infer obligations from names alone |
+| Control-to-remediation traceability | Rule IDs, evidence, templates and two validated deterministic edits | Link flow evidence to existing R004 recommendation; do not auto-patch semantics | Partially addressed; validation tests required |
+
+Paper omissions alone do not establish gaps. No paper is claimed to promise a
+complete GitHub Actions scanner. Baseline known misses become development evidence
+when used for implementation. Proposed holdouts cannot repair that contamination.
