@@ -2,13 +2,21 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { githubTarget, scannerHandoff } from '../extension/github.mjs';
+import { findingSource, githubTarget, scanError, scannerHandoff } from '../extension/github.mjs';
 
 test('the manifest limits access to the current tab on invocation', () => {
   const manifest = JSON.parse(readFileSync(new URL('../extension/manifest.json', import.meta.url)));
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ['activeTab']);
-  for (const key of ['content_scripts', 'background', 'host_permissions', 'optional_host_permissions', 'externally_connectable']) {
+  assert.deepEqual(manifest.optional_host_permissions, ['https://zerovant-restricted-pilot.onrender.com/*']);
+  assert.match(manifest.content_security_policy.extension_pages,
+    /connect-src https:\/\/zerovant-restricted-pilot\.onrender\.com$/);
+  for (const size of [16, 32, 48, 128]) {
+    const icon = readFileSync(new URL('../extension/' + manifest.icons[size], import.meta.url));
+    assert.equal(icon.readUInt32BE(16), size);
+    assert.equal(icon.readUInt32BE(20), size);
+  }
+  for (const key of ['content_scripts', 'background', 'host_permissions', 'externally_connectable']) {
     assert.equal(manifest[key], undefined);
   }
 });
@@ -39,6 +47,8 @@ test('workflow paths preserve commit SHA or branch without forwarding a fragment
     assert.equal(target.revision, ref);
     assert.equal(target.commitPinned, ref === sha);
     assert.equal(target.scanURL, 'https://github.com/owner/repo/tree/' + ref);
+    const handoff = new URL(scannerHandoff(target, { local: true }));
+    assert.equal(new URLSearchParams(handoff.hash.slice(1)).get('workflow'), 'build.yml');
     assert.ok(!target.source.includes('#'));
   }
 });
@@ -54,4 +64,23 @@ test('reject unsupported hosts, pages and paths', () => {
   ]) {
     assert.equal(githubTarget(url), null, String(url));
   }
+});
+
+
+test('links only to a safe workflow line on the verified commit', () => {
+  const sha = 'a'.repeat(40);
+  const finding = { file_path: '.github/workflows/audit.yml', line_number: 12 };
+  assert.equal(findingSource('owner/repo', sha, finding),
+    'https://github.com/owner/repo/blob/' + sha + '/.github/workflows/audit.yml#L12');
+  for (const name of ['.github/workflows/../x.yml', 'https://example.org/x.yml', '.github/workflows/a%20b.yml']) {
+    assert.equal(findingSource('owner/repo', sha, { ...finding, file_path: name }), null);
+  }
+  assert.equal(findingSource('owner/repo', 'main', finding), null);
+});
+
+test('uses local quota messages and only numeric Retry-After values', () => {
+  assert.match(scanError(429, '23'), /Retry in 23 seconds/);
+  assert.match(scanError(503, '60'), /at capacity/);
+  assert.match(scanError(404), /local scanner or CLI/);
+  assert.doesNotMatch(scanError(429, '<script>invalid</script>'), /script|invalid/);
 });

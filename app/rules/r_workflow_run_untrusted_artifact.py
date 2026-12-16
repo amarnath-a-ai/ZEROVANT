@@ -1,5 +1,7 @@
 """Rule: Detection of untrusted artifact ingestion in workflow_run workflows."""
 
+import re
+
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
 
@@ -7,6 +9,18 @@ DOWNLOAD_ARTIFACT_ACTIONS = {
     "actions/download-artifact",
     "dawidd6/action-download-artifact",
 }
+
+_INSPECTION_ONLY = re.compile(r"ls(?:\s+(?:-[A-Za-z]+|[A-Za-z0-9_./-]+))*")
+
+
+def _may_process_artifact(steps) -> bool:
+    """Conservatively retain unknown consumers, but exclude inert inspection."""
+    for step in steps:
+        if step.uses:
+            return True
+        if step.run and not _INSPECTION_ONLY.fullmatch(step.run.strip()):
+            return True
+    return False
 
 
 class WorkflowRunUntrustedArtifactRule(BaseRule):
@@ -40,7 +54,7 @@ class WorkflowRunUntrustedArtifactRule(BaseRule):
             if job.uses:
                 continue
 
-            for step in job.steps:
+            for index, step in enumerate(job.steps):
                 is_artifact_download = False
                 action_name = ""
 
@@ -55,7 +69,7 @@ class WorkflowRunUntrustedArtifactRule(BaseRule):
                         is_artifact_download = True
                         action_name = step.uses
 
-                if is_artifact_download:
+                if is_artifact_download and _may_process_artifact(job.steps[index + 1:]):
                     target_line = step.uses_line or step.line
                     findings.append(
                         self.build_finding(
@@ -65,8 +79,8 @@ class WorkflowRunUntrustedArtifactRule(BaseRule):
                             line=target_line,
                             message=(
                                 f"Step uses '{action_name}' within a 'workflow_run' triggered workflow. "
-                                "Artifacts produced by untrusted forks can contain malicious executables or inputs, "
-                                "which execute with this workflow's privileged credentials."
+                                "Artifacts produced by untrusted forks can contain malicious executables or inputs. "
+                                "Later steps may process them with this workflow's privileged credentials."
                             ),
                             context={
                                 "action": action_name,

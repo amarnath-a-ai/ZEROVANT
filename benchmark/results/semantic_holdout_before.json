@@ -1,0 +1,62 @@
+{
+  "cases": 23,
+  "tn": 4,
+  "tp": 9,
+  "fp": 8,
+  "fn": 2,
+  "precision": 0.5294,
+  "recall": 0.8182,
+  "f1": 0.6429,
+  "errors": [
+    {
+      "case": "oidc-group-excluded",
+      "rule": "oidc-write-untrusted",
+      "error": "FP"
+    },
+    {
+      "case": "oidc-negative-comparison",
+      "rule": "oidc-write-untrusted",
+      "error": "FP"
+    },
+    {
+      "case": "token-overridden",
+      "rule": "R002",
+      "error": "FP"
+    },
+    {
+      "case": "contents-guarded",
+      "rule": "R002",
+      "error": "FP"
+    },
+    {
+      "case": "curl-restored",
+      "rule": "insecure-tls",
+      "error": "FP"
+    },
+    {
+      "case": "injection-numeric",
+      "rule": "R004",
+      "error": "FP"
+    },
+    {
+      "case": "credential-log-inherited",
+      "rule": "R006",
+      "error": "FN"
+    },
+    {
+      "case": "credential-action-inherited",
+      "rule": "secret-to-unpinned-action",
+      "error": "FN"
+    },
+    {
+      "case": "checkout-mutually-exclusive",
+      "rule": "persist-credentials",
+      "error": "FP"
+    },
+    {
+      "case": "checkout-different-action",
+      "rule": "persist-credentials",
+      "error": "FP"
+    }
+  ]
+}

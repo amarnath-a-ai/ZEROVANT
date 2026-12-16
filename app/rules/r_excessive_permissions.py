@@ -1,9 +1,9 @@
 """Rule R002: Detection of missing permissions block or excessive permissions (write-all / broad write)."""
 
-from typing import Any
-
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
+from app.rules.conditions import event_excluded
+from app.rules.context import effective_permissions
 
 # Scopes that grant write/mutate permissions to sensitive repository assets
 SENSITIVE_WRITE_SCOPES = {
@@ -41,7 +41,7 @@ class ExcessivePermissionsRule(BaseRule):
         # 1. Top-level workflow permissions check
         wf_perms = workflow.permissions
 
-        if wf_perms == "write-all":
+        if wf_perms == "write-all" and any(job.permissions is None for job in workflow.jobs.values()):
             findings.append(
                 Finding(
                     id=f"f-r002-{len(findings)+1:04d}",
@@ -108,7 +108,7 @@ class ExcessivePermissionsRule(BaseRule):
                 continue
 
             # Case C: Job specifies a mapping with excessive write scopes
-            effective_perms: Any = job_perms if job_perms is not None else wf_perms
+            effective_perms = effective_permissions(workflow, job)
             if isinstance(effective_perms, dict):
                 # Check for write scopes on untrusted triggers or broad write permissions
                 write_scopes = [
@@ -117,6 +117,7 @@ class ExcessivePermissionsRule(BaseRule):
                 ]
                 has_untrusted_trigger = any(
                     trig in ("issues", "issue_comment", "pull_request", "pull_request_target")
+                    and not event_excluded(job.if_condition, trig)
                     for trig in workflow.triggers
                 )
                 if len(write_scopes) >= 2 or (has_untrusted_trigger and "contents" in write_scopes):
@@ -132,9 +133,10 @@ class ExcessivePermissionsRule(BaseRule):
                             step=None,
                             line=finding_line,
                             evidence=(
-                                f"Job '{job_id}' grants excessive write permissions ({', '.join(write_scopes)}). "
-                                "Adhere to the principle of least privilege by scoping GITHUB_TOKEN permissions "
-                                "only to the minimum required scopes."
+                                f"Job '{job_id}' grants write permissions ({', '.join(write_scopes)}) "
+                                "across multiple scopes or on a contributor-triggered workflow. Review job "
+                                "guards and operation requirements before reducing scopes; this static "
+                                "warning does not prove that each grant is unnecessary."
                             ),
                             tags=list(self.tags),
                             base_score=7.8,

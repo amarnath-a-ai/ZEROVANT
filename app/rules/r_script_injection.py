@@ -5,12 +5,43 @@ import re
 from app.config import UNTRUSTED_CONTEXT_PATTERNS
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
+from app.rules.context import effective_env
 
 # Additional regex matching any ${{ github.event.* }} context containing user-controllable input
 GENERIC_UNTRUSTED_INJECTION = re.compile(
     r"\$\{\{\s*github\.(?:event\.(?:issue|pull_request|comment|review|review_comment|discussion|commits|head_commit|client_payload)[^}$]*+|head_ref\s*)\}\}",
     re.IGNORECASE,
 )
+
+# These exact webhook properties serialize as a number or boolean. This
+# exception does not extend to the surrounding object, functions, or strings.
+_SCALAR_EVENT_PROPERTY = re.compile(
+    r"\$\{\{\s*github\.event\.(?:issue\.(?:number|id)|"
+    r"pull_request\.(?:number|id|draft|merged)|comment\.id)\s*\}\}",
+    re.IGNORECASE,
+)
+_ENV_INTERPOLATION = re.compile(r"\$\{\{\s*env\.([a-z_][a-z0-9_]*)\s*\}\}", re.I)
+_WORKFLOW_RUN_BRANCH = re.compile(r"\$\{\{\s*github\.event\.workflow_run\.head_branch\s*\}\}", re.I)
+_SERIALIZED_EVENT_VALUE = re.compile(
+    r"\$\{\{\s*toJSON\(\s*(github\.[a-z0-9_.\[\]*]+)\s*\)\s*\}\}", re.I
+)
+
+
+def _untrusted_environment_binding(value: object) -> bool:
+    """Follow an observable source through a binding, without expanding templates."""
+    if not isinstance(value, str):
+        return False
+    value = value.strip()
+    wrapped = _SERIALIZED_EVENT_VALUE.fullmatch(value)
+    if wrapped:
+        value = "${{ " + wrapped[1] + " }}"
+    return (
+        bool(_WORKFLOW_RUN_BRANCH.fullmatch(value))
+        or any(pattern.fullmatch(value) for pattern in UNTRUSTED_CONTEXT_PATTERNS)
+        or (bool(GENERIC_UNTRUSTED_INJECTION.fullmatch(value))
+            and all(char not in value for char in ("'", '"', "(", ")", "=", "|", "&"))
+            and not _SCALAR_EVENT_PROPERTY.fullmatch(value))
+    )
 
 
 class ScriptInjectionRule(BaseRule):
@@ -52,11 +83,23 @@ class ScriptInjectionRule(BaseRule):
                         matched_expressions.extend(matches)
 
                 # Check generic untrusted context pattern
-                generic_matches = GENERIC_UNTRUSTED_INJECTION.findall(step.run)
+                generic_matches = [
+                    expression for expression in GENERIC_UNTRUSTED_INJECTION.findall(step.run)
+                    if not _SCALAR_EVENT_PROPERTY.fullmatch(expression)
+                ]
                 if generic_matches:
                     for gm in generic_matches:
                         if gm not in matched_expressions:
                             matched_expressions.append(gm)
+
+                matched_expressions.extend(_WORKFLOW_RUN_BRANCH.findall(step.run))
+                bindings = list(_ENV_INTERPOLATION.finditer(step.run))
+                if bindings:
+                    env = effective_env(workflow, job, step)
+                    matched_expressions.extend(
+                        binding[0] for binding in bindings
+                        if _untrusted_environment_binding(env.get(binding[1]))
+                    )
 
                 if matched_expressions:
                     step_display = step.name or "Script Execution"
@@ -73,10 +116,9 @@ class ScriptInjectionRule(BaseRule):
                             line=finding_line,
                             evidence=(
                                 f"Step '{step_display}' interpolates untrusted GitHub context "
-                                f"directly inside shell script: {', '.join(set(matched_expressions))}. "
-                                "An attacker can manipulate the issue/PR title to inject arbitrary bash commands. "
-                                "Remediate by assigning the value to an intermediate environment variable (env:) "
-                                "and referencing it as a shell variable ($VAR)."
+                                f"into shell script source: {', '.join(dict.fromkeys(matched_expressions))}. "
+                                "Pass untrusted input as data through a quoted shell variable. "
+                                "Interpolating an env context with GitHub expression syntax still inserts it into script source."
                             ),
                             tags=list(self.tags),
                             base_score=9.5,

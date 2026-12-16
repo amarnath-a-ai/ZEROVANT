@@ -3,18 +3,27 @@
 import hashlib
 import re
 from contextlib import closing
+from time import time
 
 from flask import Blueprint, current_app, g, jsonify, request
 
-from app.api.limiter import limiter
+from app.api.limiter import (
+    GuestGitHubCapacityError,
+    GuestGitHubCooldownError,
+    defer_guest_github_requests,
+    limiter,
+    reserve_guest_github_request,
+)
 from app.api.schemas import ValidationError, validate_scan_request
 from app.correlation.chains import CHAIN_DEFINITIONS
 from app.ingest.github_client import (
     GitHubAuthError,
     GitHubClient,
     GitHubClientError,
+    GitHubRateLimitError,
     GitHubResourceNotFoundError,
     GitHubSSRFError,
+    is_workflow_filename,
 )
 from app.integrations.github import (
     WEBHOOK_MAX_BYTES,
@@ -187,7 +196,34 @@ def guest_scan():
         return _submit_scan(guest_repository=repository)
 
 
-def _submit_scan(*, guest_repository=None):
+@api_bp.post("/guest/extension/scan")
+def extension_scan():
+    """Run a bounded, stateless public scan for the extension."""
+    if (not current_app.config.get("RENDER_EXTENSION_SCAN")
+            or "hosted_public_github_oauth" not in current_app.extensions):
+        return jsonify({"error": {"code": "NOT_FOUND", "message": "Public extension scanning is unavailable."}}), 404
+    request.max_content_length = 2048
+    with closing(ScanRepository(":memory:", hosted_workspace=True)) as repository:
+        return _submit_scan(guest_repository=repository, extension=True)
+
+
+def _extension_result(scan):
+    findings = [{
+        "title": item["title"][:150],
+        "severity": item["severity"],
+        "file_path": item["file_path"][:145],
+        "line_number": item["line_number"],
+        "remediation": ((item.get("explanation") or {}).get("how") or "")[:280],
+    } for item in scan["findings"][:40]]
+    return {
+        key: scan.get(key) for key in (
+            "repo_url", "commit_sha", "workflow_scope", "workflow_count", "repo_score",
+            "risk_level", "finding_count", "severity_distribution",
+        )
+    } | {"findings": findings}
+
+
+def _submit_scan(*, guest_repository=None, extension=False):
     if not request.is_json:
         return jsonify({
             "error": {
@@ -205,13 +241,26 @@ def _submit_scan(*, guest_repository=None):
             }
         }), 400
 
+    if extension and (not isinstance(data, dict) or "repo_url" not in data or data.keys() - {"repo_url", "workflow"}):
+        return jsonify({"error": {"code": "BAD_REQUEST", "message": "Submit a public repository URL."}}), 400
+
     yaml_only = current_app.config.get("RENDER_YAML_PREVIEW") or current_app.config.get("RENDER_ACCOUNTS_PREVIEW")
     if yaml_only and (not isinstance(data, dict) or set(data) != {"yaml"}):
         return jsonify({"error": {"code": "BAD_REQUEST", "message": "Submit pasted workflow YAML only."}}), 400
 
+    workflow = None
     if current_app.config["ZEROVANT_MODE"] == "hosted" and isinstance(data, dict):
-        if data.keys() - {"repo_url", "yaml", "ref", "local_path"}:
+        allowed = {"repo_url", "yaml", "ref", "local_path"}
+        if guest_repository is not None:
+            allowed.add("workflow")
+        if data.keys() - allowed:
             return jsonify({"error": {"code": "BAD_REQUEST", "message": "Unexpected scan field."}}), 400
+        if "workflow" in data:
+            workflow = data["workflow"]
+            if "repo_url" not in data or not is_workflow_filename(workflow):
+                return jsonify({"error": {
+                    "code": "INVALID_WORKFLOW", "message": "Choose a YAML filename under .github/workflows/.",
+                }}), 400
 
     try:
         validated = validate_scan_request(
@@ -223,8 +272,13 @@ def _submit_scan(*, guest_repository=None):
     except ValidationError as ve:
         return jsonify({"error": {"code": ve.code, "message": ve.message}}), ve.status_code
 
+    public_oauth = current_app.extensions.get("hosted_public_github_oauth") if guest_repository is not None else None
     github_client = (
-        GitHubClient.hosted_public(current_app.config["HOSTED_GITHUB_EGRESS"])
+        GitHubClient.hosted_public(
+            current_app.config["HOSTED_GITHUB_EGRESS"],
+            guest_budget=reserve_guest_github_request if guest_repository is not None else None,
+            public_oauth=public_oauth,
+        )
         if current_app.config["ZEROVANT_MODE"] == "hosted" and validated["source_type"] == "github_repo"
         else None
     )
@@ -234,9 +288,17 @@ def _submit_scan(*, guest_repository=None):
         if guest_repository is not None and github_client is not None:
             if ref is not None and (not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9._/-]{1,255}", ref)):
                 return jsonify({"error": {"code": "INVALID_REF", "message": "Use a valid GitHub branch or commit reference."}}), 400
+            if public_oauth is not None:
+                github_client.verify_public_repository(validated["repo_url"])
             commit = github_client.fetch_commit(validated["repo_url"], ref)
+            if ref and re.fullmatch(r"[A-Fa-f0-9]{40}", ref) and commit != ref.lower():
+                raise GitHubClientError("GitHub did not resolve the requested commit.")
             ref = commit
             pinned = {"commit_sha": commit, "require_complete_source": True}
+            if workflow:
+                pinned["workflow_snapshot"] = [github_client.fetch_selected_workflow(
+                    validated["repo_url"], workflow, commit,
+                )]
         scan_id = run_scan(
             source=validated["source"],
             source_type=validated["source_type"],
@@ -247,7 +309,11 @@ def _submit_scan(*, guest_repository=None):
             **pinned,
         )
         if guest_repository is not None:
-            response = jsonify({"status": "completed", "scan": guest_repository.get_scan(scan_id)})
+            scan = guest_repository.get_scan(scan_id)
+            scan["workflow_count"] = guest_repository.count_scan_workflows(scan_id)
+            if workflow:
+                scan["workflow_scope"] = workflow
+            response = jsonify({"status": "completed", "scan": _extension_result(scan) if extension else scan})
             response.cache_control.no_store = True
             return response, 200
         return jsonify({
@@ -265,7 +331,48 @@ def _submit_scan(*, guest_repository=None):
                 "message": "GitHub repository or workflow directory not found.",
             }
         }), 502
-    except GitHubClientError:
+    except GitHubRateLimitError as error:
+        if guest_repository is None:
+            return jsonify({"error": {"code": "UPSTREAM_ERROR", "message": "GitHub request failed."}}), 502
+        primary_reset = error.reset_timestamp if error.remaining == 0 else None
+        if error.retry_after is not None or primary_reset is not None:
+            delay = max(1, error.retry_after or 0, (primary_reset or 0) - int(time()))
+        else:
+            delay = 60
+        if isinstance(error, GuestGitHubCapacityError):
+            code = "GITHUB_BUDGET_EXHAUSTED"
+            message = "ZEROVANT's shared GitHub request budget is exhausted."
+            current_app.logger.warning("Guest GitHub budget exhausted; retry_after=%d", delay)
+        elif isinstance(error, GuestGitHubCooldownError):
+            code = "GITHUB_UPSTREAM_COOLDOWN"
+            message = "GitHub's rate-limit cooldown is still in effect."
+        else:
+            code = {
+                "primary": "GITHUB_PRIMARY_RATE_LIMIT",
+                "secondary": "GITHUB_SECONDARY_RATE_LIMIT",
+            }.get(error.limit_kind, "GITHUB_RATE_LIMIT")
+            message = "GitHub is temporarily limiting public repository scans."
+            if error.limit_kind or error.status_code == 429 or error.retry_after is not None or primary_reset is not None:
+                defer_guest_github_requests(delay)
+            current_app.logger.warning(
+                "Guest GitHub response limited; source=%s classification=%s status=%s "
+                "limit=%s used=%s remaining=%s reset=%s upstream_retry_after=%s retry_after=%d",
+                error.source, error.limit_kind or "unclassified", error.status_code,
+                error.limit, error.used, error.remaining, error.reset_timestamp, error.retry_after, delay,
+            )
+        response = jsonify({"error": {"code": code, "message": f"{message} You can still scan pasted YAML."}})
+        response.headers["Retry-After"] = str(delay)
+        response.cache_control.no_store = True
+        return response, 503
+    except GitHubClientError as error:
+        if public_oauth is not None and isinstance(error, GitHubAuthError):
+            current_app.logger.warning("GitHub public OAuth authentication or quota verification failed.")
+            response = jsonify({"error": {
+                "code": "GITHUB_PUBLIC_AUTH_UNAVAILABLE",
+                "message": "Public GitHub scans are temporarily unavailable. You can still scan pasted YAML.",
+            }})
+            response.cache_control.no_store = True
+            return response, 503
         return jsonify({
             "error": {
                 "code": "UPSTREAM_ERROR",

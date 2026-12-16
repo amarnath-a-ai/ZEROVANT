@@ -4,6 +4,7 @@ import re
 
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
+from app.rules.conditions import event_excluded
 from app.rules.context import is_checkout
 
 # Patterns referencing untrusted pull request head references
@@ -13,6 +14,10 @@ PR_HEAD_REF_PATTERNS = [
     re.compile(r"github\.head_ref"),
     re.compile(r"github\.event\.pull_request\.head"),
 ]
+_PR_NUMBERED_REF = re.compile(
+    r"refs/pull/(?:[0-9]+|\$\{\{\s*github\.event\.pull_request\.number\s*\}\})/(?:head|merge)",
+    re.I,
+)
 
 
 class PrTargetCheckoutRule(BaseRule):
@@ -42,16 +47,18 @@ class PrTargetCheckoutRule(BaseRule):
             return []
 
         for job_id, job in workflow.jobs.items():
-            if job.uses:
+            if job.uses or event_excluded(job.if_condition, "pull_request_target"):
                 continue
 
             for step in job.steps:
-                if not is_checkout(step):
+                if not is_checkout(step) or event_excluded(step.if_condition, "pull_request_target"):
                     continue
 
                 # Inspect ref parameter in with_params
                 ref_param = str(step.with_params.get("ref", ""))
-                is_untrusted_head = any(p.search(ref_param) for p in PR_HEAD_REF_PATTERNS)
+                is_untrusted_head = bool(_PR_NUMBERED_REF.fullmatch(ref_param.strip())) or any(
+                    p.search(ref_param) for p in PR_HEAD_REF_PATTERNS
+                )
 
                 if is_untrusted_head:
                     step_display = step.name or step.uses or "Checkout"
@@ -67,9 +74,10 @@ class PrTargetCheckoutRule(BaseRule):
                             step=step_display,
                             line=finding_line,
                             evidence=(
-                                f"Step '{step_display}' checks out untrusted PR head commit "
+                                f"Step '{step_display}' checks out an untrusted PR head or merge ref "
                                 f"via 'ref: {ref_param}' within a privileged 'pull_request_target' workflow. "
-                                "This enables untrusted pull requests to execute arbitrary code with repository write permissions."
+                                "Review downstream execution and checkout version protections. Impact depends "
+                                "on the available job credentials and subsequent use of the checkout."
                             ),
                             tags=list(self.tags),
                             base_score=9.8,

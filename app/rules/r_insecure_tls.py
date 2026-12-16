@@ -2,6 +2,7 @@
 import re
 
 from app.rules.base import BaseRule, Severity
+from app.rules.context import effective_env
 from app.rules.shell import executable, step_commands, supports_posix, tls_bypass
 
 BYPASS = {"GIT_SSL_NO_VERIFY": {"true", "1"}, "NODE_TLS_REJECT_UNAUTHORIZED": {"0"}}
@@ -23,7 +24,7 @@ class InsecureTLSRule(BaseRule):
             if job.uses:
                 continue
             for step in job.steps:
-                env = workflow.env | job.env | step.env
+                env = effective_env(workflow, job, step)
                 bypass = False
                 if not step.run:
                     continue

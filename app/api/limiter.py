@@ -3,8 +3,11 @@
 import threading
 import time
 from collections import defaultdict
+from math import ceil
 
 from flask import current_app, g, jsonify
+
+from app.ingest.github_client import GitHubRateLimitError
 
 
 class InMemoryRateLimiter:
@@ -64,6 +67,31 @@ class InMemoryRateLimiter:
 
 # Global in-memory rate limiter instance
 limiter = InMemoryRateLimiter()
+
+
+class GuestGitHubCapacityError(GitHubRateLimitError):
+    """The application has exhausted its outbound request budget."""
+
+
+class GuestGitHubCooldownError(GitHubRateLimitError):
+    """A previous GitHub response is still inside its cooldown window."""
+
+
+def defer_guest_github_requests(delay: int):
+    """Hold new guest GitHub requests until the observed upstream cooldown ends."""
+    current_app.extensions["hosted_guest_github_retry_at"] = time.monotonic() + delay
+
+
+def reserve_guest_github_request():
+    """Share a conservative anonymous GitHub budget within the single web worker."""
+    remaining = current_app.extensions.get("hosted_guest_github_retry_at", 0) - time.monotonic()
+    if remaining > 0:
+        raise GuestGitHubCooldownError("Guest GitHub egress is cooling down.", retry_after=ceil(remaining))
+    budget = current_app.extensions["hosted_guest_github_limiter"]
+    limit = 28 if current_app.config.get("RENDER_REPOSITORY_GLOBAL") else 40
+    allowed, retry_after = budget.is_allowed("global", limit=limit, window_seconds=3600)
+    if not allowed:
+        raise GuestGitHubCapacityError("Guest GitHub egress budget exhausted.", retry_after=retry_after)
 
 
 def reserve_hosted_scan_slot():

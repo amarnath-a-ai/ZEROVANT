@@ -24,6 +24,19 @@
 .guest-panel { width: min(100%, 48rem); }
 .guest-panel details { margin-block: .65rem; }
 .guest-panel pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.guest-overview {
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border-solid);
+  border-radius: .8rem;
+}
+.guest-overview h2 { margin-top: 0; }
+.guest-overview meter { display: block; width: 100%; height: 1rem; margin-top: .75rem; }
+.guest-severities, .guest-filters { display: flex; flex-wrap: wrap; gap: .65rem; }
+.guest-severities { padding: 0; margin-block: .8rem; list-style: none; }
+.guest-severities li { padding: .25rem .55rem; border: 1px solid var(--border-solid); border-radius: .5rem; }
+.guest-filters > div { flex: 1 1 10rem; min-width: 0; }
+.guest-filters select { display: block; width: 100%; margin-top: .25rem; }
 .guest-chain { display: grid; gap: .5rem; margin: .75rem 0; padding-inline-start: 1.5rem; }
 .guest-chain li {
   padding: .5rem;

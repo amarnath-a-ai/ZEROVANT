@@ -1,0 +1,13 @@
+name: Artifact inspection only
+on: workflow_run
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@0123456789abcdef0123456789abcdef01234567
+        with:
+          name: output
+      - run: ls output

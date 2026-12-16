@@ -1,0 +1,134 @@
+[
+  {
+    "id": "appsmith",
+    "split": "development",
+    "repo": "appsmithorg/appsmith",
+    "path": ".github/workflows/ci-test-limited.yml",
+    "advisory": "GHSL-2024-277",
+    "source": "https://securitylab.github.com/advisories/GHSL-2024-277_Appsmith/",
+    "rule": "R004",
+    "before": {
+      "revision": "ee6178b122f8a6bd6bcd8fe83262d67204a49b68",
+      "sha256": "ddeb03fd77c7b2d867ca97e4f579226c02178e2aad9b1cbb6544ea3a235bd48d",
+      "lines": [
+        256,
+        270
+      ]
+    },
+    "after": {
+      "revision": "e0fb8f91cfd5218ae37a69577ae376ed415b130e",
+      "sha256": "89c6713fb407e9bfb2015832a66defb9f9aa402339923785a0ab7be90c1d0ad1",
+      "lines": [
+        256,
+        272
+      ]
+    }
+  },
+  {
+    "id": "stirling",
+    "split": "evaluation",
+    "repo": "Stirling-Tools/Stirling-PDF",
+    "path": ".github/workflows/check_properties.yml",
+    "advisory": "GHSL-2024-205/206",
+    "source": "https://securitylab.github.com/advisories/GHSL-2024-205_GHSL-2024-206_Stirling_PDF/",
+    "rule": "R004",
+    "before": {
+      "revision": "c239d951316fce3b482eb3ebf93db767b6f1bdc2",
+      "sha256": "2101b5a4cba6d99eb2031cf2de455f42ff172dcf288ab7ba7de2dd2169784329",
+      "lines": [
+        62,
+        81
+      ]
+    },
+    "after": {
+      "revision": "a6ae3734ca15c0cf390b34b7e308e182af85e188",
+      "sha256": "069ff15df9c2cfe67dd19061adc97434afb9ac48d6f8c4432ffe24e7ecb2b67b",
+      "lines": [
+        70,
+        97
+      ]
+    }
+  },
+  {
+    "id": "kpt",
+    "split": "evaluation",
+    "repo": "kptdev/kpt",
+    "path": ".github/workflows/sonarcloud.yml",
+    "advisory": "GHSL-2026-207",
+    "source": "https://securitylab.github.com/advisories/GHSL-2026-207_kptdev_kpt_repository/",
+    "rule": "R004",
+    "before": {
+      "revision": "6dfff203a6b49396add815a428c1d94370e9a3d6",
+      "sha256": "cd7a0c372b3ab88373d8f6e4b6c546a9da04dc68e9c5f4a58e71f24d9940b5f3",
+      "lines": [
+        90,
+        98
+      ]
+    },
+    "after": {
+      "revision": "acd48237f61f847634cb0334a66949885bb6f31d",
+      "sha256": "e7f49cb2d19cd08751b17cabb008917d430e720a4ac97eebf5ba07c887b51274",
+      "lines": [
+        175,
+        199
+      ]
+    }
+  },
+  {
+    "id": "emissary-version",
+    "split": "evaluation",
+    "repo": "NationalSecurityAgency/emissary",
+    "path": ".github/workflows/maven-version.yml",
+    "advisory": "CVE-2026-35580",
+    "source": "https://github.com/advisories/GHSA-3g6g-gq4r-xjm9",
+    "rule": "dispatch-input-injection",
+    "before": {
+      "revision": "89f4b8660daa74fdb4c45210b0bc3c70609a4ea5",
+      "sha256": "32bcabf8ed44b844aa17544fbdd64f415b336a2a9a17efa0af8902fe161a73bb",
+      "lines": null
+    },
+    "after": {
+      "revision": "5e3d58513b4cc0362537c60f21983d62ddf40599",
+      "sha256": "f6cddc13a3779546678f383e2aa1179e04ce17de14f1dd2f8f2eae5e34fca873",
+      "lines": null
+    }
+  },
+  {
+    "id": "emissary-release",
+    "split": "evaluation",
+    "repo": "NationalSecurityAgency/emissary",
+    "path": ".github/workflows/maven-release.yml",
+    "advisory": "CVE-2026-35580",
+    "source": "https://github.com/advisories/GHSA-3g6g-gq4r-xjm9",
+    "rule": "dispatch-input-injection",
+    "before": {
+      "revision": "89f4b8660daa74fdb4c45210b0bc3c70609a4ea5",
+      "sha256": "da999733caf87fa20230397a0c4f97b21bfa0aaed4504690f5f4c46468bc65f2",
+      "lines": null
+    },
+    "after": {
+      "revision": "5e3d58513b4cc0362537c60f21983d62ddf40599",
+      "sha256": "2af8f6834de053ca155c43ff49942e6976cba9eaed70b07798024b657ee020c1",
+      "lines": null
+    }
+  },
+  {
+    "id": "emissary-cherry",
+    "split": "evaluation",
+    "repo": "NationalSecurityAgency/emissary",
+    "path": ".github/workflows/cherrypick.yml",
+    "advisory": "CVE-2026-35580",
+    "source": "https://github.com/advisories/GHSA-3g6g-gq4r-xjm9",
+    "rule": "dispatch-input-injection",
+    "before": {
+      "revision": "89f4b8660daa74fdb4c45210b0bc3c70609a4ea5",
+      "sha256": "707a3e669fb7da36c34b8675a750be8faa638904f28b549f815862421c3fea17",
+      "lines": null
+    },
+    "after": {
+      "revision": "5e3d58513b4cc0362537c60f21983d62ddf40599",
+      "sha256": "3ca3e30da4433e55dccb8403f0f949854fe6d9b6513e7614f6aba61852b3662b",
+      "lines": null
+    }
+  }
+]

@@ -86,10 +86,16 @@ def test_hosted_guest_scan_and_protected_dashboard(chromium, hosted_tls_server):
         assert page.get_by_role("button", name="Continue with GitHub").count() == 0
         assert page.get_by_role("button", name="Continue with Google").count() == 0
         page.get_by_role("link", name="Continue as Guest").click()
+        expect(page.locator("#guest-empty")).to_contain_text("Run a scan")
         yaml = (FIXTURES / "extension/vulnerable/ext_r29_missing_timeout.yml").read_text(encoding="utf-8")
         page.get_by_label("GitHub Actions workflow YAML").fill(yaml)
         page.get_by_role("button", name="Scan YAML").click()
         expect(page.get_by_role("heading", name=re.compile(r"^Risk score "))).to_be_visible()
+        expect(page.get_by_role("list", name="Severity distribution")).to_contain_text("LOW 1")
+        expect(page.locator(".guest-overview")).to_contain_text("1 workflow files scanned")
+        page.get_by_label("Severity", exact=True).select_option("CRITICAL")
+        expect(page.get_by_text("No findings match these filters.")).to_be_visible()
+        page.get_by_label("Severity", exact=True).select_option("")
         finding = page.locator("#guest-results summary").first
         finding.click()
         expect(page.locator("#guest-results details[open] p").last).to_be_visible()
@@ -104,11 +110,11 @@ def test_guest_repository_source_report_and_remediation(chromium, hosted_tls_ser
     sha = "a" * 40
     monkeypatch.setattr(GitHubClient, "fetch_commit", lambda *args: sha)
 
-    def fetch(self, url, ref, *, require_pinned):
-        assert ref == sha and require_pinned
-        return [(".github/workflows/ci.yml", CLEAN.replace("    timeout-minutes: 5\n", ""))]
+    def fetch(self, url, name, ref):
+        assert ref == sha and name == "ci.yml"
+        return ".github/workflows/ci.yml", CLEAN.replace("    timeout-minutes: 5\n", "")
 
-    monkeypatch.setattr(GitHubClient, "fetch_workflows", fetch)
+    monkeypatch.setattr(GitHubClient, "fetch_selected_workflow", fetch)
     context = chromium.new_context(ignore_https_errors=True, permissions=["clipboard-read", "clipboard-write"])
     try:
         page = context.new_page()
@@ -117,11 +123,13 @@ def test_guest_repository_source_report_and_remediation(chromium, hosted_tls_ser
         target = "https://github.com/example/project/tree/" + sha
         submissions = []
         page.on("request", lambda request: submissions.append(request.method) if "/api/guest/scan" in request.url else None)
-        page.goto(origin + "/guest#repo=" + quote(target, safe=""))
+        page.goto(origin + "/guest#repo=" + quote(target, safe="") + "&workflow=ci.yml")
         expect(page.get_by_label("Public GitHub repository URL")).to_have_value(target)
+        expect(page.get_by_label("Workflow filename (optional)")).to_have_value("ci.yml")
         expect(page.locator("#guest-status")).to_contain_text("Review the public repository URL")
         assert submissions == []
         page.get_by_role("button", name="Scan repository").click()
+        expect(page.get_by_text("Analysis limited to ci.yml.")).to_be_visible()
         expect(page.get_by_role("link", name="Scanned commit " + sha[:12])).to_have_attribute(
             "href", f"https://github.com/example/project/commit/{sha}")
         page.locator("#guest-results summary").first.click()

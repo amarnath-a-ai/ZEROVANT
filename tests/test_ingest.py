@@ -289,6 +289,23 @@ def test_github_client_rate_limiting(mock_get):
     assert exc_info.value.reset_timestamp == 1730000000
 
 
+def test_guest_github_rejects_large_listing_before_downloading(monkeypatch):
+    from types import SimpleNamespace
+
+    client = GitHubClient.hosted_public("direct", guest_budget=lambda: None)
+    listing = [{"name": f"workflow-{index}.yml", "type": "file"} for index in range(13)]
+    monkeypatch.setattr(client, "_make_request", lambda *args, **kwargs: SimpleNamespace(
+        status_code=200, json=lambda: listing,
+    ))
+
+    def unexpected_download(*args, **kwargs):
+        pytest.fail("Over-budget repository listing should be rejected before a workflow is downloaded.")
+
+    monkeypatch.setattr(client, "_download_file_content", unexpected_download)
+    with pytest.raises(GitHubPayloadTooLargeError):
+        client.fetch_workflows("owner/repo", ref="a" * 40, require_pinned=True)
+
+
 @patch("requests.Session.get")
 def test_github_client_auth_error(mock_get):
     """Verify GitHubAuthError on 401 response."""

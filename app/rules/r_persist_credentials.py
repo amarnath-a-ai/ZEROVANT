@@ -3,6 +3,7 @@
 from app.config import TRUSTED_ACTION_OWNERS, UNTRUSTED_CONTEXT_PATTERNS
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
+from app.rules.conditions import event_excluded
 from app.rules.context import is_checkout
 from app.rules.r_curl_pipe_shell import downloads_into_interpreter
 from app.rules.shell import supports_posix
@@ -49,8 +50,24 @@ class PersistCredentialsRule(BaseRule):
                 risk_reason = ""
 
                 for sub_step in job.steps[idx + 1:]:
+                    # A checkout and a later step must share a reachable event.
+                    # Reusable workflows inherit the caller's event.
+                    if (
+                        workflow.triggers
+                        and "workflow_call" not in workflow.triggers
+                        and all(
+                            any(event_excluded(condition, event) for condition in (
+                                job.if_condition, step.if_condition, sub_step.if_condition
+                            ))
+                            for event in workflow.triggers
+                        )
+                    ):
+                        continue
+
                     # 1. Uploads artifacts
-                    if sub_step.uses and "upload-artifact" in sub_step.uses.lower():
+                    ref = sub_step.action_ref
+                    if (ref and not ref.path and ref.owner.lower() == "actions"
+                            and ref.repository.lower() == "upload-artifact"):
                         has_risky_subsequent_step = True
                         risk_reason = f"subsequent artifact upload '{sub_step.uses}'"
                         break

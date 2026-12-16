@@ -49,7 +49,13 @@ class PermissionsOverbroadJobRule(BaseRule):
             if job.permissions == "write-all":
                 write_scopes = ["write-all"]
             elif isinstance(job.permissions, dict):
-                write_scopes = [k for k, v in job.permissions.items() if v == "write"]
+                # OIDC token minting is represented as ``id-token: write`` by
+                # GitHub, but it does not grant repository mutation rights.
+                # Its trust boundary is checked by oidc-write-untrusted.
+                write_scopes = [
+                    k for k, v in job.permissions.items()
+                    if k != "id-token" and v == "write"
+                ]
 
             if not write_scopes:
                 continue
@@ -75,8 +81,10 @@ class PermissionsOverbroadJobRule(BaseRule):
                         job=job,
                         line=target_line,
                         message=(
-                            f"Job '{job_id}' requests write permissions ({', '.join(write_scopes)}) but steps only "
-                            "perform test, lint, or read-only execution. Restrict permissions to 'contents: read'."
+                            f"Job '{job_id}' requests write permissions ({', '.join(write_scopes)}), but no "
+                            "recognized publishing operation was found. Opaque scripts and actions may require "
+                            "these permissions; review their behavior before reducing scopes. This warning "
+                            "does not establish that the job is read-only."
                         ),
                         context={
                             "write_scopes": write_scopes,

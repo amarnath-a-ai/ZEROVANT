@@ -256,3 +256,59 @@ def test_guest_repository_scan_records_the_exact_public_commit(hosted_app, monke
         ("https://api.github.com/repos/owner/public-repo/commits", {"per_page": 1, "sha": "stable"}),
         ("https://api.github.com/repos/owner/public-repo/contents/.github/workflows", {"ref": commit}),
     ]
+
+
+def test_guest_repository_scan_rejects_a_different_resolved_sha(hosted_app, monkeypatch):
+    monkeypatch.setattr(GitHubClient, "fetch_commit", lambda *args: "b" * 40)
+    response = post(hosted_app.test_client(), "/api/guest/scan",
+                    json={"repo_url": "https://github.com/owner/public-repo", "ref": "a" * 40})
+    assert response.status_code == 502
+    assert response.json["error"]["code"] == "UPSTREAM_ERROR"
+
+
+def test_guest_scans_only_the_selected_workflow_at_the_pinned_commit(hosted_app, monkeypatch):
+    from base64 import b64encode
+    from types import SimpleNamespace
+
+    commit = "a" * 40
+    calls = []
+
+    def github_response(self, url, params, deadline):
+        calls.append((url, params))
+        assert "Authorization" not in self.session.headers
+        if url.endswith("/commits"):
+            return SimpleNamespace(status_code=200, json=lambda: [{"sha": commit}])
+        assert params == {"ref": commit}
+        workflow = {"name": "ci.yml", "path": ".github/workflows/ci.yml", "type": "file",
+                    "encoding": "base64", "content": b64encode(CLEAN.encode()).decode()}
+        return SimpleNamespace(status_code=200, json=lambda: [workflow, {"name": "not-selected.yml", "type": "symlink"}])
+
+    monkeypatch.setattr(GitHubClient, "_make_request", github_response)
+    client = hosted_app.test_client()
+    source = {"repo_url": "https://github.com/owner/repo"}
+    assert post(client, "/api/guest/scan", json={**source, "workflow": "../ci.yml"}).status_code == 400
+    assert calls == []
+    response = post(client, "/api/guest/scan", json={**source, "workflow": "ci.yml"})
+    assert response.status_code == 200
+    assert response.json["scan"]["workflow_scope"] == "ci.yml"
+    assert response.json["scan"]["workflow_count"] == 1
+    assert response.json["scan"]["commit_sha"] == commit
+    assert len(calls) == 2
+
+
+def test_guest_repository_rate_limit_returns_a_safe_retry(hosted_app, monkeypatch):
+    from app.ingest.github_client import GitHubRateLimitError
+
+    def rate_limited(self, url, ref):
+        assert "Authorization" not in self.session.headers
+        raise GitHubRateLimitError("Upstream detail must not be returned")
+
+    monkeypatch.setattr(GitHubClient, "fetch_commit", rate_limited)
+    client = hosted_app.test_client()
+    response = post(client, "/api/guest/scan", json={"repo_url": "https://github.com/owner/public-repo"})
+    assert response.status_code == 503
+    assert response.headers["Retry-After"] == "60"
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.json["error"]["code"] == "GITHUB_RATE_LIMIT"
+    assert b"Upstream detail" not in response.data
+    assert post(client, "/api/guest/scan", json={"yaml": CLEAN}).status_code == 200
