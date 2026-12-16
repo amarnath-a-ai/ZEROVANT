@@ -1,7 +1,7 @@
 # ZEROVANT 1.3.0 release candidate 1
 
-Review version: `v1.3.0-rc.1`. Python metadata and scanner reports use
-`1.3.0rc1` under Python version normalization. The unchanged browser extension
+Review version: `v1.3.0-rc.1`. Python metadata uses `1.3.0rc1` under Python
+version normalization. Scanner reports use `1.3.0-rc.1`. The browser extension
 keeps its own v1.2.1 version and its existing public downloads. The versioned
 review assets are the research source and Python wheel. No new hosted image is
 inferred from this version.
