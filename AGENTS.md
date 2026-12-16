@@ -58,6 +58,7 @@ Ingest (GitHub API / local loader) -> YAML parser (line numbers preserved) -> wo
 Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/vanilla JS, Chart.js, Cytoscape.js. Optional Anthropic API with a template fallback. No new frameworks unless genuinely necessary.
 
 ## Current state (update this section at the end of each phase)
+- The local v1.2.1 candidate includes source-pinned advisory accuracy evidence and a completed disposable PostgreSQL integration run. See `docs/reports/advisory_accuracy_release.md`. Publication requires owner approval.
 - v1.2.0 is the published and hosted release checkpoint. The local contextual detection follow-up preserves all 32 rules and ten chain definitions. See `docs/reports/semantic_accuracy_followup.md` for frozen reference and separate semantic holdout results. Approval is required before publishing or deploying a later candidate.
 - The local rollout branch adds the guest posture dashboard, Developer Tools and exact-commit workflow selection. Production remains on the approved YAML-only image. The 1.1.1 candidate and outstanding gates are recorded in `docs/PUBLIC_ROLLOUT.md`.
 - Roadmap Phase 10 hardened scan completeness, redaction, bounded processing, hosted origins and build dependencies. Local security regression, recovery and benchmarks passed. Public deployment remains conditioned on reviewed TLS, ingress limits, provider verification, production artifact scanning and retention.

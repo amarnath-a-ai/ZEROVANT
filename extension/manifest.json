@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ZEROVANT",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Scan public GitHub Actions workflows and review security findings in the popup.",
   "permissions": [
     "activeTab"

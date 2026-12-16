@@ -1,0 +1,206 @@
+{
+  "metrics": {
+    "development": {
+      "zerovant": {
+        "tn": 1,
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "evaluation": {
+      "zerovant": {
+        "tn": 5,
+        "tp": 3,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1.0,
+        "recall": 0.6,
+        "f1": 0.75
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "appsmith",
+      "split": "development",
+      "variant": "before",
+      "expected": true,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 17,
+        "R002": 1,
+        "R005": 9,
+        "R010": 4,
+        "dispatch-input-injection": 2,
+        "missing-timeout": 1,
+        "persist-credentials": 2,
+        "secret-to-unpinned-action": 2,
+        "unpinned-docker-image": 2
+      }
+    },
+    {
+      "id": "appsmith",
+      "split": "development",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 17,
+        "R002": 1,
+        "R005": 9,
+        "R010": 4,
+        "dispatch-input-injection": 2,
+        "missing-timeout": 1,
+        "persist-credentials": 2,
+        "secret-to-unpinned-action": 2,
+        "unpinned-docker-image": 2
+      }
+    },
+    {
+      "id": "stirling",
+      "split": "evaluation",
+      "variant": "before",
+      "expected": true,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 7,
+        "R002": 2,
+        "R003": 1,
+        "R010": 1,
+        "missing-timeout": 2,
+        "persist-credentials": 1,
+        "secret-to-unpinned-action": 1
+      }
+    },
+    {
+      "id": "stirling",
+      "split": "evaluation",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 7,
+        "R002": 2,
+        "R003": 1,
+        "R010": 1,
+        "missing-timeout": 2,
+        "persist-credentials": 1,
+        "secret-to-unpinned-action": 1
+      }
+    },
+    {
+      "id": "kpt",
+      "split": "evaluation",
+      "variant": "before",
+      "expected": true,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R010": 7,
+        "missing-timeout": 2,
+        "workflow-run-untrusted-artifact": 3
+      }
+    },
+    {
+      "id": "kpt",
+      "split": "evaluation",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R010": 7,
+        "missing-timeout": 2,
+        "workflow-run-untrusted-artifact": 3
+      }
+    },
+    {
+      "id": "emissary-version",
+      "split": "evaluation",
+      "variant": "before",
+      "expected": true,
+      "zerovant": true,
+      "zerovant_rule_counts": {
+        "R001": 2,
+        "R002": 2,
+        "dispatch-input-injection": 4,
+        "github-env-injection": 1,
+        "missing-timeout": 2,
+        "persist-credentials": 1
+      }
+    },
+    {
+      "id": "emissary-version",
+      "split": "evaluation",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 2,
+        "R002": 2,
+        "missing-timeout": 2,
+        "persist-credentials": 1
+      }
+    },
+    {
+      "id": "emissary-release",
+      "split": "evaluation",
+      "variant": "before",
+      "expected": true,
+      "zerovant": true,
+      "zerovant_rule_counts": {
+        "R001": 8,
+        "R002": 6,
+        "R010": 2,
+        "dispatch-input-injection": 1,
+        "github-env-injection": 1,
+        "missing-timeout": 6,
+        "persist-credentials": 2,
+        "secret-to-unpinned-action": 2
+      }
+    },
+    {
+      "id": "emissary-release",
+      "split": "evaluation",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 8,
+        "R002": 6,
+        "R010": 2,
+        "missing-timeout": 6,
+        "persist-credentials": 2,
+        "secret-to-unpinned-action": 2
+      }
+    },
+    {
+      "id": "emissary-cherry",
+      "split": "evaluation",
+      "variant": "before",
+      "expected": true,
+      "zerovant": true,
+      "zerovant_rule_counts": {
+        "R001": 1,
+        "dispatch-input-injection": 1,
+        "github-env-injection": 1,
+        "missing-timeout": 1,
+        "persist-credentials": 1
+      }
+    },
+    {
+      "id": "emissary-cherry",
+      "split": "evaluation",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 1,
+        "missing-timeout": 1,
+        "persist-credentials": 1
+      }
+    }
+  ]
+}

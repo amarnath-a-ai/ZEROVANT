@@ -1,0 +1,351 @@
+{
+  "metrics": {
+    "development": {
+      "zerovant": {
+        "tn": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "zizmor": {
+        "tn": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "actionlint": {
+        "tn": 1,
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "evaluation": {
+      "zerovant": {
+        "tn": 5,
+        "tp": 3,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1.0,
+        "recall": 0.6,
+        "f1": 0.75
+      },
+      "zizmor": {
+        "tn": 2,
+        "tp": 5,
+        "fp": 3,
+        "fn": 0,
+        "precision": 0.625,
+        "recall": 1.0,
+        "f1": 0.7692
+      },
+      "actionlint": {
+        "tn": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "appsmith",
+      "split": "development",
+      "variant": "before",
+      "expected": true,
+      "zerovant": true,
+      "zerovant_rule_counts": {
+        "R001": 17,
+        "R002": 1,
+        "R004": 1,
+        "R005": 9,
+        "R010": 4,
+        "dispatch-input-injection": 2,
+        "missing-timeout": 1,
+        "persist-credentials": 2,
+        "secret-to-unpinned-action": 2,
+        "unpinned-docker-image": 2
+      },
+      "zizmor": true,
+      "zizmor_rule_counts": {
+        "artipacked": 2,
+        "excessive-permissions": 1,
+        "template-injection": 4,
+        "unpinned-images": 2,
+        "unpinned-uses": 17
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "appsmith",
+      "split": "development",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 17,
+        "R002": 1,
+        "R005": 9,
+        "R010": 4,
+        "dispatch-input-injection": 2,
+        "missing-timeout": 1,
+        "persist-credentials": 2,
+        "secret-to-unpinned-action": 2,
+        "unpinned-docker-image": 2
+      },
+      "zizmor": false,
+      "zizmor_rule_counts": {
+        "artipacked": 2,
+        "excessive-permissions": 1,
+        "unpinned-images": 2,
+        "unpinned-uses": 17
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "stirling",
+      "split": "evaluation",
+      "variant": "before",
+      "expected": true,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 7,
+        "R002": 2,
+        "R003": 1,
+        "R010": 1,
+        "missing-timeout": 2,
+        "persist-credentials": 1,
+        "secret-to-unpinned-action": 1
+      },
+      "zizmor": true,
+      "zizmor_rule_counts": {
+        "artipacked": 3,
+        "dangerous-triggers": 1,
+        "excessive-permissions": 2,
+        "github-env": 3,
+        "template-injection": 6,
+        "unpinned-uses": 7
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "stirling",
+      "split": "evaluation",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 7,
+        "R002": 2,
+        "R003": 1,
+        "R010": 1,
+        "missing-timeout": 2,
+        "persist-credentials": 1,
+        "secret-to-unpinned-action": 1
+      },
+      "zizmor": false,
+      "zizmor_rule_counts": {
+        "artipacked": 3,
+        "dangerous-triggers": 1,
+        "excessive-permissions": 2,
+        "github-env": 3,
+        "unpinned-uses": 7
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "kpt",
+      "split": "evaluation",
+      "variant": "before",
+      "expected": true,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R010": 7,
+        "missing-timeout": 2,
+        "workflow-run-untrusted-artifact": 3
+      },
+      "zizmor": true,
+      "zizmor_rule_counts": {
+        "dangerous-triggers": 1,
+        "template-injection": 4
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "kpt",
+      "split": "evaluation",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R010": 7,
+        "missing-timeout": 2,
+        "workflow-run-untrusted-artifact": 3
+      },
+      "zizmor": false,
+      "zizmor_rule_counts": {
+        "dangerous-triggers": 1,
+        "template-injection": 1
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "emissary-version",
+      "split": "evaluation",
+      "variant": "before",
+      "expected": true,
+      "zerovant": true,
+      "zerovant_rule_counts": {
+        "R001": 2,
+        "R002": 2,
+        "dispatch-input-injection": 4,
+        "github-env-injection": 1,
+        "missing-timeout": 2,
+        "persist-credentials": 1
+      },
+      "zizmor": true,
+      "zizmor_rule_counts": {
+        "artipacked": 1,
+        "excessive-permissions": 2,
+        "template-injection": 10,
+        "unpinned-uses": 2
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "emissary-version",
+      "split": "evaluation",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 2,
+        "R002": 2,
+        "missing-timeout": 2,
+        "persist-credentials": 1
+      },
+      "zizmor": true,
+      "zizmor_rule_counts": {
+        "artipacked": 1,
+        "excessive-permissions": 2,
+        "template-injection": 6,
+        "unpinned-uses": 2
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "emissary-release",
+      "split": "evaluation",
+      "variant": "before",
+      "expected": true,
+      "zerovant": true,
+      "zerovant_rule_counts": {
+        "R001": 8,
+        "R002": 6,
+        "R010": 2,
+        "dispatch-input-injection": 1,
+        "github-env-injection": 1,
+        "missing-timeout": 6,
+        "persist-credentials": 2,
+        "secret-to-unpinned-action": 2
+      },
+      "zizmor": true,
+      "zizmor_rule_counts": {
+        "archived-uses": 1,
+        "artipacked": 3,
+        "excessive-permissions": 5,
+        "template-injection": 26,
+        "unpinned-uses": 8
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "emissary-release",
+      "split": "evaluation",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 8,
+        "R002": 6,
+        "R010": 2,
+        "missing-timeout": 6,
+        "persist-credentials": 2,
+        "secret-to-unpinned-action": 2
+      },
+      "zizmor": true,
+      "zizmor_rule_counts": {
+        "archived-uses": 1,
+        "artipacked": 3,
+        "excessive-permissions": 5,
+        "template-injection": 25,
+        "unpinned-uses": 8
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "emissary-cherry",
+      "split": "evaluation",
+      "variant": "before",
+      "expected": true,
+      "zerovant": true,
+      "zerovant_rule_counts": {
+        "R001": 1,
+        "dispatch-input-injection": 1,
+        "github-env-injection": 1,
+        "missing-timeout": 1,
+        "persist-credentials": 1
+      },
+      "zizmor": true,
+      "zizmor_rule_counts": {
+        "artipacked": 1,
+        "template-injection": 11,
+        "unpinned-uses": 1
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    },
+    {
+      "id": "emissary-cherry",
+      "split": "evaluation",
+      "variant": "after",
+      "expected": false,
+      "zerovant": false,
+      "zerovant_rule_counts": {
+        "R001": 1,
+        "missing-timeout": 1,
+        "persist-credentials": 1
+      },
+      "zizmor": true,
+      "zizmor_rule_counts": {
+        "artipacked": 1,
+        "template-injection": 6,
+        "unpinned-uses": 1
+      },
+      "actionlint": false,
+      "actionlint_rule_counts": {}
+    }
+  ]
+}
