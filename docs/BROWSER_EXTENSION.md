@@ -1,6 +1,6 @@
 # ZEROVANT for Chrome and Microsoft Edge
 
-The local 1.2.0 release candidate scans public GitHub Actions workflows inside its Manifest V3 popup. The published 1.1.0 ZIP continues to open the guest scanner. The live website remains YAML-only. The new popup needs a separately approved repository-enabled backend deployment.
+The published 1.2.0 Manifest V3 extension scans public GitHub Actions workflows inside its popup through the hosted public scanner. The earlier 1.1.0 ZIP only opens the guest scanner. The 1.2.0 popup was verified in Chrome on one pinned workflow and in Edge on the pinned public repository.
 
 ## Install and run
 
@@ -8,7 +8,7 @@ The local 1.2.0 release candidate scans public GitHub Actions workflows inside i
 2. Open a public GitHub repository, Actions tab or workflow YAML file and select ZEROVANT in the browser toolbar. The popup reads the current URL and shows the detected repository, explicit ref and workflow where available.
 3. Choose **Scan current workflow** (when a filename is present) or **Scan repository**. On first use, grant optional access to the single ZEROVANT HTTPS host if you want the popup to call it. Opening the popup alone sends no scan.
 4. Review the risk score, severity distribution and expandable findings, including pinned source lines and brief remediation. The view shows up to 40 findings. **Open full report scanner** prefills a fresh dashboard scan at the reviewed commit. It uses the same public allowance. Closing the popup clears its result.
-5. Until the approved backend is hosted, use **Open local repository scan** or the [offline CLI](../README.md#install-the-standalone-cli). The web fallback retains its explicit confirmation.
+5. If the hosted scanner is unavailable or its quota is exhausted, use **Open local repository scan** or the [offline CLI](../README.md#install-the-standalone-cli). The web fallback retains its explicit confirmation.
 
 The popup reads no cookies, GitHub credentials, history or page contents and runs no background scans. It uses `activeTab` and optional access to a single HTTPS host. Its POST submits a normalized repository/ref and optional workflow filename without browser credentials. The opt-in public endpoint rejects ambient cookies and Authorization headers and carries no session authority. Web guest origin checks are unchanged. The shared repository request limits and scan concurrency apply across both interfaces, and neither surface persists guest reports.
 

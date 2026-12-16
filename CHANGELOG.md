@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 (unreleased)
+## 1.2.0 prerelease (2026-12-16)
 
 - Pin the container's libc6 and libc-bin security update to 2.41-12+deb13u6; application code and release wheel/extension contents are unchanged.
 - Prepare app-only authentication for bounded public GitHub REST scans, with the dedicated quota confirmed locally.
@@ -13,7 +13,7 @@
 
 ## Next patch
 
-- Wait for the guest scanner's JSON handlers before enabling submission. This fix is outside the immutable 1.1.0 tag.
+- Narrow confirmed contextual OIDC and artifact-consumer false positives without changing the 32-rule inventory, ten attack-chain definitions or frozen benchmark labels. The separate local patch is not part of immutable v1.2.0.
 
 ## 1.1.0 prerelease candidate
 
