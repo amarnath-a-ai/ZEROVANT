@@ -1,5 +1,13 @@
 # ZEROVANT public development checkpoints
 
+## Final project consolidation
+
+The local release branch integrates the accepted research candidate and the
+reviewed production source follow-ups on the verified public main baseline.
+Version v1.3.0-rc.1 applies to local research source and wheel. A separate
+approval covers publication and deployment of the previously reviewed v1.2.1
+container. See docs/research/RELEASE_SCOPE.md and SUBMISSION_INDEX.md.
+
 ## 17 December 2026 — final research completion
 
 The assessment of source 8737c5a defers both full cross-step advisory mechanisms

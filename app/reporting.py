@@ -8,7 +8,7 @@ from dataclasses import asdict
 
 from app.rules.base import redact_report
 
-SCANNER_VERSION = "1.2.1"
+SCANNER_VERSION = "1.3.0rc1"
 RESULT_SCHEMA_VERSION = "1.0"
 LIMITATIONS = [
     "Static configuration analysis does not establish exploitation or credential validity.",
