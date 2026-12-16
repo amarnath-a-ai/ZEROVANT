@@ -65,18 +65,36 @@ def tls_bypass(program, args):
               "--cacert", "--cert", "--key", "--proxy", "-K", "--config", "-X", "--request",
               "-F", "--form", "--cookie", "-b", "--ca-certificate"}
     iterator = iter(args)
+    insecure = False
+    # An unknown option could consume the next token as its argument.
+    # Do not use a later negation as proof of safety in that segment.
+    known_arguments = True
     for arg in iterator:
         if arg == "--":
             break
         if arg in values:
-            next(iterator, None)
+            value = next(iterator, "")
+            if arg in {"-K", "--config"} or any(marker in value for marker in ("$", "*", "?", "[", "{")):
+                known_arguments = False
             continue
         if program == "wget" and arg == "--no-check-certificate":
             return True
-        if program == "curl" and (arg == "--insecure" or
-                (re.fullmatch(r"-[fsSLkIv]+", arg) and "k" in arg)):
-            return True
-    return False
+        if program != "curl":
+            continue
+        if arg in {"--next", "-:"}:
+            if insecure:
+                return True
+            known_arguments = True
+        elif arg == "--no-insecure" and known_arguments:
+            insecure = False
+        elif arg == "--insecure" or re.fullmatch(r"-[fsSLkIv]*k[fsSLkIv]*", arg):
+            insecure = True
+        elif (
+            arg.startswith("-") and not re.fullmatch(r"-[fsSLIv]+", arg)
+            or any(marker in arg for marker in ("$", "*", "?", "[", "{"))
+        ):
+            known_arguments = False
+    return insecure
 
 
 def world_write(args):

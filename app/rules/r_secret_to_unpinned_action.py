@@ -3,6 +3,7 @@
 from app.config import TRUSTED_ACTION_OWNERS
 from app.parser.model import RefType, Workflow
 from app.rules.base import BaseRule, Finding, Severity
+from app.rules.context import credential_reference, effective_env
 
 
 class SecretToUnpinnedActionRule(BaseRule):
@@ -50,12 +51,12 @@ class SecretToUnpinnedActionRule(BaseRule):
                 passed_secrets = []
                 for k, v in step.with_params.items():
                     v_str = str(v)
-                    if "${{ secrets." in v_str or "${{secrets." in v_str:
+                    if credential_reference(v_str) or "${{ secrets." in v_str or "${{secrets." in v_str:
                         passed_secrets.append(f"with.{k}")
 
-                for k, v in step.env.items():
+                for k, v in effective_env(workflow, job, step).items():
                     v_str = str(v)
-                    if "${{ secrets." in v_str or "${{secrets." in v_str:
+                    if credential_reference(v_str) or "${{ secrets." in v_str or "${{secrets." in v_str:
                         passed_secrets.append(f"env.{k}")
 
                 if passed_secrets:

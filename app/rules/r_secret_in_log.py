@@ -4,10 +4,27 @@ import re
 
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
+from app.rules.context import credential_reference, effective_env
+from app.rules.shell import supports_posix
 
 PRINT_COMMAND = re.compile(r"\b(?:echo|printf)\s+", re.IGNORECASE)
 SECRET_REFERENCE = re.compile(r"\$\{\{\s*secrets\.[a-zA-Z0-9_]+\s*\}\}", re.IGNORECASE)
 ENV_DUMP = re.compile(r"^\s*(?:printenv|env)\b(?:\s*\|.*)?$", re.IGNORECASE)
+_SHELL_VARIABLE = r"(?:\$([a-zA-Z_][a-zA-Z0-9_]*)|\$\{([a-zA-Z_][a-zA-Z0-9_]*)\})"
+_SIMPLE_PRINT = re.compile(
+    r"""[ \t]*(?:echo[ \t]+|printf[ \t]+(?:'%s(?:\\n)?'|"%s(?:\\n)?")[ \t]+)"""
+    rf'(?:"{_SHELL_VARIABLE}"|{_SHELL_VARIABLE})[ \t]*'
+)
+
+
+def logs_environment_credential(script: str, env: dict) -> bool:
+    """Recognize the first simple command before possible shell reassignment."""
+    if not env:
+        return False
+    first = script.split("\n", 1)[0]
+    match = _SIMPLE_PRINT.fullmatch(first)
+    name = next((part for part in match.groups() if part), "") if match else ""
+    return bool(name and credential_reference(env.get(name)))
 
 
 def secret_log_reason(script: str) -> str:
@@ -52,6 +69,12 @@ class SecretInLogRule(BaseRule):
                     continue
 
                 desc = secret_log_reason(step.run)
+                if (
+                    not desc
+                    and supports_posix(workflow, job, step)
+                    and logs_environment_credential(step.run, effective_env(workflow, job, step))
+                ):
+                    desc = "Printing a shell variable bound to a GitHub credential"
                 if desc:
                     step_display = step.name or "Script"
                     finding_line = step.run_line or step.line

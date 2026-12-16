@@ -12,6 +12,14 @@ GENERIC_UNTRUSTED_INJECTION = re.compile(
     re.IGNORECASE,
 )
 
+# These exact webhook properties serialize as a number or boolean. This
+# exception does not extend to the surrounding object, functions, or strings.
+_SCALAR_EVENT_PROPERTY = re.compile(
+    r"\$\{\{\s*github\.event\.(?:issue\.(?:number|id)|"
+    r"pull_request\.(?:number|id|draft|merged)|comment\.id)\s*\}\}",
+    re.IGNORECASE,
+)
+
 
 class ScriptInjectionRule(BaseRule):
     """Flags direct interpolation of untrusted GitHub event context inside shell script run steps."""
@@ -52,7 +60,10 @@ class ScriptInjectionRule(BaseRule):
                         matched_expressions.extend(matches)
 
                 # Check generic untrusted context pattern
-                generic_matches = GENERIC_UNTRUSTED_INJECTION.findall(step.run)
+                generic_matches = [
+                    expression for expression in GENERIC_UNTRUSTED_INJECTION.findall(step.run)
+                    if not _SCALAR_EVENT_PROPERTY.fullmatch(expression)
+                ]
                 if generic_matches:
                     for gm in generic_matches:
                         if gm not in matched_expressions:

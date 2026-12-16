@@ -1,9 +1,8 @@
 """Rule: Detection of id-token: write on untrusted triggers."""
 
-import re
-
 from app.parser.model import Workflow
 from app.rules.base import BaseRule, Finding, Severity
+from app.rules.conditions import event_excluded
 from app.rules.context import effective_permissions, grants_oidc_write
 
 UNTRUSTED_OIDC_TRIGGERS = {
@@ -13,22 +12,6 @@ UNTRUSTED_OIDC_TRIGGERS = {
     "pull_request_review_comment",
     "discussion_comment",
 }
-
-# A job restricted to push events or a tag ref cannot run for the untrusted
-# events above. Match only a complete AND operand; an OR branch may bypass it.
-_PUSH_ONLY_GUARD = re.compile(
-    r"(?:^|&&)\s*(?:startsWith\s*\(\s*github\.ref\s*,\s*(['\"])refs/tags/\1\s*\)"
-    r"|github\.event_name\s*==\s*(['\"])push\2)\s*(?=&&|$)",
-    re.IGNORECASE,
-)
-
-
-def _excludes_untrusted_events(condition: str) -> bool:
-    expression = condition.strip()
-    if expression.startswith("${{") and expression.endswith("}}"):
-        expression = expression[3:-2].strip()
-    return "||" not in expression and bool(_PUSH_ONLY_GUARD.search(expression))
-
 
 class OidcWriteUntrustedRule(BaseRule):
     """Flags granting id-token: write permissions on untrusted trigger workflows."""
@@ -57,10 +40,11 @@ class OidcWriteUntrustedRule(BaseRule):
             return []
 
         findings: list[Finding] = []
-        at_risk_jobs = [
-            job for job in workflow.jobs.values()
-            if not _excludes_untrusted_events(job.if_condition)
-        ]
+        job_events = {
+            job.id: [event for event in active_untrusted if not event_excluded(job.if_condition, event)]
+            for job in workflow.jobs.values()
+        }
+        at_risk_jobs = [job for job in workflow.jobs.values() if job_events[job.id]]
         if not at_risk_jobs:
             return []
         inherited = [job for job in at_risk_jobs if job.permissions is None]
@@ -70,9 +54,10 @@ class OidcWriteUntrustedRule(BaseRule):
         shared = workflow_grant and bool(inherited) and len(inherited) == len(at_risk_jobs)
         if shared:
             target_line = workflow.permission_lines.get("id-token", workflow.permissions_line or workflow.line)
+            first_event = sorted({event for job in at_risk_jobs for event in job_events[job.id]})[0]
             findings.append(self.build_finding(
                 workflow=workflow, job=None, line=target_line,
-                message=(f"Workflow grants 'id-token: write' while triggered by untrusted event '{active_untrusted[0]}'. "
+                message=(f"Workflow grants 'id-token: write' while triggered by untrusted event '{first_event}'. "
                          "Restrict OIDC minting to protected branch push events or verify PR head repository."),
             ))
         for job in at_risk_jobs:
@@ -85,7 +70,7 @@ class OidcWriteUntrustedRule(BaseRule):
                            job.permission_lines.get("id-token", job.permissions_line or job.line))
             findings.append(self.build_finding(
                 workflow=workflow, job=job, line=target_line,
-                message=(f"Job '{job.id}' requests 'id-token: write' on untrusted trigger '{active_untrusted[0]}'. "
+                message=(f"Job '{job.id}' requests 'id-token: write' on untrusted trigger '{job_events[job.id][0]}'. "
                          "Review event restrictions, job conditions and external cloud trust policies before granting access."),
             ))
         return findings

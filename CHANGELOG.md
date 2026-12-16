@@ -13,6 +13,8 @@
 
 ## Next patch
 
+- Resolve event reachability, permission overrides, credential bindings, shell option order and action identity in existing detection rules.
+
 - Narrow confirmed contextual OIDC and artifact-consumer false positives without changing the 32-rule inventory, ten attack-chain definitions or frozen benchmark labels. The separate local patch is not part of immutable v1.2.0.
 
 ## 1.1.0 prerelease candidate
