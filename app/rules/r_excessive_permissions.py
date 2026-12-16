@@ -132,9 +132,10 @@ class ExcessivePermissionsRule(BaseRule):
                             step=None,
                             line=finding_line,
                             evidence=(
-                                f"Job '{job_id}' grants excessive write permissions ({', '.join(write_scopes)}). "
-                                "Adhere to the principle of least privilege by scoping GITHUB_TOKEN permissions "
-                                "only to the minimum required scopes."
+                                f"Job '{job_id}' grants write permissions ({', '.join(write_scopes)}) "
+                                "across multiple scopes or on a contributor-triggered workflow. Review job "
+                                "guards and operation requirements before reducing scopes; this static "
+                                "warning does not prove that each grant is unnecessary."
                             ),
                             tags=list(self.tags),
                             base_score=7.8,

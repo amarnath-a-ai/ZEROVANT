@@ -81,8 +81,10 @@ class PermissionsOverbroadJobRule(BaseRule):
                         job=job,
                         line=target_line,
                         message=(
-                            f"Job '{job_id}' requests write permissions ({', '.join(write_scopes)}) but steps only "
-                            "perform test, lint, or read-only execution. Restrict permissions to 'contents: read'."
+                            f"Job '{job_id}' requests write permissions ({', '.join(write_scopes)}), but no "
+                            "recognized publishing operation was found. Opaque scripts and actions may require "
+                            "these permissions; review their behavior before reducing scopes. This warning "
+                            "does not establish that the job is read-only."
                         ),
                         context={
                             "write_scopes": write_scopes,
