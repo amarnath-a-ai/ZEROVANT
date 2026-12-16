@@ -64,6 +64,19 @@ module skipped for lack of a disposable database connection in that run.
 See `docs/research/BOUNDARY_REFINEMENT.md` for the mechanism, reproducibility
 and comparator scope. The optional checks were kept outside standard scanning.
 
+The final architectural assessment defers both end-to-end mechanisms.
+Command-file integrity requires a shell and file-provenance model with
+interpreter-specific semantics. Artifact provenance requires revision-aware
+producer and consumer modeling with explicit trust evidence. Additional
+detectors were outside this final review.
+
+Final verification passed 912 unique Python tests, comprising 882 main-suite
+and 30 disposable PostgreSQL tests. Six extension contract tests, an offline
+unpacked Chromium popup smoke test and Ruff passed. The earlier 899 combined
+tests preceded thirteen boundary controls. The intervening 882 count covered
+the main suite alone. See the consolidated report in
+`docs/research/COMPLETION_REPORT.md` for evidence boundaries and academic deliverables.
+
 ## Executive summary
 
 ZEROVANT reads GitHub Actions workflow files as data and reports security misconfigurations, how those misconfigurations interact, and ways to reduce the risk. Its original local scanner now also supports an opt-in hosted runtime with PostgreSQL workspaces, guest scanning, and adapters for GitHub and Google sign-in. The GitHub App integration separates access to a repository from the identity used to sign in.

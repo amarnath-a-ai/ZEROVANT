@@ -56,6 +56,13 @@ still elude the bounded checks. This result limits the contribution to evidence
 for a small set of observable patterns. It leaves independent validation and
 the two end-to-end mechanisms open. See [focused methods](BOUNDARY_REFINEMENT.md).
 
+The final architectural review places both mechanisms in future work. The
+command-file case needs a representation of shell control flow, file provenance
+and interpreter-specific argument semantics. The artifact case needs a
+repository-level provenance model and an explicit contract for missing
+workflow, revision and runtime evidence. The final candidate adds no detector
+after the focused experiments. [Architectural assessment](ARCHITECTURAL_ASSESSMENT.md)
+
 ## Related work
 
 Pipeline trust boundaries and contextual reporting motivate the problem [1, 5].

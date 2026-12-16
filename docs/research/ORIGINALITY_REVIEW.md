@@ -39,3 +39,10 @@ The earlier direct-interpolation holdout retains its original and corrected line
 matching. The new cross-step audit uses advisory-specific mechanisms as its
 decision unit and discloses the generic alert emitted on both attest revisions.
 These experiments have different decision units and remain separate.
+
+At completion, the architectural assessment is the project's interpretation of
+existing implementation and observed misses. It is an engineering judgment,
+with the proposed infrastructure classified as future work. The benchmark
+labels, third-party findings and platform contracts retain their original
+attribution. See [assessment](ARCHITECTURAL_ASSESSMENT.md) and
+[completion report](COMPLETION_REPORT.md).

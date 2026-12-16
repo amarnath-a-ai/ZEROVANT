@@ -58,6 +58,7 @@ Ingest (GitHub API / local loader) -> YAML parser (line numbers preserved) -> wo
 Python 3.11+, Flask, PyYAML, SQLite, Requests, pytest, ruff. Frontend: HTML/CSS/vanilla JS, Chart.js, Cytoscape.js. Optional Anthropic API with a template fallback. No new frameworks unless genuinely necessary.
 
 ## Current state (update this section at the end of each phase)
+- Final local research review defers both full advisory mechanisms. The completion report records 912 Python passes, six extension checks and a Chromium popup smoke test.
 - Optional command-file and artifact evidence checks are documented in `docs/research/BOUNDARY_REFINEMENT.md`. The two public advisory mechanisms remain unresolved.
 - The final local refinement records two misses on an unseen cross-step advisory audit and adds an optional, non-scoring adjacent SBOM path check. See `docs/research/RESULTS.md` and `ORIGINALITY_REVIEW.md`.
 - Local research candidate adds bounded R004 provenance. See `docs/research/RESULTS.md` for the frozen corpus, external direct-interpolation holdout, test results and remaining cross-step evaluation limits.

@@ -1,5 +1,16 @@
 # ZEROVANT public development checkpoints
 
+## 17 December 2026 — final research completion
+
+The assessment of source 8737c5a defers both full cross-step advisory mechanisms
+as future work requiring substantial new analysis infrastructure. No analyzer
+changes in this final review. Consolidated verification passed 882 main Python
+tests and 30 separate disposable PostgreSQL tests (912 unique), six extension
+contract tests, offline Chromium popup smoke and Ruff. The old 899 total used
+869 main plus 30 database tests. The intervening 882 total omitted the database
+run and included thirteen new controls. See docs/research/COMPLETION_REPORT.md
+for claims, evidence and the final artifact index. Expenditure INR 0.
+
 ## Focused boundary evidence refinement
 
 The follow-up to dfc8cdf adds two optional static evidence checks. Thirteen

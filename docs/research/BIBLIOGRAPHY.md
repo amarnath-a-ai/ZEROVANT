@@ -1,6 +1,8 @@
 # Formal IEEE journal bibliography
 
-Journal issue years are used below; DOI years may identify earlier online publication. Metadata verification does not imply full-text access.
+Final review set of six IEEE journal articles. Years refer to journal issues.
+Earlier online dates and access to abstracts or full text are recorded in the
+[literature survey](LITERATURE.md) and [originality review](ORIGINALITY_REVIEW.md).
 
 [1] Ziyue Pan, Wenbo Shen, Xingkai Wang, Yutian Yang, Rui Chang, Yao Liu, Chengwei Liu, Yang Liu, Kui Ren, "Ambush From All Sides: Understanding Security Threats in Open-Source Software CI/CD Pipelines," IEEE Transactions on Dependable and Secure Computing, vol. 21, no. 1, pp. 403-418, 2024, doi: 10.1109/tdsc.2023.3253572. [IEEE record](https://ieeexplore.ieee.org/document/10061526/).
 

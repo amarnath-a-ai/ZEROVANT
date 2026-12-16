@@ -46,3 +46,8 @@ engine changes were made to fit either external pair.
 | Cross-workflow artifact provenance | GitHub documents workflow-run identities and artifact linkage. `artifact_boundary_evidence` requires the named producer, matching single-file artifact, triggering run, explicit write permission and observed checkout input. Seven authored controls cover exact evidence and abstention. | **Partially addressed.** GHSL-2026-225 still misses the full path with both workflows supplied. |
 
 See [focused refinement methods and data](BOUNDARY_REFINEMENT.md).
+
+The final architectural review classifies both end-to-end mechanisms as
+**unresolved and deferred**. Existing prototypes cover the documented fixture
+patterns. The required analysis and input contracts are listed in
+[ARCHITECTURAL_ASSESSMENT.md](ARCHITECTURAL_ASSESSMENT.md).

@@ -11,6 +11,9 @@ uses the analyzer at `60d1b59976a451abcfb8e2257dcd64a968fa5330`. The SBOM
 check is available as an explicit call to `app.sbom_paths.check_sbom_paths`
 on the same parsed workflow model.
 
+The [project completion report](COMPLETION_REPORT.md) records the final
+verification accounting and the decision to defer both advisory mechanisms.
+
 The frozen baseline reports 260 TP, 29 unmatched, zero FN (89.97% precision,
 100% labelled recall, 94.72% F1). Separate advisory decisions are 3 TP, zero FP,
 2 FN (100% precision, 60% recall, 75% F1). These are recorded baseline results,
