@@ -272,11 +272,12 @@ def _submit_scan(*, guest_repository=None, extension=False):
     except ValidationError as ve:
         return jsonify({"error": {"code": ve.code, "message": ve.message}}), ve.status_code
 
-    public_oauth = current_app.extensions.get("hosted_public_github_oauth") if guest_repository is not None else None
+    public_access = guest_repository is not None or current_app.config.get("RENDER_UNIFIED")
+    public_oauth = current_app.extensions.get("hosted_public_github_oauth") if public_access else None
     github_client = (
         GitHubClient.hosted_public(
             current_app.config["HOSTED_GITHUB_EGRESS"],
-            guest_budget=reserve_guest_github_request if guest_repository is not None else None,
+            guest_budget=reserve_guest_github_request if public_access else None,
             public_oauth=public_oauth,
         )
         if current_app.config["ZEROVANT_MODE"] == "hosted" and validated["source_type"] == "github_repo"
@@ -285,7 +286,7 @@ def _submit_scan(*, guest_repository=None, extension=False):
     try:
         ref = validated.get("ref")
         pinned = {}
-        if guest_repository is not None and github_client is not None:
+        if public_access and github_client is not None:
             if ref is not None and (not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9._/-]{1,255}", ref)):
                 return jsonify({"error": {"code": "INVALID_REF", "message": "Use a valid GitHub branch or commit reference."}}), 400
             if public_oauth is not None:
@@ -332,7 +333,7 @@ def _submit_scan(*, guest_repository=None, extension=False):
             }
         }), 502
     except GitHubRateLimitError as error:
-        if guest_repository is None:
+        if not public_access:
             return jsonify({"error": {"code": "UPSTREAM_ERROR", "message": "GitHub request failed."}}), 502
         primary_reset = error.reset_timestamp if error.remaining == 0 else None
         if error.retry_after is not None or primary_reset is not None:
