@@ -1249,3 +1249,70 @@ def test_oauth_retry_navigates_to_a_fresh_login(oauth_app, provider):
     assert client.get("/login", base_url=ORIGIN).headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
     assert client.post(f"/auth/start/{provider}", base_url=ORIGIN, headers={"Origin": "null"}).status_code == 403
     assert _oauth_start(client, provider).status_code == 200
+
+
+def test_unified_on_demand_lease_is_writer_and_workspace_scoped(databases, actors):
+    from app.storage.postgres_monitors import PostgresMonitorStore
+    primary, other, viewer = actors
+    store = PostgresMonitorStore(databases[1])
+    monitor = store.add(primary, "example/repository", 1)
+    mid = monitor["id"]
+    now = int(time.time())
+    assert store.claim_requested(other, mid, now) is None
+    with pytest.raises(WorkspaceAccessError):
+        store.claim_requested(viewer, mid, now)
+    claim = store.claim_requested(primary, mid, now)
+    assert claim and claim.account_id == primary and claim.id == mid
+    assert store.claim_requested(primary, mid, now) is None
+    assert store.finish(claim, MonitorResult("unchanged"), now + 1)
+
+
+def test_unified_postgres_guest_and_workspace_isolation(databases, tmp_path, monkeypatch):
+    monkeypatch.setenv("ZEROVANT_PUBLIC_GITHUB_AUTH", "oauth-app")
+    monkeypatch.setenv("ZEROVANT_PUBLIC_GITHUB_CLIENT_ID", "synthetic-client-id")
+    monkeypatch.setenv("ZEROVANT_PUBLIC_GITHUB_CLIENT_SECRET", "synthetic-client-secret")
+    app = create_app("testing", {
+        "ZEROVANT_MODE": "hosted", "PUBLIC_ORIGIN": ORIGIN, "HOSTED_STORAGE": "postgresql",
+        "HOSTED_DATABASE_URL": os.environ["ZEROVANT_TEST_POSTGRES_RUNTIME_URL"],
+        "RENDER_FREE_PILOT": True, "RENDER_UNIFIED": True,
+        "RENDER_REPOSITORY_GLOBAL": True, "RENDER_EXTENSION_SCAN": True,
+    })
+    store = app.extensions["hosted_accounts"]
+    monkeypatch.setenv("ZEROVANT_MIGRATION_DATABASE_URL", os.environ["ZEROVANT_TEST_POSTGRES_URL"])
+    clients = [_hosted_login(app, [])[0] for _ in range(2)]
+    first = clients[0].post("/api/scan",base_url=ORIGIN,headers={"Origin":ORIGIN},json={"yaml":WORKFLOW})
+    assert first.status_code == 201
+    scan_id = first.json["scan_id"]
+    assert clients[0].get("/api/scans/"+scan_id,base_url=ORIGIN).status_code==200
+    assert clients[1].get("/api/scans/"+scan_id,base_url=ORIGIN).status_code==404
+    guest = clients[0].post("/api/guest/scan",base_url=ORIGIN,headers={"Origin":ORIGIN},json={"yaml":WORKFLOW})
+    assert guest.status_code==200 and guest.headers["Cache-Control"]=="no-store"
+    assert clients[0].get("/api/scans/"+guest.json["scan"]["id"],base_url=ORIGIN).status_code==404
+    assert clients[0].post("/logout",base_url=ORIGIN,headers={"Origin":ORIGIN}).status_code==303
+    assert clients[0].get("/api/repos",base_url=ORIGIN).status_code==401
+    store.engine.dispose()
+
+@pytest.mark.parametrize('provider',['github','google'])
+def test_unified_provider_login_guest_scan_and_logout(oauth_app, monkeypatch, provider):
+    original, _, subjects = oauth_app
+    monkeypatch.setenv('ZEROVANT_PUBLIC_GITHUB_AUTH','oauth-app')
+    monkeypatch.setenv('ZEROVANT_PUBLIC_GITHUB_CLIENT_ID','synthetic-client-id')
+    monkeypatch.setenv('ZEROVANT_PUBLIC_GITHUB_CLIENT_SECRET','synthetic-client-secret')
+    app=create_app('testing',{
+        'ZEROVANT_MODE':'hosted','PUBLIC_ORIGIN':ORIGIN,'HOSTED_STORAGE':'postgresql',
+        'HOSTED_DATABASE_URL':os.environ['ZEROVANT_TEST_POSTGRES_RUNTIME_URL'],
+        'RENDER_FREE_PILOT':True,'RENDER_UNIFIED':True,'RENDER_REPOSITORY_GLOBAL':True,'RENDER_EXTENSION_SCAN':True,
+    })
+    code='unified-provider-code'
+    subjects[code]='9001'
+    client=app.test_client()
+    try:
+        token=_oauth_login(client,code,provider)
+        assert app.extensions['hosted_accounts'].account_for_session(token)
+        assert client.get('/workspace',base_url=ORIGIN).status_code==200
+        assert _post(client,'/api/guest/scan',json={'yaml':WORKFLOW}).status_code==200
+        assert _post(client,'/api/scan',json={'yaml':WORKFLOW}).status_code==201
+        assert _post(client,'/logout').status_code==303
+        assert client.get('/api/repos',base_url=ORIGIN).status_code==401
+    finally:
+        app.extensions['hosted_accounts'].engine.dispose()

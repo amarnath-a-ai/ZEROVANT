@@ -207,7 +207,8 @@ def _configure_public_github_oauth(app: Flask) -> None:
     if mode == "anonymous" and not (client_id or secret):
         return
     if (mode != "oauth-app" or not app.config.get("RENDER_FREE_PILOT")
-            or not app.config.get("RENDER_REPOSITORY_PREVIEW") or not app.config.get("RENDER_REPOSITORY_GLOBAL")
+            or not (app.config.get("RENDER_REPOSITORY_PREVIEW") or app.config.get("RENDER_UNIFIED"))
+            or not app.config.get("RENDER_REPOSITORY_GLOBAL")
             or app.config["HOSTED_GITHUB_EGRESS"] != "direct"):
         raise RuntimeError("Public GitHub OAuth requires the direct global repository preview.")
     if not all(re.fullmatch(r"[A-Za-z0-9_-]{10,128}", value) for value in (client_id, secret)):
@@ -221,6 +222,11 @@ def register_hosted(app: Flask) -> None:
     hostname = _parse_origin(origin)
     if app.config["HOSTED_GITHUB_EGRESS"] not in HOSTED_GITHUB_PROXIES:
         raise RuntimeError("ZEROVANT_GITHUB_EGRESS must be direct or pythonanywhere.")
+    if app.config.get("RENDER_UNIFIED"):
+        if (not app.config.get("RENDER_FREE_PILOT") or app.config.get("RENDER_STATELESS_PREVIEW")
+                or app.config["HOSTED_STORAGE"] != "postgresql"
+                or app.config.get("RENDER_REPOSITORY_PEERS")):
+            raise RuntimeError("Unified hosting requires PostgreSQL and global guest admission.")
     _configure_public_github_oauth(app)
     if app.config.get("RENDER_EXTENSION_SCAN") and "hosted_public_github_oauth" not in app.extensions:
         raise RuntimeError("Extension scanning requires the dedicated public GitHub OAuth configuration.")
@@ -270,7 +276,9 @@ def register_hosted(app: Flask) -> None:
         app.extensions.update(hosted_operator_login=False, hosted_providers={})
     else:
         _register_identity(app)
-    if app.config.get("RENDER_ACCOUNTS_PREVIEW"):
+    if app.config.get("RENDER_UNIFIED"):
+        app.extensions["pilot_repository_limiter"] = InMemoryRateLimiter(max_clients=1)
+    if app.config.get("RENDER_ACCOUNTS_PREVIEW") or app.config.get("RENDER_UNIFIED"):
         app.extensions["pilot_login_limiter"] = InMemoryRateLimiter(max_clients=1)
         app.extensions["pilot_guest_limiter"] = InMemoryRateLimiter(max_clients=1)
     app.extensions["hosted_login_limiter"] = InMemoryRateLimiter()
@@ -323,7 +331,7 @@ def _register_identity(app: Flask):
     def readiness():
         database_probe()
         store.check_ready()
-        if app.config.get("RENDER_ACCOUNTS_PREVIEW"):
+        if app.config.get("RENDER_ACCOUNTS_PREVIEW") or app.config.get("RENDER_UNIFIED"):
             from sqlalchemy import text
 
             from app.storage.postgres import runtime_transaction
@@ -447,7 +455,9 @@ def _protect_hosted(app: Flask, origin: str):
     @app.before_request
     def protect_workspace():
         endpoint = request.endpoint
-        if app.config.get("RENDER_STATELESS_PREVIEW"):
+        unified = app.config.get("RENDER_UNIFIED")
+        guest_request = endpoint in {GUEST_SCAN_ENDPOINT, EXTENSION_SCAN_ENDPOINT}
+        if app.config.get("RENDER_STATELESS_PREVIEW") or (unified and guest_request):
             # Render terminates TLS. No preview trusts forwarding for the request scheme.
             if request.host != urlsplit(origin).netloc:
                 return _error(400, "INVALID_ORIGIN", "Use the configured HTTPS origin.")
@@ -468,8 +478,10 @@ def _protect_hosted(app: Flask, origin: str):
                 return _error(403, "ORIGIN_NOT_ALLOWED", "Send this request from the configured HTTPS origin.")
             if limited := pilot_limit("request", 60, 60):
                 return limited
+            if not extension_scan:
+                request.max_content_length = 160 * 1024
             payload = (
-                request.get_json(silent=True) if app.config.get("RENDER_REPOSITORY_PREVIEW") and not extension_scan
+                request.get_json(silent=True) if (app.config.get("RENDER_REPOSITORY_PREVIEW") or unified) and not extension_scan
                 else None
             )
             if extension_scan or (isinstance(payload, dict) and "repo_url" in payload):
@@ -491,6 +503,8 @@ def _protect_hosted(app: Flask, origin: str):
             return _error(400, "INVALID_ORIGIN", "Use the configured HTTPS origin.")
         if endpoint is None:
             return None
+        if unified and endpoint in SIGNED_ENDPOINTS:
+            return _error(404, "NOT_FOUND", "Scheduled and webhook processing is disabled.")
         accounts_preview = app.config.get("RENDER_ACCOUNTS_PREVIEW")
         if accounts_preview and (
             request.blueprint in {"monitor_api", "automation_api", "github_app"}
@@ -514,7 +528,7 @@ def _protect_hosted(app: Flask, origin: str):
         if request.method not in SAFE_METHODS and request.headers.get("Origin") != origin:
             return _error(403, "ORIGIN_NOT_ALLOWED", "Send this request from the configured HTTPS origin.")
 
-        if accounts_preview and endpoint == "identity.start":
+        if (accounts_preview or unified) and endpoint == "identity.start":
             if limited := pilot_limit("login", 8, 60):
                 return limited
 
@@ -536,6 +550,11 @@ def _protect_hosted(app: Flask, origin: str):
         if endpoint in {"home", "hosted.signup", "hosted.guide"}:
             return None
         if g.account_id and endpoint in SCAN_ENDPOINTS:
+            if unified:
+                payload = request.get_json(silent=True)
+                if endpoint == "github_app.scan" or (isinstance(payload, dict) and "repo_url" in payload):
+                    if limited := pilot_limit("repository", 2, 3600):
+                        return limited
             accounts = _account_store()
             if hasattr(accounts, "admit_scan"):
                 allowed, retry_after = accounts.admit_scan(g.account_id)

@@ -78,6 +78,42 @@ def update_monitor(monitor_id: str):
 
 @monitor_bp.post("/<monitor_id>/check")
 def check_now(monitor_id):
+    if current_app.config.get("RENDER_UNIFIED"):
+        from contextlib import closing
+
+        from app.api.limiter import reserve_guest_github_request, reserve_hosted_scan_slot
+        from app.ingest.github_client import GitHubClient
+        from app.monitoring import configured_app_access, run_requested_monitor
+
+        if not re.fullmatch(r"[0-9a-f]{32}", monitor_id):
+            return _error(404, "NOT_AVAILABLE", "Monitor unavailable.")
+        limit = current_app.extensions["pilot_repository_limiter"]
+        allowed, delay = limit.is_allowed("global", limit=2, window_seconds=3600)
+        if not allowed:
+            body, code = _error(429, "REPOSITORY_RATE_LIMIT", "Repository capacity is exhausted.")
+            return body, code, {"Retry-After": str(delay)}
+        allowed, delay = current_app.extensions["pilot_scan_limiter"].is_allowed(
+            "global", limit=96, window_seconds=86400,
+        )
+        if not allowed:
+            body, code = _error(429, "PILOT_RATE_LIMIT", "Daily scan capacity is exhausted.")
+            return body, code, {"Retry-After": str(delay)}
+        if denied := reserve_hosted_scan_slot():
+            return denied
+        client = GitHubClient.hosted_public(
+            current_app.config["HOSTED_GITHUB_EGRESS"], guest_budget=reserve_guest_github_request,
+            public_oauth=current_app.extensions.get("hosted_public_github_oauth"),
+        )
+        with closing(client.session):
+            status = run_requested_monitor(
+                current_app.extensions["hosted_accounts"], _store(), g.account_id, monitor_id,
+                client=client, app_access=configured_app_access(current_app.extensions),
+            )
+        if status not in {"scanned", "unchanged"}:
+            return jsonify({"status": status, "error": {
+                "code": "MONITOR_CHECK_INCOMPLETE", "message": "Check did not complete: " + status.replace("_", " "),
+            }}), 409
+        return jsonify({"status": status}), 200
     request_check = getattr(_store(), "request_check", None)
     if (request_check is None or not re.fullmatch(r"[0-9a-f]{32}", monitor_id)
             or not request_check(g.account_id, monitor_id)):

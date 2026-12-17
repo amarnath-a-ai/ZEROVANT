@@ -170,6 +170,24 @@ class PostgresMonitorStore:
                             item["previous"], lease, item["app_repository"], item["digest"], item["failures"],
                             item["target"], item["attempts"] or 0, track_workflows=True)
 
+    def claim_requested(self, principal: WorkspacePrincipal, monitor_id: str, now: int) -> MonitorClaim | None:
+        """Lease only the requesting writer's selected monitor; never claim another tenant's job."""
+        lease = uuid.uuid4().hex
+        with workspace_transaction(self.engine, principal, require_write=True) as conn:
+            row = conn.execute(text("""
+                UPDATE zerovant.monitors SET lease_id = :lease, lease_until = :until
+                WHERE workspace_id = :workspace AND id = :id AND enabled
+                  AND (lease_until IS NULL OR lease_until <= :now)
+                  AND (last_status NOT IN ('quota_exhausted', 'rate_limited') OR next_check <= :now)
+                RETURNING repository, interval_hours, commit_sha, github_repo_id, workflow_digest, failure_count
+            """), {"workspace": principal.workspace_id, "id": monitor_id, "lease": lease,
+                   "now": now, "until": now + LEASE_SECONDS}).mappings().one_or_none()
+        if row is None:
+            return None
+        return MonitorClaim(monitor_id, principal, row["repository"], row["interval_hours"],
+                            row["commit_sha"], lease, row["github_repo_id"], row["workflow_digest"],
+                            row["failure_count"], track_workflows=True)
+
     def finish(self, claim: MonitorClaim, result: MonitorResult, now: int, *, not_before: int = 0) -> bool:
         principal = claim.account_id
         status = result.status

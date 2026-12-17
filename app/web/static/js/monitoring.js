@@ -34,7 +34,7 @@ function actionButton(text, method, monitor, body, suffix = '') {
     button.disabled = true;
     const result = await api.request('/monitors/' + encodeURIComponent(monitor.id) + suffix, { method, body });
     button.disabled = false;
-    setStatus(status, result.ok ? (suffix === '/check' ? 'Check queued. Run a scheduler tick to process it.' :
+    setStatus(status, result.ok ? (suffix === '/check' ? (states[result.data?.status] || 'Check queued. Run a scheduler tick to process it.') :
       'Monitor updated.') : result.message);
     if (result.ok) await loadMonitors();
   });

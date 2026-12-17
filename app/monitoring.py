@@ -157,6 +157,36 @@ def run_due_monitors(
     return results
 
 
+def run_requested_monitor(accounts, monitors, principal, monitor_id, *, client, app_access=None):
+    """Run one authorized on-demand job through the existing scanner and lease completion."""
+    claim = monitors.claim_requested(principal, monitor_id, int(time.time()))
+    if claim is None:
+        return "unavailable"
+    reset_at = 0
+    try:
+        allowed, delay = accounts.admit_scan(principal, manual=False)
+        if not allowed:
+            result = MonitorResult("quota_exhausted")
+            reset_at = int(time.time()) + delay
+        elif claim.github_repo_id:
+            result, reset_at = _check_app_repository(accounts, claim, app_access)
+        else:
+            client.verify_public_repository(claim.repository)
+            result = _check_repository(accounts, claim, client)
+    except GitHubRateLimitError as error:
+        result = MonitorResult("rate_limited")
+        reset_at = max(int(time.time()) + (error.retry_after or 60), error.reset_timestamp or 0)
+    except GitHubClientError:
+        result = MonitorResult("unavailable")
+        reset_at = int(time.time()) + 60
+    except IncompleteWorkflowScan:
+        result = MonitorResult("incomplete")
+    except StorageError:
+        result = MonitorResult("storage_error")
+        reset_at = int(time.time()) + 60
+    return result.status if monitors.finish(claim, result, int(time.time()), not_before=reset_at) else "lease_expired"
+
+
 def configured_app_access(extensions):
     app = extensions.get("github_app")
     return (app, extensions["github_app_store"]) if app is not None else None
